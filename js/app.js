@@ -80,7 +80,7 @@ view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linh
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu||del||pay||ajView||cEdit){menu=null;del=null;pay=null;ajView=null;cEdit=null;draw()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu||del||pay||ajView||cEdit||notifModalOpen){menu=null;del=null;pay=null;ajView=null;cEdit=null;notifModalOpen=false;draw()}}});
 
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -670,7 +670,7 @@ else if(f.preco===""||!(preco>=0))err="Informe o valor do aluguel.";else if(!(ob
 else if(cod!==null&&(!(cod>=1)||STOCK.some(s=>s.cod===cod&&s.id!==f.id)))err="O código "+cod+" já é de outra peça ou é inválido.";
 if(err){SF.err=err;return draw()}
 const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex:f.hex,est:f.est.trim()||"Liso",tam:f.tam.trim(),qty,preco,obj,forn:f.forn.trim(),cod};
-const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created)}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd)}
+const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created);await addNotif({tipo:"estoque",titulo:"Nova peça no estoque",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam} · Qtde ${created.qty}`,autor:"Administração",refId:Number(created.id)})}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd);await addNotif({tipo:"estoque",titulo:"Peça editada no estoque",detalhe:`${upd.nome} (${upd.linha}) · Tam. ${upd.tam} · Qtde ${upd.qty}`,autor:"Administração",refId:Number(upd.id)})}
 SF=null;view="stock";show(nova?"Peça cadastrada":"Peça atualizada")})}
 const stockCmp=(a,b)=>{const la=(a.linha||"Adulto")==="Infantil"?1:0,lb=(b.linha||"Adulto")==="Infantil"?1:0;if(la!==lb)return la-lb;const cats=CATS(),ca=cats.indexOf(a.cat),cb=cats.indexOf(b.cat);if(ca!==cb)return ca-cb;return(a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome)};
 const stockRows=()=>STOCK.filter(s=>(stlF==="all"||(s.linha||"Adulto")===stlF)&&(!stc||s.cat===stc)&&(!stq||(s.nome+(s.linha||"Adulto")+s.cor+(s.est||"")+(s.forn||"")+(s.cod!=null?s.cod:"")+s.tam).toLowerCase().includes(stq.toLowerCase()))).slice().sort(stockCmp);
@@ -689,7 +689,7 @@ const lines=(stlF==="all"?["Adulto","Infantil"]:[stlF]).map(ln=>{
   }).join("");
   return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lRows.length} ${lRows.length===1?"peça":"peças"} · ${lRows.reduce((a,x)=>a+x.qty,0)} unidades</span></div>${secs}</div>`;
 }).join("");
-return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades${!IS_ADMIN?' · <span class="tag">Modo visualização</span>':""}</p></div><div class="top-act">${tblBtns("stock")}${IS_ADMIN?'<button class="btn" data-sn>🔒 + Nova peça</button>':""}</div></div>
+return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades${!IS_ADMIN?' · <span class="tag">Modo visualização</span>':""}</p></div><div class="top-act">${tblBtns("stock")}${IS_ADMIN?'<button class="btn" data-sn> + Nova peça</button>':""}</div></div>
 <div class="stk-flt">
   <div class="stk-top">
     <div class="tabs" role="tablist" aria-label="Separar Adulto e Infantil">
@@ -770,6 +770,37 @@ function exportTblCSV(k){const d=getTbl(k);
 const cel=v=>{v=v==null?"":String(v);if(/^[=+@]/.test(v)||/^-[^0-9]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 dlf(d.file+"-"+TODAY+".csv","\uFEFF"+[d.head,...d.body].map(l=>l.map(cel).join(";")).join("\r\n"),"text/csv;charset=utf-8");show("Planilha baixada")}
 
+let NOTIFS=[],notifModalOpen=false,notifFilter="all";
+const notifSeenKey=()=>"notif_seen_"+(USER_EMAIL||"default");
+function updNotifBadge(){
+  const seen=stor(notifSeenKey())||"";
+  const unread=LOGGED?NOTIFS.filter(n=>n.ts>seen).length:0;
+  document.querySelectorAll(".nbadge").forEach(el=>{el.hidden=!unread;el.textContent=unread>99?"99+":String(unread)});
+}
+async function addNotif(n){
+  const saved=await API.logNotif(n);
+  if(saved){NOTIFS.unshift(saved);if(NOTIFS.length>80)NOTIFS.length=80;updNotifBadge()}
+}
+async function openNotifs(){
+  notifModalOpen=true;
+  try{NOTIFS=await API.listNotifs()}catch(_){}
+  if(NOTIFS.length)stor(notifSeenKey(),NOTIFS[0].ts);
+  updNotifBadge();
+  draw();
+}
+function notifModal(){
+  const NT={retirada:["Retirada","k-r"],devolucao:["Devolução","k-d"],locacao:["Nova locação","k-e"],edicao:["Edição","k-a"],status:["Status","k-p"],pagamento:["Pagamento","k-e"],estoque:["Estoque","k-a"],solicitacao:["Solicitação","k-l"]};
+  const flts=[["all","Todas"],["rd","Retiradas / Devoluções"],["loc","Locações"],["est","Estoque"],["req","Solicitações"]];
+  const hit=(n,f)=>f==="all"||(f==="rd"?["retirada","devolucao"].includes(n.tipo):f==="loc"?["locacao","edicao","status","pagamento"].includes(n.tipo):f==="est"?n.tipo==="estoque":n.tipo==="solicitacao");
+  const rows=NOTIFS.filter(n=>hit(n,notifFilter));
+  return `<div class="ov"><div class="chkbox" role="dialog" aria-modal="true" aria-label="Notificações e atividades">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Notificações e atividades</h2><button class="btn ghost xs" id="nfref" type="button">Atualizar</button></div>
+    <p class="mut" style="margin:4px 0 12px">Últimos registros feitos no sistema (retiradas, devoluções, locações, estoque e solicitações)</p>
+    <div class="tabs" style="margin:0 0 10px">${flts.map(([k,l])=>`<button type="button" data-nflt="${k}" class="${notifFilter===k?"on":""}">${l} (${NOTIFS.filter(n=>hit(n,k)).length})</button>`).join("")}</div>
+    <div class="nf-list">${rows.map(n=>{const[lb,cl]=NT[n.tipo]||[n.tipo,"k-a"];return`<button type="button" class="nf-it" data-nf="${n.id}"><div class="nf-top"><span class="pill ${cl}">${esc(lb)}</span><span class="mut">${fdt(n.ts)}</span></div><b>${esc(n.titulo)}</b>${n.detalhe?`<div class="mut">${esc(n.detalhe)}</div>`:""}${n.autor?`<div class="mut">Por: <b>${esc(n.autor)}</b></div>`:""}</button>`}).join("")||'<p class="mut" style="padding:14px 0">Nenhuma atividade registrada neste filtro ainda.</p>'}</div>
+    <div class="pinbt"><button class="btn" id="nfclose" type="button">Fechar</button></div>
+  </div></div>`;
+}
 function draw(){
 if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sform"))view=view==="sform"?"stock":"home";
 if(ADMV&&view!==ADMV){ADM.until=0;ADMV=null}
@@ -783,7 +814,7 @@ const ae=document.activeElement,keep=ae&&ae.id,pos=ae&&ae.selectionStart;
 const mr=menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">Histórico de ajustes</button>${IS_ADMIN?'<button data-ms="edit">Editar peça</button><button data-ms="del" class="dng">Excluir</button>':""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">Ver contrato</button><button data-mr="wa">WhatsApp</button>${c?'<button data-mr="cli">Perfil do cliente</button>':""}<hr><button data-mr="del" class="dng">Excluir</button>`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=ST.find(z=>z[0]===q.st)[1];return `<button data-m="wa">WhatsApp</button>${view!=="hist"?'<button data-m="cli">Perfil do cliente</button>':""}<button data-m="ver">Ver contrato</button><button data-m="ajh">Histórico de ajustes</button><button data-m="edit">Editar</button>${q.total-q.pago>0?'<button data-m="pay">Registrar pagamento</button>':""}<hr><button data-sub>Status: ${cur} ${menu.sub?"▴":"▾"}</button>${menu.sub?ST.map(([k,l])=>`<button data-s="${k}" style="padding-left:24px">${q.st===k?"✓":"&nbsp;&nbsp;&nbsp;"} ${l}</button>`).join(""):""}<hr><button data-m="del" class="dng">Excluir</button>`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
-m.innerHTML=cur+mr+md+(pay?payModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(toast?`<div class="toast" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");bind();
+m.innerHTML=cur+mr+md+(pay?payModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
 const mn=$(".menu");if(mn&&menu){const h=mn.offsetHeight;let y=menu.y;if(y+h>innerHeight-8)y=menu.t-h-4>=8?menu.t-h-4:Math.max(8,innerHeight-h-8);mn.style.top=y+"px"}
 if(pay&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".mod"))){const pi=$("#pv");if(pi)pi.focus()}
 if(keep){const e=document.getElementById(keep);if(e&&e.tagName==="INPUT"&&!["date","number","time"].includes(e.type)){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}}
@@ -827,13 +858,16 @@ on("#pok",()=>busyRun("#pok",async()=>{const r=RENT.find(x=>x.id===pay.id),f=r.t
 if(!(v>0)){pay.err="Informe um valor maior que zero.";return draw()}
 if(v>f+.001){pay.err="O valor passa do que falta pagar ("+brl(f)+").";return draw()}
 const upd=await API.addPayment(r.id,{m:pay.m,v,d:pay.d||TODAY,n:pay.m==="Crédito"?(+pay.n||1):1});Object.assign(r,upd);
+await addNotif({tipo:"pagamento",titulo:`Pagamento registrado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${pay.m} ${brl(v)}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});
 const q=r.total-r.pago<=.001;pay=null;show(q?"Pagamento registrado: locação quitada":"Pagamento de "+brl(v)+" registrado")}));
 on("[data-sn]",async()=>{const p=await askPin({title:"PIN administração",sub:"Informe o PIN da administração para inserir uma nova peça no estoque.",check:v=>API.verifyAdminPin(v)});if(p)startS(null,true)});
 document.querySelectorAll("[data-sub]").forEach(b=>b.onclick=e=>{e.stopPropagation();menu.sub=!menu.sub;draw()});
 on("[data-rn]",()=>{RF=true;rwho=0;rrid=0;draw()});on("#rcan",()=>{RF=false;draw()});
 numOnly("#rt2");
 const rri=$("#rrid");if(rri)rri.onchange=()=>{rrid=+rri.value};
-on("#rsave",()=>busyRun("#rsave",async()=>{const d=$("#rd").value.trim(),n=parseInt($("#rt2").value),er=$("#rerr");if($("#rws").value!==rwl()){er.textContent="Escolha o solicitante na lista de resultados.";return}if(!d){er.textContent="Descreva a peça pedida.";return}if(!(n>=1)){er.textContent="A quantidade precisa ser pelo menos 1.";return}const item=await API.createRequest({quem:rwho,rid:rwho&&rrid?rrid:null,cat:$("#rc").value,desc:d,qtd:n,obs:$("#ro").value.trim(),prazo:$("#rp").value,st:"Pendente",em:TODAY});REQ.unshift(item);RF=false;show("Solicitação registrada")}));
+on("#rsave",()=>busyRun("#rsave",async()=>{const d=$("#rd").value.trim(),n=parseInt($("#rt2").value),er=$("#rerr");if($("#rws").value!==rwl()){er.textContent="Escolha o solicitante na lista de resultados.";return}if(!d){er.textContent="Descreva a peça pedida.";return}if(!(n>=1)){er.textContent="A quantidade precisa ser pelo menos 1.";return}const item=await API.createRequest({quem:rwho,rid:rwho&&rrid?rrid:null,cat:$("#rc").value,desc:d,qtd:n,obs:$("#ro").value.trim(),prazo:$("#rp").value,st:"Pendente",em:TODAY});REQ.unshift(item);RF=false;
+await addNotif({tipo:"solicitacao",titulo:`Nova solicitação #${item.id}`,detalhe:`${item.cat} — ${item.desc} (${item.quem?((C(item.quem)||{}).nome||"Cliente"):"Loja"})`,autor:IS_ADMIN?"Administração":"Atendimento",refId:item.id});
+show("Solicitação registrada")}));
 const rws=$("#rws");if(rws){const sg=$("#rsug"),lst=z=>{const t=z?"":rws.value.trim().toLowerCase(),all=CLIENTS.filter(x=>(x.nome+x.cpf+x.tel).toLowerCase().includes(t)),op=[];if(!t||"loja uso interno".includes(t))op.push({id:0,nome:"Loja (uso interno)",cpf:""});all.slice(0,8).forEach(x=>op.push(x));
 sg.innerHTML=op.length?`<div class="sug">${op.map(x=>`<button type="button" data-rw="${x.id}"><span>${esc(x.nome)}</span><span class="mut">${esc(x.cpf)}</span></button>`).join("")}${all.length>8?`<div class="mut" style="padding:8px 14px;border-top:1px solid var(--line)">+${all.length-8} resultados: continue digitando para filtrar</div>`:""}</div>`:'<p class="mut" style="margin:6px 0 0">Nenhum cliente encontrado.</p>';
 sg.querySelectorAll("[data-rw]").forEach(b=>b.onclick=()=>{rwho=+b.dataset.rw;rrid=0;rws.value=rwl();sg.innerHTML="";const sel=$("#rrid");if(sel)sel.innerHTML=reqRentOpts(rwho)})};
@@ -841,7 +875,7 @@ rws.onfocus=()=>{rws.select();lst(true)};rws.oninput=()=>lst();rws.onblur=()=>se
 rws.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=sg.querySelector("[data-rw]");if(b)b.click()}}}
 const rqi=$("#rq");if(rqi)rqi.oninput=()=>{rq=rqi.value;draw()};
 const rsi=$("#rqs");if(rsi)rsi.onchange=()=>{rqs=rsi.value;draw()};
-document.querySelectorAll("[data-rs]").forEach(x=>x.onchange=async()=>{const r=REQ.find(z=>z.id===+x.dataset.rs),o=r.st;try{await API.updateRequestStatus(r.id,x.value);r.st=x.value;show("Solicitação #"+r.id+": "+r.st)}catch(err){x.value=o;show(err.message)}});
+document.querySelectorAll("[data-rs]").forEach(x=>x.onchange=async()=>{const r=REQ.find(z=>z.id===+x.dataset.rs),o=r.st;try{await API.updateRequestStatus(r.id,x.value);r.st=x.value;await addNotif({tipo:"solicitacao",titulo:`Solicitação #${r.id} → ${r.st}`,detalhe:`${r.cat} — ${r.desc}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:r.id});show("Solicitação #"+r.id+": "+r.st)}catch(err){x.value=o;show(err.message)}});
 on("[data-mr]",async e=>{const id=menu.id,a=e.dataset.mr,i=REQ.findIndex(z=>z.id===id),x=REQ[i];menu=null;if(!x)return;
 if(a==="cli"){if(x.quem)goCli(x.quem)}
 else if(a==="ver"){if(!x.quem)return show("Solicitação interna da loja: sem contrato vinculado");const r=reqRent(x);if(!r)return show("Este cliente ainda não possui contrato/locação");openC(r.id)}
@@ -906,7 +940,7 @@ on("#bkdl",()=>{dlf("backup-may-ternos-"+TODAY+".json",JSON.stringify(bkData(),n
 on("[data-csv]",e=>exportCSV(e.dataset.csv));
 on("#sgsave",()=>busyRun("#sgsave",async()=>{const rot=$("#sgl").value.trim()||"MAY TERNOS · Atendente";await API.saveSign(rot);SIGN.rotulo=rot;draw();show("Assinatura atualizada")}));
 on("[data-sfq]",e=>{sf=sf===e.dataset.sfq?"":e.dataset.sfq;draw()});
-on("[data-chkall]",async e=>{const[id,k]=e.dataset.chkall.split(":"),r=RENT.find(x=>x.id===+id);if(!r||!r.chk||!r.chk[k])return;const next=JSON.parse(JSON.stringify(r.chk));next[k].itens.forEach(x=>{if(!x.na)x.ok=true});next[k].upd=new Date().toISOString();if(k==="out")chkCascObj(next);try{await API.updateRentalChk(r.id,next);r.chk=next;draw();show((k==="out"?"Retirada":"Devolução")+" completa: todos os itens conferidos")}catch(err){show(err.message)}});
+on("[data-chkall]",async e=>{const[id,k]=e.dataset.chkall.split(":"),r=RENT.find(x=>x.id===+id);if(!r||!r.chk||!r.chk[k])return;const out=k==="out",atd=await askAtdConfirm((out?"Completar retirada":"Completar devolução")+" · #"+r.id,"Informe a atendente responsável e o PIN.");if(!atd)return;const next=JSON.parse(JSON.stringify(r.chk));next[k].itens.forEach(x=>{if(!x.na)x.ok=true});next[k].upd=new Date().toISOString();next[k].updBy=atd.atdNome;if(out)chkCascObj(next);try{await API.updateRentalChk(r.id,next);r.chk=next;await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} completada · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · todos os itens conferidos`,autor:atd.atdNome,refId:r.id});draw();show((out?"Retirada":"Devolução")+" completa: todos os itens conferidos")}catch(err){show(err.message)}});
 on("[data-chkedit]",e=>{const[id,k]=e.dataset.chkedit.split(":"),r=RENT.find(x=>x.id===+id);if(r)chkMore(r,k)});
 on("[data-ds]",e=>{dbs[e.dataset.ds]=!dbs[e.dataset.ds];draw()});
 const dby=$("#dbby");if(dby)dby.onchange=()=>{dbBy=dby.value;draw()};
@@ -965,6 +999,7 @@ if(!tam){QADD.err="Informe o tamanho (ex.: Único, M, 50).";return draw()}
 if(QADD.preco===""||!(preco>=0)){QADD.err="Informe o valor do aluguel.";return draw()}
 const created=await API.createStock({cat,modelo:mod,tam,preco,obj,cor,qty:1,forn:"Cadastro rápido",est:"Liso",hex:QADD.hex||COLORS[cor]||"#c9a24d",cod:null});
 STOCK.push(created);D.itens=[...D.itens,created.id];tab=cat;if(cat==="Gravata")gtab=isBorb(created)?"borb":"norm";
+await addNotif({tipo:"estoque",titulo:"Peça inserida na locação",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam}`,autor:"Administração",refId:Number(created.id)});
 QADD={open:false,cat,modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
 show(`${created.nome} adicionada à locação`)}));
 document.querySelectorAll("[data-pm]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pm].m=x.value;if(x.value!=="Crédito")delete D.pgs[+x.dataset.pm].n;else D.pgs[+x.dataset.pm].n=D.pgs[+x.dataset.pm].n||1;draw()});
@@ -994,8 +1029,8 @@ const adjDesc=ajPlain(D.aj).join(" · "),its=D.itens.map(i=>STOCK.find(s=>s.id==
 const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,criada:tempR.criada,itens:D.itens,base:soma(D.itens),total:t,pago:pg,aj:D.aj,ajHist:tempR.ajHist,atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
 const res=await API.saveRental(D.edit,dados,L,adjDesc,adjStock?adjStock.id:null,prevBiz(D.retirada));
 applyAllAdjs(res.allAdjs);
-if(D.edit){const idx=RENT.findIndex(x=>x.id===D.edit);if(idx>=0)RENT[idx]=res.rental;view=back||"list";D=blank();show("Locação atualizada")}
-else{RENT.unshift(res.rental);back="list";D={open:res.rental.id};view="contract";draw();window.scrollTo(0,0)}}))}
+if(D.edit){await addNotif({tipo:"edicao",titulo:`Locação editada #${res.rental.id}`,detalhe:`${D.cli.nome} · Evento ${fd(D.evento)} · ${brl(t)}`,autor:D.atdNome||(IS_ADMIN?"Administração":"Atendimento"),refId:res.rental.id});const idx=RENT.findIndex(x=>x.id===D.edit);if(idx>=0)RENT[idx]=res.rental;view=back||"list";D=blank();show("Locação atualizada")}
+else{await addNotif({tipo:"locacao",titulo:`Nova locação #${res.rental.id}`,detalhe:`${D.cli.nome} · Evento ${fd(D.evento)} · ${brl(t)}`,autor:D.atdNome||(IS_ADMIN?"Administração":"Atendimento"),refId:res.rental.id});RENT.unshift(res.rental);back="list";D={open:res.rental.id};view="contract";draw();window.scrollTo(0,0)}}))}
 on("#ptadmbtn",()=>go("pontoadm"));
 on("#ptout",()=>{ptAuth=null;ptConfirm=null;draw()});
 const ptAtd=$("#ptatd");if(ptAtd)ptAtd.onchange=async()=>{const a=ATD.find(x=>x.id===ptAtd.value);if(!a){ptAuth=null;ptConfirm=null;draw();return}const p=await askPin({title:"PIN de "+a.nome,sub:"Informe seu PIN de 4 números para registrar o ponto.",check:v=>API.verifyAttendantPin(a.id,v)});if(p){ptAuth={id:a.id,nome:a.nome,pin:p};ptConfirm=null}else{ptAuth=null}draw()};
@@ -1003,6 +1038,45 @@ on("#ptpunch",()=>busyRun("#ptpunch",async()=>{if(!ptAuth)return;const hojeList=
 document.querySelectorAll("[data-ptf]").forEach(x=>x.onchange=()=>{const p=x.dataset.ptf;PTF[p]=x.value;if(p==="m"&&x.value==="00")PTF.d="00";const dim=PTF.m==="00"?31:new Date(+PTF.y,+PTF.m,0).getDate();if(PTF.d!=="00"&&+PTF.d>dim)PTF.d=pad(dim);draw()});
 on("#ptmadd",()=>busyRun("#ptmadd",async()=>{const aid=$("#ptm-atd").value,a=ATD.find(x=>x.id===aid),d=$("#ptm-d").value,h=$("#ptm-h").value,tipo=$("#ptm-t").value;if(!a)return show("Selecione uma atendente");if(!d||!h)return show("Informe data e horário");const entry=await API.addManualPonto(a.id,a.nome,d,h.length===5?h+":00":h,tipo);PONTO.unshift(entry);show("Registro manual adicionado")}));
 on("[data-ptdel]",async e=>{const ids=String(e.dataset.ptdel||"").split(",").filter(Boolean);if(!ids.length)return;try{await Promise.all(ids.map(id=>API.deletePonto(id)));for(const id of ids){const i=PONTO.findIndex(x=>String(x.id)===id);if(i>=0)PONTO.splice(i,1)}show(ids.length>1?"Turno removido":"Registro removido")}catch(err){show(err.message)}});
+if(notifModalOpen){
+  on("#nfclose",()=>{notifModalOpen=false;draw()});
+  on("#nfref",()=>openNotifs());
+  on("[data-nflt]",e=>{notifFilter=e.dataset.nflt;draw()});
+  on("[data-nf]",e=>{
+    const n=NOTIFS.find(x=>x.id===+e.dataset.nf);
+    notifModalOpen=false;
+    if(!n)return draw();
+    if(["locacao","edicao","retirada","devolucao","status","pagamento"].includes(n.tipo)){
+      const r=n.refId?RENT.find(x=>x.id===n.refId):null;
+      if(!r){go("list");return show("Esta locação não foi encontrada (pode ter sido excluída).")}
+      const cli=C(r.cid);
+      cq=cli?cli.nome:String(r.id);
+      sf="";
+      LF={by:"all",d:"00",m:"00",y:"00"};
+      ex.clear();
+      ex.add(r.id);
+      go("list");
+      setTimeout(()=>{const row=document.querySelector(`[data-id="${r.id}"]`);if(row)row.scrollIntoView({behavior:"smooth",block:"center"})},50);
+      return;
+    }
+    if(n.tipo==="estoque"){
+      const p=n.refId?STOCK.find(s=>String(s.id)===String(n.refId)):null;
+      if(p){stlF=p.linha||"Adulto";stc=p.cat;stq=p.cod!=null?String(p.cod):p.nome}
+      else{stlF="all";stc="";stq=""}
+      go("stock");
+      return;
+    }
+    if(n.tipo==="solicitacao"){
+      const x=n.refId?REQ.find(z=>z.id===n.refId):null;
+      rqs="";
+      if(x){const cli=x.quem?C(x.quem):null;rq=cli?cli.nome:x.desc}
+      else rq="";
+      go("req");
+      return;
+    }
+    draw();
+  });
+}
 if(view==="contract"){on("#pr",()=>window.print());on("#praj",()=>{document.body.classList.add("ajonly");const off=()=>document.body.classList.remove("ajonly");window.addEventListener("afterprint",off,{once:true});try{window.print()}finally{setTimeout(off,1500)}})}}
 
 const RS=["Pendente","Encomendado","Chegou","Cancelado"];
@@ -1037,40 +1111,83 @@ if(kind==="in"&&r.chk&&r.chk.out)return r.chk.out.itens.map(x=>({k:x.k,txt:x.txt
 const chkChips=r=>["out","in"].filter(k=>r.chk&&r.chk[k]).map(k=>{const c=r.chk[k],it=c.itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,nt=[];
 it.forEach(x=>{if(!x.ok)nt.push((k==="out"?"Não levou: ":"Não devolveu: ")+x.txt);else if(x.extra)nt.push("Extra: "+x.txt);else if(x.txt!==x.orig)nt.push(x.orig+" → "+x.txt)});
 return `<div class="chkc"><span class="tag ${ok===it.length?"ok":"warn"}">${k==="out"?"Retirada":"Devolução"} ${ok===it.length?"completa":"incompleta"} · ${ok}/${it.length}</span> <span class="mut">${fdt(c.ts)}</span>${nt.map(t=>` <span class="tag">${esc(t)}</span>`).join("")}</div>`}).join("");
-function askChk({title,sub,items,label,verb}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0;
+function askAtdConfirm(title,sub){return new Promise(res=>{
+  if(!ATD.length)return res({atdId:"",atdNome:IS_ADMIN?"Administração":"Atendimento"});
+  const ov=document.createElement("div");ov.className="ov";
+  ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:min(400px,100%)"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"")}</p><label for="akad">Atendente responsável *</label><select id="akad" style="margin-bottom:12px"><option value="">Selecione seu nome…</option>${ATD.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("")}</select><label for="akpn">PIN da atendente *</label><input id="akpn" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"><p class="err" id="akerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="akno">Cancelar</button><button class="btn" id="akok">Confirmar</button></div></div>`;
+  document.body.appendChild(ov);
+  const sa=ov.querySelector("#akad"),sp=ov.querySelector("#akpn"),er=ov.querySelector("#akerr"),okb=ov.querySelector("#akok");
+  sa.focus();
+  const end=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")end(null)};
+  document.addEventListener("keydown",kd);
+  sp.oninput=()=>{sp.value=sp.value.replace(/\D/g,"")};
+  ov.querySelector("#akno").onclick=()=>end(null);
+  okb.onclick=async()=>{
+    const a=ATD.find(x=>x.id===sa.value),p=sp.value.trim();
+    if(!a){er.textContent="Selecione a atendente responsável.";sa.focus();return}
+    if(!/^\d{4}$/.test(p)){er.textContent="Informe o PIN de 4 números.";sp.focus();return}
+    okb.disabled=true;okb.textContent="Verificando…";
+    try{const ok=await API.verifyAttendantPin(a.id,p);if(!ok){er.textContent="PIN incorreto.";sp.value="";sp.focus();okb.disabled=false;okb.textContent="Confirmar";return}end({atdId:a.id,atdNome:a.nome})}
+    catch(e){er.textContent=e.message||"Erro ao verificar PIN.";okb.disabled=false;okb.textContent="Confirmar"}
+  };
+})}
+function askChk({title,sub,items,label,verb}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0,atdId="",pin="",err="";
 const done=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")done(null)};document.addEventListener("keydown",kd);
 const sum=()=>{const it=L.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,el=ov.querySelector("#csum");el.innerHTML=`<b>${ok} de ${it.length}</b> itens marcados`+(ok<it.length?` · ${it.length-ok} ficará como pendente (${verb})`:"");el.className=ok<it.length?"err":"mut"};
-const draw2=()=>{ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button><p id="csum"></p><div class="pinbt"><button class="btn ghost" id="cno">Cancelar</button><button class="btn" id="cok">${label}</button></div></div>`;
+const draw2=()=>{ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button><p id="csum"></p>
+${ATD.length?`<div class="ck-atd"><div><label for="ckatd">Atendente responsável *</label><select id="ckatd"><option value="">Selecione seu nome…</option>${ATD.map(a=>`<option value="${a.id}" ${atdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}</select></div><div><label for="ckpin">PIN da atendente *</label><input id="ckpin" type="password" inputmode="numeric" maxlength="4" value="${esc(pin)}" placeholder="••••" autocomplete="off"></div></div>`:'<p class="mut" style="margin:10px 0 0">Nenhuma atendente cadastrada em Configurações.</p>'}
+<p class="err" id="ckerr" role="alert">${esc(err)}</p>
+<div class="pinbt"><button class="btn ghost" id="cno">Cancelar</button><button class="btn" id="cok">${label}</button></div></div>`;
 ov.querySelectorAll("[data-ci]").forEach(b=>b.onchange=()=>{L[+b.dataset.ci].ok=b.checked;sum()});
 ov.querySelectorAll("[data-ct]").forEach(b=>b.onchange=()=>{L[+b.dataset.ct].txt=b.value;draw2()});
 ov.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{L.splice(+b.dataset.cx,1);draw2()});
 ov.querySelector("#cadd").onclick=()=>{L.push({k:"x"+Date.now()+xn++,txt:"",orig:"",ok:true,extra:true});draw2();const t=ov.querySelectorAll(".ckt");t[t.length-1].focus()};
-ov.querySelector("#call").onclick=()=>{L.forEach(x=>{if(!x.na)x.ok=true});draw2()};ov.querySelector("#cno").onclick=()=>done(null);
-ov.querySelector("#cok").onclick=()=>done(L.filter(x=>!(x.extra&&!x.txt.trim())).map(x=>({k:x.k,txt:x.txt.trim()||x.orig,orig:x.orig,ok:!!x.ok&&!x.na,na:!!x.na,extra:!!x.extra})));sum()};
+ov.querySelector("#call").onclick=()=>{L.forEach(x=>{if(!x.na)x.ok=true});draw2()};
+const sa=ov.querySelector("#ckatd"),sp=ov.querySelector("#ckpin"),er=ov.querySelector("#ckerr");
+if(sa)sa.onchange=()=>{atdId=sa.value;err="";if(er)er.textContent=""};
+if(sp)sp.oninput=()=>{sp.value=sp.value.replace(/\D/g,"");pin=sp.value;err="";if(er)er.textContent=""};
+ov.querySelector("#cno").onclick=()=>done(null);
+ov.querySelector("#cok").onclick=async()=>{
+  let aNome=IS_ADMIN?"Administração":"Atendimento";
+  if(ATD.length){
+    const a=ATD.find(x=>x.id===atdId);
+    if(!a){err="Selecione a atendente responsável.";er.textContent=err;if(sa)sa.focus();return}
+    if(!/^\d{4}$/.test(pin)){err="Informe o PIN de 4 números da atendente.";er.textContent=err;if(sp)sp.focus();return}
+    const btn=ov.querySelector("#cok");btn.disabled=true;btn.textContent="Verificando…";
+    try{const ok=await API.verifyAttendantPin(a.id,pin);if(!ok){err="PIN da atendente incorreto.";er.textContent=err;pin="";if(sp){sp.value="";sp.focus()}btn.disabled=false;btn.textContent=label;return}aNome=a.nome}
+    catch(e){err=e.message||"Erro ao verificar PIN.";er.textContent=err;btn.disabled=false;btn.textContent=label;return}
+  }
+  done({items:L.filter(x=>!(x.extra&&!x.txt.trim())).map(x=>({k:x.k,txt:x.txt.trim()||x.orig,orig:x.orig,ok:!!x.ok&&!x.na,na:!!x.na,extra:!!x.extra})),atdId,atdNome:aNome});
+};sum()};
 document.body.appendChild(ov);draw2()})}
-async function openChk(r,kind,k){const out=kind==="out",it=await askChk({title:(out?"Conferência de retirada":"Conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+(out?"Marque o que o cliente está levando. Se trocou tamanho ou cor, edite a descrição.":"Marque o que o cliente está devolvendo. Edite se algo voltou diferente."),items:chkBase(r,kind),label:out?"Confirmar retirada":"Confirmar devolução",verb:out?"não levado":"não devolvido"});
-if(!it)return;const next=JSON.parse(JSON.stringify(r.chk||{}));next[kind]={ts:new Date().toISOString(),itens:it};
-try{await API.updateRentalChk(r.id,next,k);r.chk=next;r.st=k;const t=it.filter(x=>!x.na),ok=t.filter(x=>x.ok).length;draw();show((out?"Retirada":"Devolução")+" confirmada: "+ok+"/"+t.length+" itens")}catch(e){show(e.message)}}
+async function openChk(r,kind,k){const out=kind==="out",res=await askChk({title:(out?"Conferência de retirada":"Conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+(out?"Marque o que o cliente está levando. Se trocou tamanho ou cor, edite a descrição.":"Marque o que o cliente está devolvendo. Edite se algo voltou diferente."),items:chkBase(r,kind),label:out?"Confirmar retirada":"Confirmar devolução",verb:out?"não levado":"não devolvido"});
+if(!res)return;const it=res.items,next=JSON.parse(JSON.stringify(r.chk||{}));next[kind]={ts:new Date().toISOString(),itens:it,atdId:res.atdId,atdNome:res.atdNome};
+try{await API.updateRentalChk(r.id,next,k);r.chk=next;r.st=k;const t=it.filter(x=>!x.na),ok=t.filter(x=>x.ok).length;
+await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} ${ok===t.length?"confirmada":"parcial"} · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${t.length} itens`,autor:res.atdNome,refId:r.id});
+draw();show((out?"Retirada":"Devolução")+" confirmada: "+ok+"/"+t.length+" itens")}catch(e){show(e.message)}}
 const phs=(r,k)=>{const c=r.chk&&r.chk[k];if(!c)return null;const it=c.itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length;return{c,it,ok,inc:ok<it.length}};
 const incR=r=>{const p=phs(r,"out");return !!p&&p.inc},incD=r=>{const p=phs(r,"in");return !!p&&p.inc};
 const chkTags=r=>["out","in"].map(k=>{const p=phs(r,k);if(!p)return"";return `<span class="tag ${p.inc?"warn":"ok"}">${k==="out"?"Retirada":"Devolução"} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span>`}).join("")||'<span class="mut">—</span>';
 const chkPanel=r=>{const ph=k=>{const lab=k==="out"?"Retirada":"Devolução",p=phs(r,k);
 if(!p)return `<div class="ckp"><div class="ckh"><b>${lab}</b><span class="tag">${(k==="out"?["retirado","devolvido"]:["devolvido"]).includes(r.st)?"sem conferência":"aguardando"}</span></div></div>`;
-const c=p.c;return `<div class="ckp ${p.inc?"inc":""}"><div class="ckh"><b>${lab}</b><span class="tag ${p.inc?"warn":"ok"}">${lab} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span></div><div class="mut" style="font-size:12px">${fdt(c.ts)}${c.upd&&!p.inc?" · completada em "+fdt(c.upd):""}</div>
+const c=p.c;return `<div class="ckp ${p.inc?"inc":""}"><div class="ckh"><b>${lab}</b><span class="tag ${p.inc?"warn":"ok"}">${lab} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span></div><div class="mut" style="font-size:12px">${fdt(c.ts)}${c.atdNome?` · Por <b>${esc(c.atdNome)}</b>`:""}${c.upd&&!p.inc?" · completada em "+fdt(c.upd)+(c.updBy?" por <b>"+esc(c.updBy)+"</b>":""):""}</div>
 <ul class="cki">${c.itens.map(x=>`<li class="${x.na?"na":x.ok?"y":"n"}"><span class="ico">${x.na?"–":x.ok?"✓":"✗"}</span><span>${esc(x.txt)}${x.extra?' <span class="tag inf">extra</span>':!x.na&&x.ok&&x.txt!==x.orig?' <span class="tag warn">alterado</span>':""}${x.na?' <span class="mut">(não retirado)</span>':!x.na&&!x.ok?` <span class="mut">(${k==="out"?"ainda não retirado":"ainda não devolvido"})</span>`:""}</span></li>`).join("")}</ul>
 ${p.inc?`<div class="cka"><button class="btn xs" data-chkall="${r.id}:${k}">${k==="out"?"Retirou o restante":"Devolveu o restante"}</button><button class="btn ghost xs" data-chkedit="${r.id}:${k}">Conferir itens</button></div>`:""}</div>`};
 return `<div class="itl chkw"><b>Conferência</b><div class="ckg">${ph("out")}${ph("in")}</div></div>`};
 const chkCascObj=chk=>{if(!(chk&&chk.out&&chk.in))return;chk.in.itens.forEach(x=>{if(x.na){const o=chk.out.itens.find(z=>z.k===x.k);if(o&&o.ok){x.na=false;x.ok=false}}})};
 async function chkMore(r,k){const c=r.chk&&r.chk[k];if(!c)return;const out=k==="out",items=c.itens.filter(x=>!x.na&&!x.ok).map(x=>({k:x.k,txt:x.txt,orig:x.txt,ok:false}));
 const res=await askChk({title:"Itens pendentes · "+(out?"retirada":"devolução")+" #"+r.id,sub:"Marque o que acabou de "+(out?"ser retirado":"ser devolvido")+".",items,label:"Salvar",verb:out?"ainda não retirado":"ainda não devolvido"});if(!res)return;
-const next=JSON.parse(JSON.stringify(r.chk)),nc=next[k];res.forEach(x=>{const o=nc.itens.find(z=>z.k===x.k);if(o){if(x.ok){o.ok=true;o.txt=x.txt}}else nc.itens.push({k:x.k,txt:x.txt,orig:"",ok:x.ok,extra:true,na:false})});
-nc.upd=new Date().toISOString();if(out)chkCascObj(next);try{await API.updateRentalChk(r.id,next);r.chk=next;draw();show("Conferência atualizada")}catch(e){show(e.message)}}
-async function setSt(r,k){if(k===r.st){draw();return}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}try{await API.updateRentalStatus(r.id,k);r.st=k;show("Status: "+ST.find(z=>z[0]===k)[1])}catch(e){draw();show(e.message)}}
+const next=JSON.parse(JSON.stringify(r.chk)),nc=next[k];res.items.forEach(x=>{const o=nc.itens.find(z=>z.k===x.k);if(o){if(x.ok){o.ok=true;o.txt=x.txt}}else nc.itens.push({k:x.k,txt:x.txt,orig:"",ok:x.ok,extra:true,na:false})});
+nc.upd=new Date().toISOString();nc.updBy=res.atdNome;if(out)chkCascObj(next);try{await API.updateRentalChk(r.id,next);r.chk=next;
+const it=nc.itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length;
+await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} ${ok===it.length?"completada":"atualizada"} · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${it.length} itens`,autor:res.atdNome,refId:r.id});
+draw();show("Conferência atualizada")}catch(e){show(e.message)}}
+async function setSt(r,k){if(k===r.st){draw();return}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}try{await API.updateRentalStatus(r.id,k);r.st=k;await addNotif({tipo:"status",titulo:`Status alterado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} → ${ST.find(z=>z[0]===k)[1]}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});show("Status: "+ST.find(z=>z[0]===k)[1])}catch(e){draw();show(e.message)}}
 const urgH=()=>{if(!D.evento||D.edit||!D.itens.length||D.evento>add(TODAY,7))return"";return `<div class="hint">⚠ Evento em até 7 dias: o contrato prevê taxa de urgência de R$ 50,00. Para incluir, digite <b>${brl(soma(D.itens)+50)}</b> em Valor total.</div>`};
 let LOGGED=false,fails=0,lockUntil=0;
 const applyAllAdjs=allAdjs=>{STOCK.forEach(s=>{s.hist=allAdjs.filter(a=>Number(a.stock_id)===Number(s.id)).map(a=>({id:Number(a.id),d:a.data,tipo:a.tipo,onde:a.onde,desc:a.descr||"",custo:a.custo!=null?Number(a.custo):null,rid:a.rental_id?Number(a.rental_id):null}))})};
-function applyLoaded(d){IS_ADMIN=!!d.isAdmin;ADM_DEFAULT=!!d.admDefault;CLIENTS=d.clients;STOCK=d.stock;RENT=d.rentals;REQ=d.requests;ATD=d.attendants;PONTO=d.ponto;SIGN=d.sign;document.body.classList.toggle("no-adm",!IS_ADMIN)}
-async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];ptAuth=null;ptConfirm=null;try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
+function applyLoaded(d){IS_ADMIN=!!d.isAdmin;ADM_DEFAULT=!!d.admDefault;CLIENTS=d.clients;STOCK=d.stock;RENT=d.rentals;REQ=d.requests;ATD=d.attendants;PONTO=d.ponto;SIGN=d.sign;NOTIFS=d.notifs||[];document.body.classList.toggle("no-adm",!IS_ADMIN);updNotifBadge()}
+async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];notifModalOpen=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
 let bkp=null;
 const BK="may-ternos-backup";
 const bkData=()=>({formato:BK,versao:1,gerado_em:new Date().toISOString(),dados:{clientes:CLIENTS,estoque:STOCK,locacoes:RENT,solicitacoes:REQ,assinatura:SIGN,ponto:PONTO}});
@@ -1178,4 +1295,6 @@ if(ov)ov.onclick=closeNav;if(nx)nx.onclick=closeNav;
 let col=false;try{col=localStorage.getItem("sb")==="1"}catch(_){}
 const setCol=v=>{col=!!v;document.body.classList.toggle("sb-col",col);try{localStorage.setItem("sb",col?"1":"0")}catch(_){}if(nc){nc.setAttribute("aria-expanded",col?"false":"true");nc.title=col?"Expandir menu":"Recolher menu"}};
 setCol(col);if(nc)nc.onclick=()=>setCol(!col)})();
+const nb=$("#notifbtn"),mb=$("#mnotif");if(nb)nb.onclick=()=>openNotifs();if(mb)mb.onclick=()=>openNotifs();
 setInterval(()=>{const c=$("#ptclk");if(c)c.textContent=nowTime()},1000);
+setInterval(async()=>{if(LOGGED&&!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}},60000);

@@ -116,6 +116,16 @@
     manual: !!p.manual
   });
 
+  const mapNotifFromDB = n => ({
+    id: Number(n.id),
+    tipo: n.tipo,
+    titulo: n.titulo,
+    detalhe: n.detalhe || "",
+    autor: n.autor || "",
+    refId: n.ref_id ? Number(n.ref_id) : null,
+    ts: n.created_at
+  });
+
   function ptErr(err){
     const raw = String((err && err.message) || err || "");
     const m = raw.toLowerCase();
@@ -200,7 +210,8 @@
         reqs,
         atds,
         ponto,
-        signRow
+        signRow,
+        notifs
       ] = await Promise.all([
         must(sb.rpc("is_admin")),
         must(sb.rpc("admin_pin_is_default")),
@@ -213,7 +224,8 @@
         must(sb.from("requests").select("*").order("id", { ascending: false })),
         must(sb.rpc("list_attendants")),
         must(sb.from("time_entries").select("*").order("data", { ascending: false }).order("hora", { ascending: false })),
-        must(sb.from("app_settings").select("valor").eq("chave", "contract_sign").maybeSingle())
+        must(sb.from("app_settings").select("valor").eq("chave", "contract_sign").maybeSingle()),
+        must(sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(80))
       ]);
 
       return {
@@ -225,7 +237,8 @@
         requests: reqs.map(mapReqFromDB),
         attendants: (atds || []).map(a => ({ id: String(a.id), nome: a.nome })),
         ponto: ponto.map(mapPontoFromDB),
-        sign: (signRow && signRow.valor && signRow.valor.rotulo) ? signRow.valor : { rotulo: "MAY TERNOS · Atendente" }
+        sign: (signRow && signRow.valor && signRow.valor.rotulo) ? signRow.valor : { rotulo: "MAY TERNOS · Atendente" },
+        notifs: (notifs || []).map(mapNotifFromDB)
       };
     },
 
@@ -461,6 +474,25 @@
         valor: { rotulo },
         updated_at: new Date().toISOString()
       }));
+    },
+    async listNotifs(){
+      const rows = await must(sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(80));
+      return rows.map(mapNotifFromDB);
+    },
+    async logNotif(n){
+      try{
+        const row = await must(sb.from("activity_logs").insert({
+          tipo: n.tipo,
+          titulo: n.titulo,
+          detalhe: n.detalhe || "",
+          autor: n.autor || "",
+          ref_id: n.refId ? Number(n.refId) : null
+        }).select().single());
+        return mapNotifFromDB(row);
+      }catch(e){
+        console.warn("[Notificação]", e);
+        return null;
+      }
     }
   };
 })();
