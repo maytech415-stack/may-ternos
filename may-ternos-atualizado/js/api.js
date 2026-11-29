@@ -1,0 +1,459 @@
+(function(){
+  if(!window.supabase || !window.SUPABASE_URL || !window.SUPABASE_KEY){
+    console.error("Supabase SDK ou config.js não carregados.");
+    return;
+  }
+  const sb = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_KEY);
+
+  const mapClientFromDB = r => ({
+    id: Number(r.id),
+    nome: r.nome || "",
+    cpf: r.cpf || "",
+    rg: r.rg || "",
+    nasc: r.nasc || "",
+    tel: r.tel || "",
+    cep: r.cep || "",
+    end: r.endereco || "",
+    bairro: r.bairro || "",
+    cidade: r.cidade || ""
+  });
+
+  const mapClientToDB = c => ({
+    nome: (c.nome || "").trim(),
+    cpf: (c.cpf || "").trim(),
+    rg: (c.rg || "").trim(),
+    nasc: c.nasc ? c.nasc : null,
+    tel: (c.tel || "").trim(),
+    cep: (c.cep || "").trim(),
+    endereco: (c.end || "").trim(),
+    bairro: (c.bairro || "").trim(),
+    cidade: (c.cidade || "").trim()
+  });
+
+  const mapAdjFromDB = a => ({
+    id: Number(a.id),
+    d: a.data,
+    tipo: a.tipo,
+    onde: a.onde,
+    desc: a.descr || "",
+    custo: a.custo != null ? Number(a.custo) : null,
+    rid: a.rental_id ? Number(a.rental_id) : null
+  });
+
+  const mapStockFromDB = (s, allAdjs) => ({
+    id: String(s.id),
+    cod: Number(s.cod),
+    cat: s.cat,
+    modelo: s.modelo || "",
+    tam: s.tam,
+    cor: s.cor,
+    est: s.est || "Liso",
+    hex: s.hex || "#c9a24d",
+    preco: Number(s.preco),
+    obj: Number(s.obj || 0),
+    qty: Number(s.qty),
+    forn: s.forn || "",
+    nome: (s.cat + (s.modelo ? " " + s.modelo : "")).trim(),
+    hist: allAdjs.filter(a => Number(a.stock_id) === Number(s.id)).map(mapAdjFromDB)
+  });
+
+  const mapRentalFromDB = (r, allItems, allPays) => ({
+    id: Number(r.id),
+    cid: Number(r.client_id),
+    evento: r.evento,
+    retirada: r.retirada,
+    retHora: r.ret_hora || "",
+    devolucao: r.devolucao,
+    criada: r.criada,
+    itens: allItems.filter(i => Number(i.rental_id) === Number(r.id)).map(i => String(i.stock_id)),
+    base: Number(r.base || 0),
+    total: Number(r.total || 0),
+    pago: Number(r.pago || 0),
+    pagto: r.pagto || "",
+    pgs: allPays.filter(p => Number(p.rental_id) === Number(r.id)).map(p => ({
+      id: Number(p.id),
+      m: p.metodo,
+      v: String(p.valor),
+      d: p.data,
+      n: Number(p.parcelas || 1)
+    })),
+    assin: !!r.assin,
+    st: r.st,
+    aj: r.aj || {},
+    ajHist: Array.isArray(r.aj_hist) ? r.aj_hist : [],
+    chk: r.chk && Object.keys(r.chk).length ? r.chk : undefined,
+    atend: r.attendant_nome || "",
+    atendId: r.attendant_id ? String(r.attendant_id) : "",
+    atendTs: r.attended_at || ""
+  });
+
+  const mapReqFromDB = r => ({
+    id: Number(r.id),
+    quem: r.client_id ? Number(r.client_id) : 0,
+    rid: r.rental_id ? Number(r.rental_id) : null,
+    cat: r.cat,
+    desc: r.descr,
+    qtd: Number(r.qtd || 1),
+    obs: r.obs || "",
+    prazo: r.prazo || "",
+    st: r.st,
+    em: r.em
+  });
+
+  const mapPontoFromDB = p => ({
+    id: Number(p.id),
+    atdId: p.attendant_id ? String(p.attendant_id) : "",
+    atdNome: p.attendant_nome,
+    d: p.data,
+    hora: p.hora,
+    ts: p.created_at,
+    tipo: p.tipo,
+    manual: !!p.manual
+  });
+
+  function ptErr(err){
+    const raw = String((err && err.message) || err || "");
+    const m = raw.toLowerCase();
+    let pt = raw;
+    if(m.includes("failed to fetch") || m.includes("networkerror") || m.includes("load failed"))
+      pt = "Sem conexão com a internet. Verifique sua rede e tente novamente.";
+    else if(m.includes("invalid login credentials"))
+      pt = "E-mail ou senha incorretos.";
+    else if(m.includes("email not confirmed"))
+      pt = "Este e-mail ainda não foi confirmado.";
+    else if(m.includes("new password should be different") || m.includes("same_password"))
+      pt = "A nova senha precisa ser diferente da senha atual.";
+    else if(m.includes("password should be at least"))
+      pt = "A nova senha precisa ter pelo menos 6 caracteres.";
+    else if(m.includes("jwt expired") || m.includes("session missing") || m.includes("not authenticated"))
+      pt = "Sua sessão expirou. Saia e entre novamente no sistema.";
+    else if(m.includes("stock_cod_key") || (m.includes("duplicate key") && m.includes("cod")))
+      pt = "Esse código de peça já existe no estoque.";
+    else if(m.includes("duplicate key") && m.includes("attendants"))
+      pt = "Já existe uma atendente cadastrada com esse nome.";
+    else if(m.includes("duplicate key"))
+      pt = "Esse registro já está cadastrado no banco de dados.";
+    else if(m.includes("violates foreign key constraint") || m.includes("still referenced"))
+      pt = "Não é possível excluir porque existem registros ligados a este item.";
+    else if(m.includes("violates row-level security") || m.includes("permission denied"))
+      pt = "Você não tem permissão para realizar esta ação.";
+    else if(m.includes("invalid input syntax"))
+      pt = "Formato de data, horário ou número inválido.";
+    else if(m.includes("could not find the") && m.includes("column"))
+      pt = "Estrutura do banco desatualizada (" + raw + ").";
+    else if(/\b(error|invalid|violates|failed|cannot|could not|column|relation|syntax|permission|timeout|unexpected|fetch|unable)\b/i.test(raw))
+      pt = "Não foi possível concluir a operação no servidor (" + raw + ").";
+    console.warn("[May Ternos · Banco]", pt);
+    return new Error(pt);
+  }
+
+  async function must(promise){
+    const res = await promise;
+    if(res.error) throw ptErr(res.error);
+    return res.data;
+  }
+
+  window.API = {
+    sb,
+    ptErr,
+    async getSession(){
+      const { data, error } = await sb.auth.getSession();
+      if(error) throw ptErr(error);
+      return data.session;
+    },
+    async signIn(email, password){
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if(error) throw ptErr(error);
+      return data.session;
+    },
+    async signOut(){
+      const { error } = await sb.auth.signOut();
+      if(error) throw ptErr(error);
+    },
+    async updateCredentials(currentEmail, currentPassword, newEmail, newPassword){
+      const { error: e1 } = await sb.auth.signInWithPassword({ email: currentEmail, password: currentPassword });
+      if(e1) throw new Error("Senha atual incorreta.");
+      const upd = {};
+      if(newEmail && newEmail !== currentEmail) upd.email = newEmail;
+      if(newPassword) upd.password = newPassword;
+      if(!Object.keys(upd).length) return { emailChanged: false };
+      const { error: e2 } = await sb.auth.updateUser(upd);
+      if(e2) throw ptErr(e2);
+      return { emailChanged: !!upd.email };
+    },
+
+    async loadAll(){
+      const [
+        isAdmin,
+        admDefault,
+        clients,
+        stock,
+        adjs,
+        rentals,
+        items,
+        pays,
+        reqs,
+        atds,
+        ponto,
+        signRow
+      ] = await Promise.all([
+        must(sb.rpc("is_admin")),
+        must(sb.rpc("admin_pin_is_default")),
+        must(sb.from("clients").select("*").order("nome")),
+        must(sb.from("stock").select("*").order("cod")),
+        must(sb.from("stock_adjustments").select("*").order("data", { ascending: false }).order("id", { ascending: false })),
+        must(sb.from("rentals").select("*").order("id", { ascending: false })),
+        must(sb.from("rental_items").select("*")),
+        must(sb.from("payments").select("*").order("data").order("id")),
+        must(sb.from("requests").select("*").order("id", { ascending: false })),
+        must(sb.rpc("list_attendants")),
+        must(sb.from("time_entries").select("*").order("data", { ascending: false }).order("hora", { ascending: false })),
+        must(sb.from("app_settings").select("valor").eq("chave", "contract_sign").maybeSingle())
+      ]);
+
+      return {
+        isAdmin: !!isAdmin,
+        admDefault: !!admDefault,
+        clients: clients.map(mapClientFromDB),
+        stock: stock.map(s => mapStockFromDB(s, adjs)),
+        rentals: rentals.map(r => mapRentalFromDB(r, items, pays)),
+        requests: reqs.map(mapReqFromDB),
+        attendants: (atds || []).map(a => ({ id: String(a.id), nome: a.nome })),
+        ponto: ponto.map(mapPontoFromDB),
+        sign: (signRow && signRow.valor && signRow.valor.rotulo) ? signRow.valor : { rotulo: "MAY TERNOS · Atendente" }
+      };
+    },
+
+    async createClient(c){
+      const row = await must(sb.from("clients").insert(mapClientToDB(c)).select().single());
+      return mapClientFromDB(row);
+    },
+    async updateClient(id, c){
+      const row = await must(sb.from("clients").update(mapClientToDB(c)).eq("id", Number(id)).select().single());
+      return mapClientFromDB(row);
+    },
+
+    async createStock(s){
+      const row = await must(sb.from("stock").insert({
+        cod: Number(s.cod),
+        cat: s.cat,
+        modelo: s.modelo || "",
+        tam: s.tam,
+        cor: s.cor,
+        est: s.est || "Liso",
+        hex: s.hex || "#c9a24d",
+        preco: Number(s.preco),
+        obj: Number(s.obj || 0),
+        qty: Number(s.qty),
+        forn: s.forn || ""
+      }).select().single());
+      return mapStockFromDB(row, []);
+    },
+    async updateStock(id, s, currentHist){
+      const row = await must(sb.from("stock").update({
+        cod: Number(s.cod),
+        cat: s.cat,
+        modelo: s.modelo || "",
+        tam: s.tam,
+        cor: s.cor,
+        est: s.est || "Liso",
+        hex: s.hex || "#c9a24d",
+        preco: Number(s.preco),
+        obj: Number(s.obj || 0),
+        qty: Number(s.qty),
+        forn: s.forn || ""
+      }).eq("id", Number(id)).select().single());
+      const mapped = mapStockFromDB(row, []);
+      mapped.hist = currentHist || [];
+      return mapped;
+    },
+    async deleteStock(id){
+      await must(sb.from("stock").delete().eq("id", Number(id)));
+    },
+
+    async addStockAdj(stockId, a){
+      const row = await must(sb.from("stock_adjustments").insert({
+        stock_id: Number(stockId),
+        rental_id: a.rid ? Number(a.rid) : null,
+        data: a.d,
+        tipo: a.tipo,
+        onde: a.onde,
+        descr: a.desc || "",
+        custo: a.custo != null ? Number(a.custo) : null
+      }).select().single());
+      return mapAdjFromDB(row);
+    },
+    async deleteStockAdj(id){
+      await must(sb.from("stock_adjustments").delete().eq("id", Number(id)));
+    },
+
+    async saveRental(editId, dados, pgsList, adjDesc, adjStockId, adjDate){
+      const payload = {
+        client_id: Number(dados.cid),
+        evento: dados.evento,
+        retirada: dados.retirada,
+        ret_hora: dados.retHora || "",
+        devolucao: dados.devolucao,
+        base: Number(dados.base),
+        total: Number(dados.total),
+        aj: dados.aj || {},
+        aj_hist: dados.ajHist || [],
+        attendant_id: dados.atendId ? Number(dados.atendId) : null,
+        attendant_nome: dados.atend || "",
+        attended_at: dados.atendTs || null
+      };
+      let rRow;
+      if(editId){
+        rRow = await must(sb.from("rentals").update(payload).eq("id", Number(editId)).select().single());
+        await must(sb.from("rental_items").delete().eq("rental_id", rRow.id));
+        await must(sb.from("payments").delete().eq("rental_id", rRow.id));
+        await must(sb.from("stock_adjustments").delete().eq("rental_id", rRow.id));
+      }else{
+        payload.st = "prep";
+        payload.criada = dados.criada;
+        payload.assin = false;
+        rRow = await must(sb.from("rentals").insert(payload).select().single());
+      }
+
+      if(dados.itens.length){
+        await must(sb.from("rental_items").insert(dados.itens.map(sid => ({
+          rental_id: rRow.id,
+          stock_id: Number(sid)
+        }))));
+      }
+      if(pgsList.length){
+        await must(sb.from("payments").insert(pgsList.map(p => ({
+          rental_id: rRow.id,
+          metodo: p.m,
+          valor: Number(p.v),
+          data: p.d,
+          parcelas: Number(p.n || 1)
+        }))));
+      }
+      if(adjDesc && adjStockId){
+        await must(sb.from("stock_adjustments").insert({
+          stock_id: Number(adjStockId),
+          rental_id: rRow.id,
+          data: adjDate,
+          tipo: "Ajuste da locação",
+          onde: "Interno",
+          descr: adjDesc,
+          custo: null
+        }));
+      }
+
+      const [freshR, items, pays, adjs] = await Promise.all([
+        must(sb.from("rentals").select("*").eq("id", rRow.id).single()),
+        must(sb.from("rental_items").select("*").eq("rental_id", rRow.id)),
+        must(sb.from("payments").select("*").eq("rental_id", rRow.id).order("data").order("id")),
+        must(sb.from("stock_adjustments").select("*").order("data", { ascending: false }).order("id", { ascending: false }))
+      ]);
+
+      return {
+        rental: mapRentalFromDB(freshR, items, pays),
+        allAdjs: adjs
+      };
+    },
+    async deleteRental(id){
+      await must(sb.from("rentals").delete().eq("id", Number(id)));
+    },
+    async updateRentalStatus(id, st){
+      await must(sb.from("rentals").update({ st }).eq("id", Number(id)));
+    },
+    async updateRentalChk(id, chk, st){
+      const upd = { chk: chk || {} };
+      if(st) upd.st = st;
+      await must(sb.from("rentals").update(upd).eq("id", Number(id)));
+    },
+    async addPayment(rentalId, p){
+      await must(sb.from("payments").insert({
+        rental_id: Number(rentalId),
+        metodo: p.m,
+        valor: Number(p.v),
+        data: p.d,
+        parcelas: Number(p.n || 1)
+      }));
+      const [freshR, items, pays] = await Promise.all([
+        must(sb.from("rentals").select("*").eq("id", Number(rentalId)).single()),
+        must(sb.from("rental_items").select("*").eq("rental_id", Number(rentalId))),
+        must(sb.from("payments").select("*").eq("rental_id", Number(rentalId)).order("data").order("id"))
+      ]);
+      return mapRentalFromDB(freshR, items, pays);
+    },
+
+    async createRequest(req){
+      const row = await must(sb.from("requests").insert({
+        client_id: req.quem ? Number(req.quem) : null,
+        rental_id: req.rid ? Number(req.rid) : null,
+        cat: req.cat,
+        descr: req.desc,
+        qtd: Number(req.qtd),
+        obs: req.obs || "",
+        prazo: req.prazo ? req.prazo : null,
+        st: req.st || "Pendente",
+        em: req.em
+      }).select().single());
+      return mapReqFromDB(row);
+    },
+    async updateRequestStatus(id, st){
+      await must(sb.from("requests").update({ st }).eq("id", Number(id)));
+    },
+    async deleteRequest(id){
+      await must(sb.from("requests").delete().eq("id", Number(id)));
+    },
+
+    async verifyAttendantPin(id, pin){
+      return !!(await must(sb.rpc("verify_attendant_pin", { p_id: Number(id), p_pin: pin })));
+    },
+    async createAttendant(nome, pin){
+      const id = await must(sb.rpc("create_attendant", { p_nome: nome, p_pin: pin }));
+      return { id: String(id), nome: nome.trim() };
+    },
+    async setAttendantPin(id, pin){
+      await must(sb.rpc("set_attendant_pin", { p_id: Number(id), p_pin: pin }));
+    },
+    async deleteAttendant(id){
+      await must(sb.rpc("delete_attendant", { p_id: Number(id) }));
+    },
+
+    async verifyAdminPin(pin){
+      return !!(await must(sb.rpc("verify_admin_pin", { p_pin: pin })));
+    },
+    async setAdminPin(oldPin, newPin){
+      await must(sb.rpc("set_admin_pin", { p_old_pin: oldPin, p_new_pin: newPin }));
+    },
+
+    async punchClock(attendantId, pin, data, hora, tipo){
+      const row = await must(sb.rpc("punch_clock", {
+        p_attendant_id: Number(attendantId),
+        p_pin: pin,
+        p_data: data,
+        p_hora: hora,
+        p_tipo: tipo
+      }));
+      return mapPontoFromDB(row);
+    },
+    async addManualPonto(attendantId, attendantNome, data, hora, tipo){
+      const row = await must(sb.from("time_entries").insert({
+        attendant_id: Number(attendantId),
+        attendant_nome: attendantNome,
+        data,
+        hora,
+        tipo,
+        manual: true
+      }).select().single());
+      return mapPontoFromDB(row);
+    },
+    async deletePonto(id){
+      await must(sb.from("time_entries").delete().eq("id", Number(id)));
+    },
+
+    async saveSign(rotulo){
+      await must(sb.from("app_settings").upsert({
+        chave: "contract_sign",
+        valor: { rotulo },
+        updated_at: new Date().toISOString()
+      }));
+    }
+  };
+})();
