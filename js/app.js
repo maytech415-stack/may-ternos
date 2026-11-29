@@ -118,6 +118,55 @@ if(++pinFails>=5){pinLock=Date.now()+30000;pinFails=0}er.textContent="PIN incorr
 const kd=e=>{if(e.key==="Escape")end(null);if(e.key==="Enter")ok()};document.addEventListener("keydown",kd);
 ov.querySelector("#pinok").onclick=ok;ov.querySelector("#pinx").onclick=()=>end(null);i.oninput=()=>{i.value=i.value.replace(/\D/g,"")}})}
 async function adminGate(t){if(!IS_ADMIN)return show("Acesso restrito à administração");if(adming)return;adming=true;const p=await askPin({title:"PIN administração",sub:"Informe o PIN administração para abrir "+(t==="dash"?"o Dashboard.":t==="pontoadm"?"o controle de ponto (administração).":"as Configurações."),check:v=>API.verifyAdminPin(v)});adming=false;if(p){ADM.until=Date.now()+9e5;view=t;draw()}}
+function confirmAdminDelete({title,sub,onConfirm}){
+  if(!IS_ADMIN)return show("Apenas a administração pode excluir registros.");
+  return new Promise(res=>{
+    const ov=document.createElement("div");
+    ov.className="ov";
+    ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:min(420px,100%)"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"Essa ação não pode ser desfeita.")}</p><label for="delpin">PIN administração *</label><input id="delpin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" aria-label="PIN administração"><p class="err" id="delerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="delno" type="button">Cancelar</button><button class="btn" id="delok" type="button" style="background:var(--warn);color:#fff">Excluir</button></div></div>`;
+    document.body.appendChild(ov);
+    const inp=ov.querySelector("#delpin"),er=ov.querySelector("#delerr"),okb=ov.querySelector("#delok"),nob=ov.querySelector("#delno");
+    inp.focus();let busy=false;
+    const end=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)};
+    const kd=e=>{if(e.key==="Escape"&&!busy)end(false);if(e.key==="Enter"&&!busy)ok()};
+    const ok=async()=>{
+      if(busy)return;
+      const v=inp.value.trim();
+      if(!/^\d{4,6}$/.test(v)){er.textContent="Digite o PIN da administração (4 a 6 números).";inp.focus();return}
+      if(Date.now()<pinLock){er.textContent="Muitas tentativas. Aguarde alguns segundos.";return}
+      busy=true;okb.disabled=true;nob.disabled=true;okb.textContent="Excluindo…";er.textContent="";
+      try{
+        const valid=await API.verifyAdminPin(v);
+        if(!valid){if(++pinFails>=5){pinLock=Date.now()+30000;pinFails=0}er.textContent="PIN incorreto.";inp.value="";inp.focus();busy=false;okb.disabled=false;nob.disabled=false;okb.textContent="Excluir";return}
+        pinFails=0;await onConfirm();end(true);
+      }catch(e){er.textContent=e&&e.message?e.message:"Erro ao excluir.";busy=false;okb.disabled=false;nob.disabled=false;okb.textContent="Excluir"}
+    };
+    document.addEventListener("keydown",kd);
+    nob.onclick=()=>{if(!busy)end(false)};
+    okb.onclick=ok;
+    inp.oninput=()=>{inp.value=inp.value.replace(/\D/g,"")};
+  });
+}
+function delClient(id){
+  if(!IS_ADMIN)return show("Apenas a administração pode excluir clientes.");
+  const i=CLIENTS.findIndex(c=>c.id===id),c=CLIENTS[i];if(!c)return;
+  const nr=RENT.filter(r=>r.cid===id).length;
+  if(nr)return show(`Não dá para excluir: este cliente possui ${nr} locaç${nr>1?"ões":"ão"}. Exclua as locações primeiro.`);
+  confirmAdminDelete({
+    title:`Tem certeza que deseja excluir o cliente ${c.nome}?`,
+    sub:"O cadastro do cliente será removido permanentemente. Essa ação não pode ser desfeita.",
+    onConfirm:async()=>{await API.deleteClient(id);CLIENTS.splice(i,1);REQ.forEach(x=>{if(x.quem===id)x.quem=0});if(view==="hist"){hid=null;view="clients"}show("Cliente excluído")}
+  });
+}
+function delRental(id){
+  if(!IS_ADMIN)return show("Apenas a administração pode excluir locações.");
+  const i=RENT.findIndex(r=>r.id===id),r=RENT[i];if(!r)return;
+  confirmAdminDelete({
+    title:`Tem certeza que deseja excluir a locação #${r.id}?`,
+    sub:`${(C(r.cid)||{}).nome||"Cliente"} · evento em ${fd(r.evento)}. Essa ação não pode ser desfeita.`,
+    onConfirm:async()=>{await API.deleteRental(r.id);RENT.splice(i,1);purgeAj(r.id);if(view==="contract")view=back||"list";show("Locação excluída")}
+  });
+}
 
 let DBG={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00"},DBT={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00"},DBC={y:TODAY.slice(0,4),m:"00",d:"00"},dbs={l:1,c:1,v:1},dbv={open:false,f:"all",q:""},dbBy="criada";
 const MN=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"],sm=a=>a.reduce((t,x)=>t+x,0);
@@ -466,7 +515,7 @@ const msg=({c,dt})=>{const n=c.nome.split(" ")[0];return kf==="entrega"?`Olá, $
 return `<div class="tbl-screen"><div class="top"><h1>Clientes e contato</h1><div class="top-act">${tblBtns("clients")}</div></div>
 <div class="g2" style="max-width:560px;margin-bottom:14px"><input id="kq" placeholder="Buscar por nome, CPF ou celular" value="${esc(kq)}"><select id="kf"><option value="">Todos os clientes</option><option value="entrega" ${kf==="entrega"?"selected":""}>Entrega (retirada pendente)</option><option value="dev" ${kf==="dev"?"selected":""}>Devolução pendente</option></select></div>
 <div class="card scroll"><table><tr><th>Cliente</th><th>Contato</th><th>WhatsApp</th><th>Perfil</th></tr>
-${rows.map(x=>`<tr><td><button type="button" class="cli-link" data-h="${x.c.id}">${esc(x.c.nome)}</button>${kf?`<div class="mut">${kf==="entrega"?"Retira":"Devolve"} em ${fd(x.dt)}</div>`:""}</td><td><span>${esc(x.c.tel||"—")}</span><div class="mut">${esc(x.c.cpf||"")}</div></td><td><a class="wa" target="_blank" rel="noopener" href="${wa(x.c,msg(x))}">WhatsApp</a></td><td><button class="btn ghost xs" data-h="${x.c.id}" aria-label="Ver perfil de ${esc(x.c.nome)}">Ver perfil</button></td></tr>`).join("")||'<tr><td colspan="4" class="mut">Nenhum cliente encontrado.</td></tr>'}</table></div></div>${tblReport(getTbl("clients"))}`}
+${rows.map(x=>`<tr><td><button type="button" class="cli-link" data-h="${x.c.id}">${esc(x.c.nome)}</button>${kf?`<div class="mut">${kf==="entrega"?"Retira":"Devolve"} em ${fd(x.dt)}</div>`:""}</td><td><span>${esc(x.c.tel||"—")}</span><div class="mut">${esc(x.c.cpf||"")}</div></td><td><a class="wa" target="_blank" rel="noopener" href="${wa(x.c,msg(x))}">WhatsApp</a></td><td>${IS_ADMIN?`<button class="btn ghost act" data-a="${x.c.id}" data-k="c">Ações ▾</button>`:`<button class="btn ghost xs" data-h="${x.c.id}" aria-label="Ver perfil de ${esc(x.c.nome)}">Ver perfil</button>`}</td></tr>`).join("")||'<tr><td colspan="4" class="mut">Nenhum cliente encontrado.</td></tr>'}</table></div></div>${tblReport(getTbl("clients"))}`}
 
 const cEditModal=()=>`<div class="ov"><div class="mod" role="dialog" aria-modal="true" aria-label="Editar dados do cliente" style="max-width:620px;max-height:90vh;overflow:auto">
 <h2>Editar dados do cliente</h2>
@@ -496,7 +545,7 @@ const ini=(c.nome||"?").trim().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[
 const prevAj=lastCliAj(c.id),reqsC=REQ.filter(x=>x.quem===c.id);
 return `<div class="tbl-screen"><div class="top"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="btn ghost" data-hback>← Voltar</button><h1 style="margin:0">Perfil do cliente</h1></div><div class="top-act">${tblBtns("hist")}<button class="btn" data-newc="${c.id}">Nova locação para ${esc(c.nome.split(" ")[0])}</button></div></div>
 <section class="card cli-card">
-<div class="cli-head"><div class="cli-id"><div class="cli-av" aria-hidden="true">${esc(ini)}</div><div style="min-width:0"><h2 style="font-size:24px">${esc(c.nome)}</h2><div class="mut">${esc(c.tel||"—")} · ${rs.length} ${rs.length===1?"locação":"locações"}</div></div></div><div class="ra"><a class="wa" target="_blank" rel="noopener" href="${wa(c,`Olá, ${c.nome.split(" ")[0]}!`)}">WhatsApp</a><button class="btn ghost" id="cedit" type="button">Editar dados</button></div></div>
+<div class="cli-head"><div class="cli-id"><div class="cli-av" aria-hidden="true">${esc(ini)}</div><div style="min-width:0"><h2 style="font-size:24px">${esc(c.nome)}</h2><div class="mut">${esc(c.tel||"—")} · ${rs.length} ${rs.length===1?"locação":"locações"}</div></div></div><div class="ra"><a class="wa" target="_blank" rel="noopener" href="${wa(c,`Olá, ${c.nome.split(" ")[0]}!`)}">WhatsApp</a><button class="btn ghost" id="cedit" type="button">Editar dados</button>${IS_ADMIN?'<button class="btn ghost" id="cdel" type="button" style="color:var(--warn)">Excluir cliente</button>':""}</div></div>
 <div class="cli-info">
 <div><small>CPF</small><span>${esc(c.cpf||"—")}</span></div>
 <div><small>RG</small><span>${esc(c.rg||"—")}</span></div>
@@ -641,7 +690,7 @@ ${a.obs?`<div class="aj-obs"><b>Obs.:</b> ${esc(a.obs)}</div>`:""}
 
 function contract(r){
 const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),c=C(r.cid)||{},ps=pgsOf(r),f=Math.max(0,r.total-r.pago);
-return `<div class="top"><button class="btn ghost" data-back>← Voltar</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-h="${r.cid}">Perfil do cliente</button><button class="btn ghost" data-ed="${r.id}">Editar locação</button>${f>0?`<button class="btn ghost" data-pay="${r.id}">Registrar pagamento</button>`:""}<button class="btn ghost" id="wpdf">Enviar PDF no WhatsApp</button><button class="btn ghost" id="praj">Imprimir só ajustes</button><button class="btn" id="pr">Baixar PDF / imprimir</button></div></div>
+return `<div class="top"><button class="btn ghost" data-back>← Voltar</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-h="${r.cid}">Perfil do cliente</button><button class="btn ghost" data-ed="${r.id}">Editar locação</button>${IS_ADMIN?'<button class="btn ghost" id="cdelr" type="button" style="color:var(--warn)">Excluir contrato</button>':""}${f>0?`<button class="btn ghost" data-pay="${r.id}">Registrar pagamento</button>`:""}<button class="btn ghost" id="wpdf">Enviar PDF no WhatsApp</button><button class="btn ghost" id="praj">Imprimir só ajustes</button><button class="btn" id="pr">Baixar PDF / imprimir</button></div></div>
 <div class="paper"><div class="ph"><span>CONTRATO DE LOCAÇÃO DE ARTIGOS DO VESTUÁRIO E ACESSÓRIOS</span><span>Nº: ${r.id}</span></div>
 <div class="pcols"><div class="pmark"><span class="mono">M</span><div><b style="letter-spacing:.25em">MAY</b><br><small style="letter-spacing:.35em">TERNOS</small></div></div><div><b>Locador: MAY TERNOS</b><br>54.502.862/0001-41<br>Rua 2, 22 - Passaré - Fortaleza/CE<br>60744-290 - (85) 99103-8391${r.atend?`<br><b>ATENDENTE:</b> ${esc(r.atend.toUpperCase())}`:""}</div></div>
 <div class="pcols"><div><b>LOCATÁRIO:</b> ${esc(c.nome||"—")}<div class="pcols" style="margin:4px 0 0;gap:2px 14px"><div><b>CPF:</b> ${esc(c.cpf||"—")}<br><b>RG:</b> ${esc(c.rg||"—")}<br><b>NASCIMENTO:</b> ${c.nasc?fd(c.nasc):"—"}<br><b>TELEFONE:</b> ${esc(c.tel||"—")}${c.email?`<br><b>E-MAIL:</b> ${esc(c.email)}`:""}</div><div><b>Cidade:</b> ${esc(c.cidade||"—")}<br><b>Bairro:</b> ${esc(c.bairro||"—")}<br><b>Endereço:</b> ${esc(fullEnd(c)||"—")}<br><b>CEP:</b> ${esc(c.cep||"—")}</div></div></div><div><b>DATA DE RETIRADA:</b> ${fd(r.retirada)}${r.retHora?" "+esc(fh(r.retHora)):""}<br><b>DATA DE DEVOLUÇÃO:</b> ${fd(r.devolucao)}<br><b>DATA DO EVENTO:</b> ${fd(r.evento)}</div></div>
@@ -660,9 +709,14 @@ function startS(id,auth=false){if(!IS_ADMIN)return show("Apenas a administraçã
 SF=p?{id:p.id,auth:true,linha:p.linha||"Adulto",cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),obj:p.obj!=null?String(p.obj):"",forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
 :{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",obj:"",forn:"",cod:"",err:""};
 menu=null;view="sform";draw();window.scrollTo(0,0)}
-async function delS(id){if(!IS_ADMIN)return show("Apenas a administração pode excluir peças do estoque.");const i=STOCK.findIndex(s=>s.id===id),n=RENT.filter(r=>r.itens.includes(id)).length;
+function delS(id){if(!IS_ADMIN)return show("Apenas a administração pode excluir peças do estoque.");const i=STOCK.findIndex(s=>s.id===id),p=STOCK[i],n=RENT.filter(r=>r.itens.includes(id)).length;
+if(!p)return;
 if(n)return show(`Não dá para excluir: esta peça está em ${n} locaç${n>1?"ões":"ão"}.`);
-try{await API.deleteStock(id);STOCK.splice(i,1);show("Peça excluída")}catch(e){show(e.message)}}
+confirmAdminDelete({
+  title:`Tem certeza que deseja excluir a peça ${p.nome}?`,
+  sub:`${p.cod!=null?"Cód. "+p.cod+" · ":""}Tam. ${p.tam} · ${p.cor}. Essa ação não pode ser desfeita.`,
+  onConfirm:async()=>{await API.deleteStock(id);STOCK.splice(i,1);show("Peça excluída")}
+})}
 function saveS(){return busyRun("#ssave",async()=>{if(!IS_ADMIN)return show("Apenas a administração pode salvar peças no estoque.");const f=SF;if(!f.id&&!f.auth)return show("É necessário informar o PIN da administração para inserir peças.");const cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),obj=f.obj===""?(DEF_OBJ[cat]||0):parseFloat(f.obj),qty=parseInt(f.qty);let err="";
 const codRaw=(f.cod||"").trim(),cod=codRaw===""?null:parseInt(codRaw,10);
 if(!cat)err="Informe o tipo da peça.";else if(!f.cor.trim())err="Informe a cor.";else if(!f.tam.trim())err="Informe o número ou tamanho.";
@@ -783,10 +837,16 @@ async function addNotif(n){
 }
 async function openNotifs(){
   notifModalOpen=true;
-  try{NOTIFS=await API.listNotifs()}catch(_){}
+  closeNav();
   if(NOTIFS.length)stor(notifSeenKey(),NOTIFS[0].ts);
   updNotifBadge();
   draw();
+  try{
+    NOTIFS=await API.listNotifs();
+    if(NOTIFS.length)stor(notifSeenKey(),NOTIFS[0].ts);
+    updNotifBadge();
+    if(notifModalOpen)draw();
+  }catch(_){}
 }
 function notifModal(){
   const NT={retirada:["Retirada","k-r"],devolucao:["Devolução","k-d"],locacao:["Nova locação","k-e"],edicao:["Edição","k-a"],status:["Status","k-p"],pagamento:["Pagamento","k-e"],estoque:["Estoque","k-a"],solicitacao:["Solicitação","k-l"]};
@@ -811,7 +871,7 @@ document.querySelectorAll("nav [data-v]").forEach(b=>{const on=b.dataset.v===nv;
 const m=$("#m");
 const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sales():view==="sched"?sched():view==="dash"?dash():view==="home"?home():view==="agenda"?agenda():view==="list"?list():view==="clients"?clients():view==="hist"?hist():view==="new"?wiz():view==="stock"?stock():view==="shist"?shist():view==="sform"?sform():view==="req"?reqs():view==="cfg"?cfg():contract(RENT.find(r=>r.id===D.open));
 const ae=document.activeElement,keep=ae&&ae.id,pos=ae&&ae.selectionStart;
-const mr=menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">Histórico de ajustes</button>${IS_ADMIN?'<button data-ms="edit">Editar peça</button><button data-ms="del" class="dng">Excluir</button>':""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">Ver contrato</button><button data-mr="wa">WhatsApp</button>${c?'<button data-mr="cli">Perfil do cliente</button>':""}<hr><button data-mr="del" class="dng">Excluir</button>`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=ST.find(z=>z[0]===q.st)[1];return `<button data-m="wa">WhatsApp</button>${view!=="hist"?'<button data-m="cli">Perfil do cliente</button>':""}<button data-m="ver">Ver contrato</button><button data-m="ajh">Histórico de ajustes</button><button data-m="edit">Editar</button>${q.total-q.pago>0?'<button data-m="pay">Registrar pagamento</button>':""}<hr><button data-sub>Status: ${cur} ${menu.sub?"▴":"▾"}</button>${menu.sub?ST.map(([k,l])=>`<button data-s="${k}" style="padding-left:24px">${q.st===k?"✓":"&nbsp;&nbsp;&nbsp;"} ${l}</button>`).join(""):""}<hr><button data-m="del" class="dng">Excluir</button>`})()}</div>`:"";
+const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-mc="cli">Ver perfil</button>${IS_ADMIN?'<hr><button data-mc="del" class="dng">Excluir cliente</button>':""}</div>`:menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">Histórico de ajustes</button>${IS_ADMIN?'<button data-ms="edit">Editar peça</button><button data-ms="del" class="dng">Excluir</button>':""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">Ver contrato</button><button data-mr="wa">WhatsApp</button>${c?'<button data-mr="cli">Perfil do cliente</button>':""}${IS_ADMIN?'<hr><button data-mr="del" class="dng">Excluir</button>':""}`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=ST.find(z=>z[0]===q.st)[1];return `<button data-m="wa">WhatsApp</button>${view!=="hist"?'<button data-m="cli">Perfil do cliente</button>':""}<button data-m="ver">Ver contrato</button><button data-m="ajh">Histórico de ajustes</button><button data-m="edit">Editar</button>${q.total-q.pago>0?'<button data-m="pay">Registrar pagamento</button>':""}<hr><button data-sub>Status: ${cur} ${menu.sub?"▴":"▾"}</button>${menu.sub?ST.map(([k,l])=>`<button data-s="${k}" style="padding-left:24px">${q.st===k?"✓":"&nbsp;&nbsp;&nbsp;"} ${l}</button>`).join(""):""}${IS_ADMIN?'<hr><button data-m="del" class="dng">Excluir</button>':""}`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
 m.innerHTML=cur+mr+md+(pay?payModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
@@ -837,7 +897,10 @@ document.querySelectorAll("[data-ce]").forEach(i=>{const k=i.dataset.ce;i.oninpu
 on("#cesave",()=>busyRun("#cesave",async()=>{const n=(cEdit.nome||"").trim();if(!n){cEdit.err="Informe o nome do cliente.";return draw()}if(n.split(/\s+/).length<2){cEdit.err="Informe o nome completo (nome e sobrenome).";return draw()}const cpfd=(cEdit.cpf||"").replace(/\D/g,"");if(cpfd.length!==11){cEdit.err="CPF obrigatório: digite os 11 números.";return draw()}const teld=(cEdit.tel||"").replace(/\D/g,"");if(teld.length<10){cEdit.err="Telefone obrigatório: digite DDD + número.";return draw()}const email=(cEdit.email||"").trim();if(email&&!/^\S+@\S+\.\S+$/.test(email)){cEdit.err="E-mail inválido.";return draw()}const end=(cEdit.end||"").trim();if(!end){cEdit.err="Endereço obrigatório: informe a rua/avenida.";return draw()}const cepd=(cEdit.cep||"").replace(/\D/g,"");if(cepd.length&&cepd.length!==8){cEdit.err="CEP inválido: digite os 8 números ou deixe em branco.";return draw()}if(cEdit.nasc&&cEdit.nasc>TODAY){cEdit.err="Data de nascimento não pode ser futura.";return draw()}const saved=await API.updateClient(cEdit.id,{nome:n,cpf:cEdit.cpf.trim(),rg:(cEdit.rg||"").trim(),nasc:cEdit.nasc||"",tel:cEdit.tel.trim(),email,cep:(cEdit.cep||"").trim(),end,numero:(cEdit.numero||"").trim(),bairro:(cEdit.bairro||"").trim(),cidade:(cEdit.cidade||"").trim()});const cc=C(cEdit.id);if(cc)Object.assign(cc,saved);cEdit=null;show("Dados do cliente atualizados")}));
 on(".tr",e=>openC(+e.dataset.id));
 document.querySelectorAll(".act").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=b.getBoundingClientRect();menu={id:b.dataset.k==="s"?b.dataset.a:+b.dataset.a,k:b.dataset.k,x:Math.max(8,r.right-170),y:r.bottom+4,t:r.top,sub:false};draw()});
-on("[data-m]",e=>{const id=menu.id,a=e.dataset.m;menu=null;if(a==="cli"){const r=RENT.find(x=>x.id===id);if(r)goCli(r.cid)}else if(a==="ver")openC(id);else if(a==="edit")startEdit(id);else if(a==="pay")openPay(id);else if(a==="ajh"){ajView=id;draw()}else if(a==="wa"){const r=RENT.find(x=>x.id===id),u=wa(C(r.cid),wmsg(r));if(u==="#semtel")show("Cliente sem telefone cadastrado");else{draw();window.open(u,"_blank","noopener")}}else{del=id;draw()}});
+on("[data-m]",e=>{const id=menu.id,a=e.dataset.m;menu=null;if(a==="cli"){const r=RENT.find(x=>x.id===id);if(r)goCli(r.cid)}else if(a==="ver")openC(id);else if(a==="edit")startEdit(id);else if(a==="pay")openPay(id);else if(a==="ajh"){ajView=id;draw()}else if(a==="wa"){const r=RENT.find(x=>x.id===id),u=wa(C(r.cid),wmsg(r));if(u==="#semtel")show("Cliente sem telefone cadastrado");else{draw();window.open(u,"_blank","noopener")}}else{draw();delRental(id)}});
+on("[data-mc]",e=>{const id=menu.id,a=e.dataset.mc;menu=null;if(a==="cli")goCli(id);else{draw();delClient(id)}});
+on("#cdel",()=>delClient(hid));
+on("#cdelr",()=>delRental(D.open));
 on("[data-s]",e=>{const r=RENT.find(x=>x.id===menu.id),k=e.dataset.s;menu=null;setSt(r,k)});
 document.querySelectorAll("[data-x]").forEach(b=>b.onclick=e=>{e.stopPropagation();const id=+b.dataset.x;ex.has(id)?ex.delete(id):ex.add(id);draw()});
 document.querySelectorAll("[data-ss]").forEach(x=>x.onchange=()=>{const r=RENT.find(z=>z.id===+x.dataset.ss);setSt(r,x.value)});
@@ -880,7 +943,7 @@ on("[data-mr]",async e=>{const id=menu.id,a=e.dataset.mr,i=REQ.findIndex(z=>z.id
 if(a==="cli"){if(x.quem)goCli(x.quem)}
 else if(a==="ver"){if(!x.quem)return show("Solicitação interna da loja: sem contrato vinculado");const r=reqRent(x);if(!r)return show("Este cliente ainda não possui contrato/locação");openC(r.id)}
 else if(a==="wa"){if(!x.quem)return show("Solicitação interna da loja: não há cliente vinculado");const c=C(x.quem);if(!c)return show("Cliente não encontrado");const u=wa(c,reqMsg(x));if(u==="#semtel")return show("Cliente sem telefone cadastrado");draw();window.open(u,"_blank","noopener")}
-else{try{await API.deleteRequest(x.id);REQ.splice(i,1);show("Solicitação excluída")}catch(err){show(err.message)}}});
+else{draw();if(!IS_ADMIN)return show("Apenas a administração pode excluir solicitações.");confirmAdminDelete({title:`Tem certeza que deseja excluir a solicitação #${x.id}?`,sub:`${x.cat} — ${x.desc}. Essa ação não pode ser desfeita.`,onConfirm:async()=>{await API.deleteRequest(x.id);const idx=REQ.findIndex(z=>z.id===x.id);if(idx>=0)REQ.splice(idx,1);show("Solicitação excluída")}})}});
 on("#logout",()=>lock());
 on("#csave",()=>busyRun("#csave",async()=>{const em=$("#ce").value.trim().toLowerCase(),p0=$("#cp0").value,p1=$("#cp1").value,p2=$("#cp2").value,er=$("#cerr");
 if(!p0){er.textContent="Informe a senha atual.";return}
@@ -913,7 +976,7 @@ on("[data-mn]",e=>{const n=+e.dataset.mn;if(!n){cal={y:+TODAY.slice(0,4),m:+TODA
 document.querySelectorAll("[data-dbf]").forEach(x=>x.onchange=()=>{const[k,p]=x.dataset.dbf.split(":"),f={g:DBG,t:DBT,c:DBC}[k];f[p]=x.value;const dim=f.m==="00"?31:new Date(+f.y,+f.m,0).getDate();if(f.d!=="00"&&+f.d>dim)f.d=pad(dim);draw()});
 document.querySelectorAll("[data-hf]").forEach(i=>{i.oninput=i.onchange=()=>{HF[i.dataset.hf]=i.value}});
 on("#hadd",()=>busyRun("#hadd",async()=>{const p=STOCK.find(x=>x.id===SH);if(!p)return;if(HF.tipo==="Outro"&&!HF.desc.trim()){show("Descreva o ajuste");return}const adj=await API.addStockAdj(p.id,{d:HF.d||TODAY,tipo:HF.tipo,onde:HF.onde,desc:HF.desc.trim(),custo:HF.custo===""?null:+HF.custo});(p.hist=p.hist||[]).unshift(adj);HF.desc="";HF.custo="";draw();show("Ajuste registrado")}));
-on("[data-hd]",async e=>{if(!IS_ADMIN)return show("Apenas a administração pode excluir ajustes.");const p=STOCK.find(x=>x.id===SH);if(!p)return;const hid0=+e.dataset.hd;try{await API.deleteStockAdj(hid0);p.hist=(p.hist||[]).filter(x=>x.id!==hid0);draw();show("Ajuste removido")}catch(err){show(err.message)}});
+on("[data-hd]",e=>{if(!IS_ADMIN)return show("Apenas a administração pode excluir ajustes.");const p=STOCK.find(x=>x.id===SH);if(!p)return;const hid0=+e.dataset.hd,adj=(p.hist||[]).find(x=>x.id===hid0);confirmAdminDelete({title:"Tem certeza que deseja excluir este ajuste?",sub:adj?`${adj.tipo} (${fd(adj.d)})${adj.desc?" · "+adj.desc:""}. Essa ação não pode ser desfeita.`:"Essa ação não pode ser desfeita.",onConfirm:async()=>{await API.deleteStockAdj(hid0);p.hist=(p.hist||[]).filter(x=>x.id!==hid0);show("Ajuste removido")}})});
 on("#wpdf",async()=>{const r=RENT.find(x=>x.id===D.open);if(!r)return;const c=C(r.cid),msg=rcpt(r);show("Gerando o PDF…");
 try{const blob=await makePdf(),f=new File([blob],"Contrato-May-Ternos-"+r.id+".pdf",{type:"application/pdf"});
 if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:msg,title:"Contrato "+r.id});return}
@@ -934,7 +997,7 @@ const atI=$("#atd");if(atI)atI.onchange=async()=>{const a=ATD.find(x=>x.id===atI
 numOnly("#atp");numOnly("#ap0");numOnly("#ap1");numOnly("#ap2");
 on("#atadd",()=>busyRun("#atadd",async()=>{const n=$("#atn").value.trim(),p=$("#atp").value.trim(),er=$("#aterr");if(!n){er.textContent="Informe o nome da atendente.";return}if(!/^\d{4}$/.test(p)){er.textContent="O PIN precisa ter exatamente 4 números.";return}if(ATD.some(a=>a.nome.toLowerCase()===n.toLowerCase())){er.textContent="Já existe uma atendente com esse nome.";return}const created=await API.createAttendant(n,p);ATD.push(created);ATD.sort((a,b)=>a.nome.localeCompare(b.nome));draw();show("Atendente cadastrada")}));
 on("[data-atpin]",async e=>{const a=ATD.find(x=>x.id===e.dataset.atpin),p=await askPin({title:"Editar PIN de "+a.nome,sub:"Digite o novo PIN (4 números)."});if(p){if(p.length!==4){show("O PIN da atendente precisa ter 4 números");return}try{await API.setAttendantPin(a.id,p);show("PIN de "+a.nome+" atualizado")}catch(err){show(err.message)}}});
-on("[data-atdel]",async e=>{const i=ATD.findIndex(x=>x.id===e.dataset.atdel),a=ATD[i];if(!a)return;try{await API.deleteAttendant(a.id);ATD.splice(i,1);draw();show("Atendente removida")}catch(err){show(err.message)}});
+on("[data-atdel]",e=>{const a=ATD.find(x=>x.id===e.dataset.atdel);if(!a)return;confirmAdminDelete({title:`Tem certeza que deseja remover a atendente ${a.nome}?`,sub:"Ela não poderá mais bater ponto nem assinar novas locações.",onConfirm:async()=>{await API.deleteAttendant(a.id);const idx=ATD.findIndex(x=>x.id===a.id);if(idx>=0)ATD.splice(idx,1);show("Atendente removida")}})});
 on("#admsave",()=>busyRun("#admsave",async()=>{const p0=$("#ap0").value,p1=$("#ap1").value,p2=$("#ap2").value,er=$("#aperr");if(!p0){er.textContent="Informe o PIN atual.";return}if(!/^\d{4,6}$/.test(p1)){er.textContent="O novo PIN precisa ter de 4 a 6 números.";return}if(p1!==p2){er.textContent="A repetição não confere.";return}try{await API.setAdminPin(p0,p1);ADM_DEFAULT=false;draw();show("PIN administração atualizado")}catch(err){er.textContent=err.message||"Erro ao atualizar PIN"}}));
 on("#bkdl",()=>{dlf("backup-may-ternos-"+TODAY+".json",JSON.stringify(bkData(),null,1),"application/json");stor("lastbk",TODAY);show("Backup baixado")});
 on("[data-csv]",e=>exportCSV(e.dataset.csv));
@@ -1037,7 +1100,7 @@ const ptAtd=$("#ptatd");if(ptAtd)ptAtd.onchange=async()=>{const a=ATD.find(x=>x.
 on("#ptpunch",()=>busyRun("#ptpunch",async()=>{if(!ptAuth)return;const hojeList=PONTO.filter(p=>p.atdId===ptAuth.id&&p.d===TODAY).sort((a,b)=>a.hora.localeCompare(b.hora)),last=hojeList[hojeList.length-1],tipo=last&&last.tipo==="Entrada"?"Saída":"Entrada",hora=nowTime();const entry=await API.punchClock(ptAuth.id,ptAuth.pin,TODAY,hora,tipo);PONTO.unshift(entry);ptConfirm={nome:ptAuth.nome,tipo,hora};show("Ponto batido: "+tipo+" às "+hora)}));
 document.querySelectorAll("[data-ptf]").forEach(x=>x.onchange=()=>{const p=x.dataset.ptf;PTF[p]=x.value;if(p==="m"&&x.value==="00")PTF.d="00";const dim=PTF.m==="00"?31:new Date(+PTF.y,+PTF.m,0).getDate();if(PTF.d!=="00"&&+PTF.d>dim)PTF.d=pad(dim);draw()});
 on("#ptmadd",()=>busyRun("#ptmadd",async()=>{const aid=$("#ptm-atd").value,a=ATD.find(x=>x.id===aid),d=$("#ptm-d").value,h=$("#ptm-h").value,tipo=$("#ptm-t").value;if(!a)return show("Selecione uma atendente");if(!d||!h)return show("Informe data e horário");const entry=await API.addManualPonto(a.id,a.nome,d,h.length===5?h+":00":h,tipo);PONTO.unshift(entry);show("Registro manual adicionado")}));
-on("[data-ptdel]",async e=>{const ids=String(e.dataset.ptdel||"").split(",").filter(Boolean);if(!ids.length)return;try{await Promise.all(ids.map(id=>API.deletePonto(id)));for(const id of ids){const i=PONTO.findIndex(x=>String(x.id)===id);if(i>=0)PONTO.splice(i,1)}show(ids.length>1?"Turno removido":"Registro removido")}catch(err){show(err.message)}});
+on("[data-ptdel]",e=>{const ids=String(e.dataset.ptdel||"").split(",").filter(Boolean);if(!ids.length)return;confirmAdminDelete({title:ids.length>1?"Tem certeza que deseja excluir este turno de ponto?":"Tem certeza que deseja excluir este registro de ponto?",sub:"Essa ação não pode ser desfeita.",onConfirm:async()=>{await Promise.all(ids.map(id=>API.deletePonto(id)));for(const id of ids){const i=PONTO.findIndex(x=>String(x.id)===id);if(i>=0)PONTO.splice(i,1)}show(ids.length>1?"Turno removido":"Registro removido")}})});
 if(notifModalOpen){
   on("#nfclose",()=>{notifModalOpen=false;draw()});
   on("#nfref",()=>openNotifs());
@@ -1295,6 +1358,6 @@ if(ov)ov.onclick=closeNav;if(nx)nx.onclick=closeNav;
 let col=false;try{col=localStorage.getItem("sb")==="1"}catch(_){}
 const setCol=v=>{col=!!v;document.body.classList.toggle("sb-col",col);try{localStorage.setItem("sb",col?"1":"0")}catch(_){}if(nc){nc.setAttribute("aria-expanded",col?"false":"true");nc.title=col?"Expandir menu":"Recolher menu"}};
 setCol(col);if(nc)nc.onclick=()=>setCol(!col)})();
-const nb=$("#notifbtn"),mb=$("#mnotif");if(nb)nb.onclick=()=>openNotifs();if(mb)mb.onclick=()=>openNotifs();
+const nb=$("#notifbtn"),mb=$("#mnotif");if(nb)nb.onclick=e=>{e.stopPropagation();openNotifs()};if(mb)mb.onclick=e=>{e.stopPropagation();openNotifs()};
 setInterval(()=>{const c=$("#ptclk");if(c)c.textContent=nowTime()},1000);
 setInterval(async()=>{if(LOGGED&&!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}},60000);

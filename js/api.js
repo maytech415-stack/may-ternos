@@ -250,6 +250,9 @@
       const row = await must(sb.from("clients").update(mapClientToDB(c)).eq("id", Number(id)).select().single());
       return mapClientFromDB(row);
     },
+    async deleteClient(id){
+      await must(sb.from("clients").delete().eq("id", Number(id)));
+    },
 
     async createStock(s){
       const row = await must(sb.from("stock").insert({
