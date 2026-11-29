@@ -1,6 +1,6 @@
-# Locação de ternos — protótipo
+# Locação de ternos 
 
-Protótipo clicável em HTML, CSS e JavaScript puro. Não precisa instalar nada.
+Sistema em HTML, CSS e JavaScript puro. 
 
 ## Como rodar no VS Code
 1. Abra a pasta `locacao-ternos` no VS Code (Arquivo > Abrir Pasta).
