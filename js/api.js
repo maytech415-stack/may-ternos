@@ -47,6 +47,7 @@
   const mapStockFromDB = (s, allAdjs) => ({
     id: String(s.id),
     cod: s.cod != null ? Number(s.cod) : null,
+    linha: s.linha || "Adulto",
     cat: s.cat,
     modelo: s.modelo || "",
     tam: s.tam,
@@ -240,6 +241,7 @@
     async createStock(s){
       const row = await must(sb.from("stock").insert({
         cod: (s.cod !== "" && s.cod != null) ? Number(s.cod) : null,
+        linha: s.linha || "Adulto",
         cat: s.cat,
         modelo: s.modelo || "",
         tam: s.tam,
@@ -256,6 +258,7 @@
     async updateStock(id, s, currentHist){
       const row = await must(sb.from("stock").update({
         cod: (s.cod !== "" && s.cod != null) ? Number(s.cod) : null,
+        linha: s.linha || "Adulto",
         cat: s.cat,
         modelo: s.modelo || "",
         tam: s.tam,

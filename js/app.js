@@ -48,12 +48,12 @@ const lateR=r=>["prep","ajuste","lavagem","passagem","pronto","externo"].include
 const urg=r=>["ajuste","lavagem"].includes(r.st)&&r.retirada<=add(TODAY,1);
 const num=id=>{const s=STOCK.find(x=>x.id===id);return s&&s.cod!=null?s.cod:""};
 const cr=s=>s.cor+(s.est&&s.est!=="Liso"?" "+s.est.toLowerCase():"");
-const BASE_CATS=["Terno","Camisa social","Colete","Gravata","Sapato","Meia","Cinto","Suspensório"];
+const BASE_CATS=["Terno","Colete","Camisa social","Gravata","Sapato","Cinto","Suspensório","Meia"];
 const CATS=()=>[...new Set([...BASE_CATS,...STOCK.map(s=>s.cat)])];
 const isBorb=s=>s.cat==="Gravata"&&((s.modelo||"").toLowerCase().includes("borboleta")||(s.nome||"").toLowerCase().includes("borboleta"));
-let gtab="all",QADD={open:false,cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
+let gtab="all",itLinha="all",QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
 const baseOf=r=>r.base!=null?r.base:soma(r.itens);
-let SID=1,SF=null,stq="",stc="";
+let SID=1,SF=null,stq="",stc="",stlF="all";
 const itx=r=>{const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean);if(!its.length)return'<span class="mut">Sem peças</span>';const t=its.find(s=>s.cat==="Terno")||its[0],cd=num(t.id);return `${esc(t.nome)}${cd!==""?" nº "+cd:""} · ${esc(cr(t))}${its.length>1?` · +${its.length-1} peça${its.length>2?"s":""}`:""}`};
 const stl=r=>{if(lateR(r))return["Atraso na retirada","warn"];if(["retirado"].includes(r.st)){if(TODAY>r.devolucao)return["Atraso na devolução","warn"];if(TODAY===r.evento)return["Em evento","inf"];if(TODAY===r.devolucao)return["Devolve hoje","inf"];if(r.devolucao===add(TODAY,1))return["Devolve amanhã","inf"]}return[ST.find(s=>s[0]===r.st)[1]+(urg(r)?" ⚠":""),urg(r)?"warn":{ajuste:"inf",lavagem:"inf",passagem:"inf",externo:"inf",pronto:"ok",devolvido:"ok"}[r.st]||""]};
 const stag=r=>{const [t,c]=stl(r);return `<span class="tag ${c}"${urg(r)?' title="Retira em até 1 dia e ainda não está pronto"':""}>${t}</span>`};
@@ -71,12 +71,12 @@ return r.st==="pronto"?`Olá, ${n}! Seu terno está pronto para retirada em ${fd
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="cursor:pointer;align-items:center"><div style="min-width:0">${pre}<b>${nm(r)}</b><div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u)=>{toast=t;toastU=u||null;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;draw()},u?6000:(t.length>45?4500:2200))};
 function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}view=v;menu=null;draw();window.scrollTo(0,0)}
-function newR(cli){back=view;D=blank();if(cli)D.cli={...cli};view="new";tab="Terno";q="";sz="";draw();window.scrollTo(0,0)}
+function newR(cli){back=view;D=blank();if(cli)D.cli={...cli};view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";draw();window.scrollTo(0,0)}
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;D={open:id};view="contract";draw();window.scrollTo(0,0)}
 function startEdit(id){const r=RENT.find(x=>x.id===id);if(view!=="contract")back=view;
 D={edit:id,cli:{...C(r.cid)},novo:false,evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,itens:[...r.itens],pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||"",atdTs:r.atendTs||""};
-view="new";tab="Terno";q="";sz="";draw();window.scrollTo(0,0)}
+view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";draw();window.scrollTo(0,0)}
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
@@ -335,7 +335,7 @@ const h=(p.hist||[]).slice().sort((a,b)=>b.d.localeCompare(a.d)||b.id-a.id),gast
 const op=(a,v)=>a.map(x=>`<option ${x===v?"selected":""}>${x}</option>`).join("");
 return `<div class="top"><div><h1>Histórico de ajustes</h1><p class="mut" style="margin:4px 0 0">${esc(p.nome)} nº ${p.cod} · tam ${esc(p.tam)} · ${esc(p.cor)}</p></div><button class="btn ghost" data-sc>← Voltar ao estoque</button></div>
 <section class="card dbc"><h2 style="margin-top:0">Registrar ajuste</h2><div class="g2"><div><label for="hf-d">Data</label><input id="hf-d" type="date" data-hf="d" value="${HF.d}"></div><div><label for="hf-tipo">Tipo de ajuste</label><select id="hf-tipo" data-hf="tipo">${op(HT,HF.tipo)}</select></div><div><label for="hf-onde">Onde foi feito</label><select id="hf-onde" data-hf="onde">${op(["Interno","Manutenção externa"],HF.onde)}</select></div><div><label for="hf-custo">Custo (opcional)</label><input id="hf-custo" type="number" min="0" step="0.01" data-hf="custo" value="${esc(HF.custo)}" placeholder="R$"></div></div><label for="hf-desc" style="margin-top:12px">O que foi feito</label><input id="hf-desc" data-hf="desc" value="${esc(HF.desc)}" placeholder="Ex.: barra da calça reduzida em 2 cm"><button class="btn" id="hadd" style="margin-top:14px">Adicionar ao histórico</button></section>
-<section class="card dbc"><div class="dbh"><h2>Ajustes realizados (${h.length})</h2><span class="mut">Total gasto: ${brl(gasto)}</span></div>${h.map(x=>`<div class="row tr" style="align-items:center"><div style="min-width:0"><b>${esc(x.tipo)}</b> <span class="tag">${esc(x.onde)}</span>${x.rid?` <span class="tag">Locação #${x.rid}</span>`:""}<div class="mut">${fd(x.d)}${x.desc?" · "+esc(x.desc):""}${x.custo!=null?" · "+brl(x.custo):""}</div></div><button class="btn ghost" data-hd="${x.id}" aria-label="Excluir ajuste">Excluir</button></div>`).join("")||'<p class="mut">Nenhum ajuste registrado nesta peça ainda.</p>'}</section>`}
+<section class="card dbc"><div class="dbh"><h2>Ajustes realizados (${h.length})</h2><span class="mut">Total gasto: ${brl(gasto)}</span></div>${h.map(x=>`<div class="row tr" style="align-items:center"><div style="min-width:0"><b>${esc(x.tipo)}</b> <span class="tag">${esc(x.onde)}</span>${x.rid?` <span class="tag">Locação #${x.rid}</span>`:""}<div class="mut">${fd(x.d)}${x.desc?" · "+esc(x.desc):""}${x.custo!=null?" · "+brl(x.custo):""}</div></div>${IS_ADMIN?`<button class="btn ghost" data-hd="${x.id}" aria-label="Excluir ajuste">Excluir</button>`:""}</div>`).join("")||'<p class="mut">Nenhum ajuste registrado nesta peça ainda.</p>'}</section>`}
 
 let SCP={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:TODAY.slice(8,10),tipo:"ret",q:""};
 const inSCP=(d,f)=>!!d&&d.slice(0,4)===f.y&&(f.m==="00"||d.slice(5,7)===f.m)&&(f.d==="00"||d.slice(8,10)===f.d);
@@ -536,7 +536,7 @@ const lastCliAj=cid=>RENT.filter(r=>r.cid===cid&&r.id!==D.edit&&ajPlain(r.aj).le
 function wiz(){
 const c=D.cli,okC=!!c,okD=!!D.evento,okI=D.itens.length>0,okA=!ATD.length||!!D.atdNome,t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),over=D.pgs.reduce((s,p)=>s+(p.v!==""?+p.v:0),0)>t+.001;
 const sug=cq&&!c?CLIENTS.filter(x=>(x.nome+x.cpf+x.tel).toLowerCase().includes(cq.toLowerCase())):[];
-const catIts=STOCK.filter(s=>s.cat===tab&&(tab!=="Gravata"||gtab==="all"||(gtab==="borb"?isBorb(s):!isBorb(s))));
+const catIts=STOCK.filter(s=>s.cat===tab&&(itLinha==="all"||(s.linha||"Adulto")===itLinha)&&(tab!=="Gravata"||gtab==="all"||(gtab==="borb"?isBorb(s):!isBorb(s))));
 const sizes=[...new Set(catIts.map(s=>s.tam))];
 const its=catIts.filter(s=>(!sz||s.tam===sz)&&(!q||(s.nome+s.cor+(s.est||"")).toLowerCase().includes(q.toLowerCase())));
 const dt=(n,ok)=>`<span class="dot ${ok?"done":""}">${ok?"✓":n}</span>`;
@@ -566,12 +566,14 @@ ${sunList.length?`<div class="hint warn">⚠ <b>Atenção (${esc(sunList.join(",
 
 <section class="card sec"><h2>${dt(3,okI)}Itens</h2>
 ${!okD?'<p class="mut">Escolha a data do evento para ver o que está disponível.</p>':`
+<div class="subtabs" role="tablist" aria-label="Linha do traje"><button type="button" data-itl="all" class="${itLinha==="all"?"on":""}">Adulto e Infantil</button><button type="button" data-itl="Adulto" class="${itLinha==="Adulto"?"on":""}">Adulto</button><button type="button" data-itl="Infantil" class="${itLinha==="Infantil"?"on":""}">Infantil</button></div>
 <div class="tabs">${CATS().map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${esc(k)}${D.itens.filter(i=>(STOCK.find(s=>s.id===i)||{}).cat===k).length?" ✓":""}</button>`).join("")}</div>
 ${tab==="Gravata"?`<div class="subtabs" role="tablist" aria-label="Tipo de gravata"><button type="button" data-gt="all" class="${gtab==="all"?"on":""}">Todas</button><button type="button" data-gt="norm" class="${gtab==="norm"?"on":""}">Gravatas normais</button><button type="button" data-gt="borb" class="${gtab==="borb"?"on":""}">Gravata borboleta</button></div>`:""}
 <div class="g2"><div><input id="q" placeholder="Buscar por modelo ou cor" value="${esc(q)}"></div><div><select id="sz"><option value="">Todos os tamanhos</option>${sizes.map(s=>`<option ${s===sz?"selected":""}>${esc(s)}</option>`).join("")}</select></div></div>
-<div class="items">${its.map(s=>{const b=busy(s.id),sel=D.itens.includes(s.id),u=usedN(s.id);return `<button class="it ${sel?"sel":""}" data-i="${s.id}"><div class="sw" style="background:${s.hex||"#999"}"></div><b>${esc(s.nome)}</b><div class="mut">${s.cod!=null?"Nº "+s.cod+" · ":""}${esc(cr(s))} · Tam. ${esc(s.tam)}</div><div>${brl(s.preco)}${b?'<div><span class="tag warn">conflito de data</span></div>':""}${s.qty>1?`<div class="mut">${Math.max(0,s.qty-u)} de ${s.qty} disponíveis</div>`:""}</div></button>`}).join("")||'<p class="mut">Nenhum item com esse filtro.</p>'}</div>
-<div style="margin-top:14px"><button type="button" class="btn ghost" id="qatog">${QADD.open?"− Fechar item na hora":"+ Adicionar item na hora (não cadastrado)"}</button></div>
+<div class="items">${its.map(s=>{const b=busy(s.id),sel=D.itens.includes(s.id),u=usedN(s.id);return `<button class="it ${sel?"sel":""}" data-i="${s.id}"><div class="sw" style="background:${s.hex||"#999"}"></div><b>${esc(s.nome)}</b>${s.linha==="Infantil"?' <span class="tag ok">Infantil</span>':""}<div class="mut">${s.cod!=null?"Nº "+s.cod+" · ":""}${esc(cr(s))} · Tam. ${esc(s.tam)}</div><div>${brl(s.preco)}${b?'<div><span class="tag warn">conflito de data</span></div>':""}${s.qty>1?`<div class="mut">${Math.max(0,s.qty-u)} de ${s.qty} disponíveis</div>`:""}</div></button>`}).join("")||'<p class="mut">Nenhum item com esse filtro.</p>'}</div>
+${IS_ADMIN?`<div style="margin-top:14px"><button type="button" class="btn ghost" id="qatog">${QADD.open?"− Fechar item na hora":"🔒 + Adicionar item na hora (requer PIN admin)"}</button></div>
 ${QADD.open?`<div class="qadd"><div class="sub" style="margin-top:0">Adicionar peça na hora (entra no estoque e nesta locação)</div><div class="g2">
+<div><label for="qa-linha">Linha / Público *</label><select id="qa-linha" data-qa="linha"><option value="Adulto" ${QADD.linha!=="Infantil"?"selected":""}>Adulto</option><option value="Infantil" ${QADD.linha==="Infantil"?"selected":""}>Infantil</option></select></div>
 <div><label for="qa-cat">Tipo *</label><select id="qa-cat" data-qa="cat">${CATS().map(k=>`<option ${QADD.cat===k?"selected":""}>${esc(k)}</option>`).join("")}</select></div>
 <div><label for="qa-mod">Modelo / nome</label><input id="qa-mod" data-qa="modelo" value="${esc(QADD.modelo)}" placeholder="${QADD.cat==="Gravata"?"Ex.: Tradicional ou Borboleta":"Ex.: Slim, Social"}"></div>
 <div><label for="qa-cor">Cor *</label><input id="qa-cor" data-qa="cor" list="dl-qacor" value="${esc(QADD.cor)}" placeholder="Ex.: Preto"></div>
@@ -581,7 +583,7 @@ ${QADD.open?`<div class="qadd"><div class="sub" style="margin-top:0">Adicionar p
 </div>
 <datalist id="dl-qacor">${[...new Set([...Object.keys(COLORS),...STOCK.map(s=>s.cor)])].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
 ${QADD.err?`<p class="err" role="alert">${esc(QADD.err)}</p>`:""}
-<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn ghost" id="qacan">Cancelar</button><button type="button" class="btn" id="qasave">Adicionar à locação</button></div></div>`:""}`}</section>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn ghost" id="qacan">Cancelar</button><button type="button" class="btn" id="qasave">Adicionar à locação</button></div></div>`:""}`:""}`}</section>
 
 <section class="card sec"><h2>${dt("✂",ajTxt(D.aj).length>0)}Ajustes <span class="mut" style="font-weight:400;font-size:13px">opcional, preencha só o que precisar</span></h2>${ajForm()}</section>
 
@@ -654,34 +656,61 @@ ${ajSheet(r,its,c)}`}
 
 const CAT_COD={Terno:100,"Camisa social":200,Gravata:300,Sapato:400,Meia:500,Cinto:600,"Suspensório":700,Colete:800};
 const suggestCod=c=>{const same=STOCK.filter(s=>s.cat===c).map(s=>s.cod);if(same.length)return Math.max(...same)+1;const base=(CAT_COD[c]||(Math.floor(Math.max(0,...STOCK.map(s=>s.cod))/100)+1)*100)+1;return STOCK.some(s=>s.cod===base)?Math.max(...STOCK.map(s=>s.cod))+1:base};
-function startS(id){const p=id?STOCK.find(s=>s.id===id):null;
-SF=p?{id:p.id,cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),obj:p.obj!=null?String(p.obj):"",forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
-:{id:null,cat:CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",obj:"",forn:"",cod:"",err:""};
+function startS(id,auth=false){if(!IS_ADMIN)return show("Apenas a administração pode gerenciar peças do estoque.");const p=id?STOCK.find(s=>s.id===id):null;
+SF=p?{id:p.id,auth:true,linha:p.linha||"Adulto",cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),obj:p.obj!=null?String(p.obj):"",forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
+:{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",obj:"",forn:"",cod:"",err:""};
 menu=null;view="sform";draw();window.scrollTo(0,0)}
-async function delS(id){const i=STOCK.findIndex(s=>s.id===id),n=RENT.filter(r=>r.itens.includes(id)).length;
+async function delS(id){if(!IS_ADMIN)return show("Apenas a administração pode excluir peças do estoque.");const i=STOCK.findIndex(s=>s.id===id),n=RENT.filter(r=>r.itens.includes(id)).length;
 if(n)return show(`Não dá para excluir: esta peça está em ${n} locaç${n>1?"ões":"ão"}.`);
 try{await API.deleteStock(id);STOCK.splice(i,1);show("Peça excluída")}catch(e){show(e.message)}}
-function saveS(){return busyRun("#ssave",async()=>{const f=SF,cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),obj=f.obj===""?(DEF_OBJ[cat]||0):parseFloat(f.obj),qty=parseInt(f.qty);let err="";
+function saveS(){return busyRun("#ssave",async()=>{if(!IS_ADMIN)return show("Apenas a administração pode salvar peças no estoque.");const f=SF;if(!f.id&&!f.auth)return show("É necessário informar o PIN da administração para inserir peças.");const cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),obj=f.obj===""?(DEF_OBJ[cat]||0):parseFloat(f.obj),qty=parseInt(f.qty);let err="";
 const codRaw=(f.cod||"").trim(),cod=codRaw===""?null:parseInt(codRaw,10);
 if(!cat)err="Informe o tipo da peça.";else if(!f.cor.trim())err="Informe a cor.";else if(!f.tam.trim())err="Informe o número ou tamanho.";
 else if(f.preco===""||!(preco>=0))err="Informe o valor do aluguel.";else if(!(obj>=0))err="Informe um valor do objeto válido.";else if(!(qty>=1))err="A quantidade precisa ser pelo menos 1.";
 else if(cod!==null&&(!(cod>=1)||STOCK.some(s=>s.cod===cod&&s.id!==f.id)))err="O código "+cod+" já é de outra peça ou é inválido.";
 if(err){SF.err=err;return draw()}
-const o={cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex:f.hex,est:f.est.trim()||"Liso",tam:f.tam.trim(),qty,preco,obj,forn:f.forn.trim(),cod};
+const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex:f.hex,est:f.est.trim()||"Liso",tam:f.tam.trim(),qty,preco,obj,forn:f.forn.trim(),cod};
 const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created)}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd)}
 SF=null;view="stock";show(nova?"Peça cadastrada":"Peça atualizada")})}
-const stockRows=()=>STOCK.filter(s=>(!stc||s.cat===stc)&&(!stq||(s.nome+s.cor+(s.est||"")+(s.forn||"")+(s.cod!=null?s.cod:"")+s.tam).toLowerCase().includes(stq.toLowerCase())));
+const stockCmp=(a,b)=>{const la=(a.linha||"Adulto")==="Infantil"?1:0,lb=(b.linha||"Adulto")==="Infantil"?1:0;if(la!==lb)return la-lb;const cats=CATS(),ca=cats.indexOf(a.cat),cb=cats.indexOf(b.cat);if(ca!==cb)return ca-cb;return(a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome)};
+const stockRows=()=>STOCK.filter(s=>(stlF==="all"||(s.linha||"Adulto")===stlF)&&(!stc||s.cat===stc)&&(!stq||(s.nome+(s.linha||"Adulto")+s.cor+(s.est||"")+(s.forn||"")+(s.cod!=null?s.cod:"")+s.tam).toLowerCase().includes(stq.toLowerCase()))).slice().sort(stockCmp);
 function stock(){
 const rows=stockRows(),uso=id=>RENT.filter(r=>r.itens.includes(id)&&r.st!=="devolvido").length;
-return `<div class="tbl-screen"><div class="top"><h1>Estoque</h1><div class="top-act">${tblBtns("stock")}<button class="btn" data-sn>+ Nova peça</button></div></div>
-<p class="mut" style="margin:-12px 0 16px">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades</p>
-<div class="g2" style="max-width:640px;margin-bottom:14px"><input id="stq" placeholder="Buscar por tipo, cor, tamanho, fornecedor ou código" value="${esc(stq)}"><select id="stc" aria-label="Filtrar por tipo"><option value="">Todos os tipos</option>${CATS().map(c=>`<option ${stc===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
-<div class="card scroll"><table><tr><th>Nº</th><th>Peça</th><th>Cor / estampa</th><th>Tamanho</th><th>Qtde</th><th>Aluguel</th><th>Valor objeto</th><th>Fornecedor</th><th></th></tr>
-${rows.map(x=>`<tr><td>${x.cod!=null?x.cod:'<span class="mut">—</span>'}</td><td><b>${esc(x.nome)}</b></td><td><span class="dotc" style="background:${x.hex||"#999"};display:inline-block;vertical-align:-3px;margin-right:8px"></span>${esc(cr(x))}</td><td>${esc(x.tam)}</td><td>${x.qty}${uso(x.id)?` <span class="mut">(${uso(x.id)} em uso)</span>`:""}</td><td>${brl(x.preco)}</td><td>${brl(x.obj||0)}</td><td>${esc(x.forn||"—")}</td><td><button class="btn ghost act" data-a="${x.id}" data-k="s">Ações ▾</button></td></tr>`).join("")||'<tr><td colspan="9" class="mut">Nenhuma peça encontrada.</td></tr>'}</table></div></div>${tblReport(getTbl("stock"))}`}
+const cats=CATS(),byLine=STOCK.filter(s=>stlF==="all"||(s.linha||"Adulto")===stlF);
+const cntAd=STOCK.filter(s=>(s.linha||"Adulto")==="Adulto").length,cntInf=STOCK.filter(s=>s.linha==="Infantil").length;
+const lines=(stlF==="all"?["Adulto","Infantil"]:[stlF]).map(ln=>{
+  const lRows=rows.filter(s=>(s.linha||"Adulto")===ln);
+  if(!lRows.length)return"";
+  const secs=cats.map(cat=>{
+    const cRows=lRows.filter(s=>s.cat===cat);
+    if(!cRows.length)return"";
+    const uSum=cRows.reduce((a,x)=>a+x.qty,0);
+    return `<section class="card stk-sec"><div class="stk-sh"><h3>${esc(cat)} ${ln}</h3><span class="mut">${cRows.length} ${cRows.length===1?"modelo":"modelos"} · ${uSum} un.</span></div><div class="scroll"><table><tr><th>Nº</th><th>Peça</th><th>Cor / estampa</th><th>Tamanho</th><th>Qtde</th><th>Aluguel</th><th>Valor objeto</th><th>Fornecedor</th><th></th></tr>${cRows.map(x=>`<tr><td>${x.cod!=null?x.cod:'<span class="mut">—</span>'}</td><td><b>${esc(x.nome)}</b></td><td><span class="dotc" style="background:${x.hex||"#999"};display:inline-block;vertical-align:-3px;margin-right:8px"></span>${esc(cr(x))}</td><td>${esc(x.tam)}</td><td>${x.qty}${uso(x.id)?` <span class="mut">(${uso(x.id)} em uso)</span>`:""}</td><td>${brl(x.preco)}</td><td>${brl(x.obj||0)}</td><td>${esc(x.forn||"—")}</td><td>${IS_ADMIN?`<button class="btn ghost act" data-a="${x.id}" data-k="s">Ações ▾</button>`:`<button class="btn ghost xs" data-sh="${x.id}" type="button">Ajustes</button>`}</td></tr>`).join("")}</table></div></section>`;
+  }).join("");
+  return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lRows.length} ${lRows.length===1?"peça":"peças"} · ${lRows.reduce((a,x)=>a+x.qty,0)} unidades</span></div>${secs}</div>`;
+}).join("");
+return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades${!IS_ADMIN?' · <span class="tag">Modo visualização</span>':""}</p></div><div class="top-act">${tblBtns("stock")}${IS_ADMIN?'<button class="btn" data-sn>🔒 + Nova peça</button>':""}</div></div>
+<div class="stk-flt">
+  <div class="stk-top">
+    <div class="tabs" role="tablist" aria-label="Separar Adulto e Infantil">
+      <button type="button" data-stl="all" class="${stlF==="all"?"on":""}">Todos (${STOCK.length})</button>
+      <button type="button" data-stl="Adulto" class="${stlF==="Adulto"?"on":""}">Adulto (${cntAd})</button>
+      <button type="button" data-stl="Infantil" class="${stlF==="Infantil"?"on":""}">Infantil (${cntInf})</button>
+    </div>
+    <input id="stq" placeholder="Buscar por código, modelo, cor, tamanho ou fornecedor" value="${esc(stq)}">
+  </div>
+  <div class="tabs" role="tablist" aria-label="Filtrar por tipo em ordem de hierarquia">
+    <button type="button" data-stc="" class="${!stc?"on":""}">Todos os tipos (${byLine.length})</button>
+    ${cats.map(c=>{const n=byLine.filter(s=>s.cat===c).length;return`<button type="button" data-stc="${esc(c)}" class="${stc===c?"on":""}">${esc(c)} (${n})</button>`}).join("")}
+  </div>
+</div>
+${lines||'<div class="card"><p class="mut" style="margin:0">Nenhuma peça encontrada com esses filtros.</p></div>'}
+</div>${tblReport(getTbl("stock"))}`}
 function sform(){const f=SF,u=a=>[...new Set(a.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("");
 const inp=(k,l,extra="")=>`<div><label for="f-${k}">${l}</label><input id="f-${k}" data-sf="${k}" value="${esc(f[k])}" ${extra}></div>`;
 return `<div class="top"><h1>${f.id?"Editar peça":"Nova peça"}</h1><button class="btn ghost" data-sc>Cancelar</button></div>
 <section class="card"><div class="g2">
+<div><label for="f-linha">Linha / Público *</label><select id="f-linha" data-sf="linha"><option value="Adulto" ${f.linha!=="Infantil"?"selected":""}>Adulto</option><option value="Infantil" ${f.linha==="Infantil"?"selected":""}>Infantil</option></select></div>
 <div><label for="f-cat">Tipo</label><select id="f-cat" data-sf="cat">${CATS().map(c=>`<option ${f.cat===c?"selected":""}>${esc(c)}</option>`).join("")}<option value="__new" ${f.cat==="__new"?"selected":""}>+ Nova categoria…</option></select></div>
 ${f.cat==="__new"?inp("newcat","Nome da nova categoria",'placeholder="Ex.: Colete"'):""}
 ${inp("modelo","Modelo (opcional)",'list="dl-mod" placeholder="Ex.: Slim"')}
@@ -731,7 +760,7 @@ if(k==="ponto"){
 }
 if(k==="stock"){
   const rows=stockRows(),uso=id=>RENT.filter(r=>r.itens.includes(id)&&r.st!=="devolvido").length;
-  return{title:"Relatório de Estoque",file:"estoque-pecas",meta:[`Categoria: ${stc||"Todas"}`,`Busca: ${stq||"Nenhuma"}`],kpis:[{l:"Peças/modelos",v:rows.length},{l:"Total de unidades",v:sm(rows.map(x=>x.qty))},{l:"Em uso",v:sm(rows.map(x=>uso(x.id)))}],head:["Código","Peça","Cor / estampa","Tamanho","Qtde","Em uso","Aluguel","Valor objeto","Fornecedor"],body:rows.map(x=>[x.cod,x.nome,cr(x),x.tam,x.qty,uso(x.id),brl(x.preco),brl(x.obj||0),x.forn||"—"]),numCols:[0,4,5,6,7]};
+  return{title:"Relatório de Estoque",file:"estoque-pecas",meta:[`Linha: ${stlF==="all"?"Adulto e Infantil":stlF}`,`Categoria: ${stc||"Todas"}`,`Busca: ${stq||"Nenhuma"}`],kpis:[{l:"Peças/modelos",v:rows.length},{l:"Total de unidades",v:sm(rows.map(x=>x.qty))},{l:"Em uso",v:sm(rows.map(x=>uso(x.id)))}],head:["Código","Linha","Peça","Cor / estampa","Tamanho","Qtde","Em uso","Aluguel","Valor objeto","Fornecedor"],body:rows.map(x=>[x.cod??"—",x.linha||"Adulto",x.nome,cr(x),x.tam,x.qty,uso(x.id),brl(x.preco),brl(x.obj||0),x.forn||"—"]),numCols:[0,5,6,7,8]};
 }
 const rows=reqRows();
 return{title:"Relatório de Solicitações",file:"solicitacoes",meta:[`Status: ${rqs||"Todos"}`,`Busca: ${rq||"Nenhuma"}`],kpis:[{l:"Solicitações",v:rows.length},{l:"Unidades pedidas",v:sm(rows.map(x=>+x.qtd||0))},{l:"Pendentes",v:rows.filter(x=>x.st==="Pendente").length,cls:rows.some(x=>x.st==="Pendente")?"bad":""}],head:["Nº","Emissão","Origem","Cliente","Telefone","Contrato","Tipo","Peça pedida","Qtde","Prazo","Status","Observações"],body:rows.map(x=>{const c=x.quem?C(x.quem):null,r=reqRent(x);return["#"+x.id,fd(x.em),x.quem?"Cliente":"Loja (uso interno)",c?c.nome:(x.quem?"Cliente removido":"—"),c?(c.tel||"—"):"—",r?"#"+r.id:"—",x.cat,x.desc,x.qtd,fd(x.prazo),x.st,x.obs||"—"]}),numCols:[8]};
@@ -742,7 +771,7 @@ const cel=v=>{v=v==null?"":String(v);if(/^[=+@]/.test(v)||/^-[^0-9]/.test(v))v="
 dlf(d.file+"-"+TODAY+".csv","\uFEFF"+[d.head,...d.body].map(l=>l.map(cel).join(";")).join("\r\n"),"text/csv;charset=utf-8");show("Planilha baixada")}
 
 function draw(){
-if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"))view="home";
+if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sform"))view=view==="sform"?"stock":"home";
 if(ADMV&&view!==ADMV){ADM.until=0;ADMV=null}
 if(view==="dash"||view==="cfg"||view==="pontoadm"){if(!admOK()){const t=view;view=VPREV;adminGate(t)}else{ADM.until=Date.now()+9e5;ADMV=view}}
 if(view!=="dash"&&view!=="cfg"&&view!=="pontoadm")VPREV=view;
@@ -751,7 +780,7 @@ document.querySelectorAll("nav [data-v]").forEach(b=>{const on=b.dataset.v===nv;
 const m=$("#m");
 const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sales():view==="sched"?sched():view==="dash"?dash():view==="home"?home():view==="agenda"?agenda():view==="list"?list():view==="clients"?clients():view==="hist"?hist():view==="new"?wiz():view==="stock"?stock():view==="shist"?shist():view==="sform"?sform():view==="req"?reqs():view==="cfg"?cfg():contract(RENT.find(r=>r.id===D.open));
 const ae=document.activeElement,keep=ae&&ae.id,pos=ae&&ae.selectionStart;
-const mr=menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">Histórico de ajustes</button><button data-ms="edit">Editar peça</button><button data-ms="del" class="dng">Excluir</button></div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">Ver contrato</button><button data-mr="wa">WhatsApp</button>${c?'<button data-mr="cli">Perfil do cliente</button>':""}<hr><button data-mr="del" class="dng">Excluir</button>`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=ST.find(z=>z[0]===q.st)[1];return `<button data-m="wa">WhatsApp</button>${view!=="hist"?'<button data-m="cli">Perfil do cliente</button>':""}<button data-m="ver">Ver contrato</button><button data-m="ajh">Histórico de ajustes</button><button data-m="edit">Editar</button>${q.total-q.pago>0?'<button data-m="pay">Registrar pagamento</button>':""}<hr><button data-sub>Status: ${cur} ${menu.sub?"▴":"▾"}</button>${menu.sub?ST.map(([k,l])=>`<button data-s="${k}" style="padding-left:24px">${q.st===k?"✓":"&nbsp;&nbsp;&nbsp;"} ${l}</button>`).join(""):""}<hr><button data-m="del" class="dng">Excluir</button>`})()}</div>`:"";
+const mr=menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">Histórico de ajustes</button>${IS_ADMIN?'<button data-ms="edit">Editar peça</button><button data-ms="del" class="dng">Excluir</button>':""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">Ver contrato</button><button data-mr="wa">WhatsApp</button>${c?'<button data-mr="cli">Perfil do cliente</button>':""}<hr><button data-mr="del" class="dng">Excluir</button>`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=ST.find(z=>z[0]===q.st)[1];return `<button data-m="wa">WhatsApp</button>${view!=="hist"?'<button data-m="cli">Perfil do cliente</button>':""}<button data-m="ver">Ver contrato</button><button data-m="ajh">Histórico de ajustes</button><button data-m="edit">Editar</button>${q.total-q.pago>0?'<button data-m="pay">Registrar pagamento</button>':""}<hr><button data-sub>Status: ${cur} ${menu.sub?"▴":"▾"}</button>${menu.sub?ST.map(([k,l])=>`<button data-s="${k}" style="padding-left:24px">${q.st===k?"✓":"&nbsp;&nbsp;&nbsp;"} ${l}</button>`).join(""):""}<hr><button data-m="del" class="dng">Excluir</button>`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
 m.innerHTML=cur+mr+md+(pay?payModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(toast?`<div class="toast" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");bind();
@@ -799,7 +828,7 @@ if(!(v>0)){pay.err="Informe um valor maior que zero.";return draw()}
 if(v>f+.001){pay.err="O valor passa do que falta pagar ("+brl(f)+").";return draw()}
 const upd=await API.addPayment(r.id,{m:pay.m,v,d:pay.d||TODAY,n:pay.m==="Crédito"?(+pay.n||1):1});Object.assign(r,upd);
 const q=r.total-r.pago<=.001;pay=null;show(q?"Pagamento registrado: locação quitada":"Pagamento de "+brl(v)+" registrado")}));
-on("[data-sn]",()=>startS());
+on("[data-sn]",async()=>{const p=await askPin({title:"PIN administração",sub:"Informe o PIN da administração para inserir uma nova peça no estoque.",check:v=>API.verifyAdminPin(v)});if(p)startS(null,true)});
 document.querySelectorAll("[data-sub]").forEach(b=>b.onclick=e=>{e.stopPropagation();menu.sub=!menu.sub;draw()});
 on("[data-rn]",()=>{RF=true;rwho=0;rrid=0;draw()});on("#rcan",()=>{RF=false;draw()});
 numOnly("#rt2");
@@ -826,11 +855,13 @@ if(p1&&p1.length<6){er.textContent="A nova senha precisa ter pelo menos 6 caract
 if(p1!==p2){er.textContent="A repetição da senha não confere.";return}
 try{const res=await API.updateCredentials(USER_EMAIL,p0,em,p1);$("#cp0").value=$("#cp1").value=$("#cp2").value="";show(res.emailChanged?"Link de confirmação enviado para o novo e-mail.":"Senha atualizada")}catch(err){er.textContent=err.message||"Erro ao atualizar acesso"}}));
 on("[data-sc]",()=>{SF=null;go("stock")});
+on("[data-sh]",e=>{SH=e.dataset.sh;HF.desc="";HF.custo="";view="shist";draw();window.scrollTo(0,0)});
 on("[data-ms]",e=>{const id=menu.id,a=e.dataset.ms;menu=null;if(a==="edit")startS(id);else if(a==="hist"){SH=id;HF.desc="";HF.custo="";view="shist";draw();window.scrollTo(0,0)}else delS(id)});
 const sqi=$("#stq");if(sqi)sqi.oninput=()=>{stq=sqi.value;draw()};
-const scs=$("#stc");if(scs)scs.onchange=()=>{stc=scs.value;draw()};
+on("[data-stl]",e=>{stlF=e.dataset.stl;draw()});
+on("[data-stc]",e=>{stc=e.dataset.stc;draw()});
 document.querySelectorAll("[data-sf]").forEach(i=>{const k=i.dataset.sf;
-if(k==="cat")i.onchange=()=>{SF.cat=i.value;draw()};
+if(k==="cat"||k==="linha")i.onchange=()=>{SF[k]=i.value;draw()};
 else{i.oninput=()=>{if(k==="cod"||k==="qty")i.value=i.value.replace(/\D/g,"");SF[k]=i.value};
 if(k==="cor")i.onchange=()=>{if(COLORS[i.value]){SF.hex=COLORS[i.value];const h=$('[data-sf="hex"]');if(h)h.value=SF.hex}}}});
 on("#ssave",saveS);
@@ -848,7 +879,7 @@ on("[data-mn]",e=>{const n=+e.dataset.mn;if(!n){cal={y:+TODAY.slice(0,4),m:+TODA
 document.querySelectorAll("[data-dbf]").forEach(x=>x.onchange=()=>{const[k,p]=x.dataset.dbf.split(":"),f={g:DBG,t:DBT,c:DBC}[k];f[p]=x.value;const dim=f.m==="00"?31:new Date(+f.y,+f.m,0).getDate();if(f.d!=="00"&&+f.d>dim)f.d=pad(dim);draw()});
 document.querySelectorAll("[data-hf]").forEach(i=>{i.oninput=i.onchange=()=>{HF[i.dataset.hf]=i.value}});
 on("#hadd",()=>busyRun("#hadd",async()=>{const p=STOCK.find(x=>x.id===SH);if(!p)return;if(HF.tipo==="Outro"&&!HF.desc.trim()){show("Descreva o ajuste");return}const adj=await API.addStockAdj(p.id,{d:HF.d||TODAY,tipo:HF.tipo,onde:HF.onde,desc:HF.desc.trim(),custo:HF.custo===""?null:+HF.custo});(p.hist=p.hist||[]).unshift(adj);HF.desc="";HF.custo="";draw();show("Ajuste registrado")}));
-on("[data-hd]",async e=>{const p=STOCK.find(x=>x.id===SH);if(!p)return;const hid0=+e.dataset.hd;try{await API.deleteStockAdj(hid0);p.hist=(p.hist||[]).filter(x=>x.id!==hid0);draw();show("Ajuste removido")}catch(err){show(err.message)}});
+on("[data-hd]",async e=>{if(!IS_ADMIN)return show("Apenas a administração pode excluir ajustes.");const p=STOCK.find(x=>x.id===SH);if(!p)return;const hid0=+e.dataset.hd;try{await API.deleteStockAdj(hid0);p.hist=(p.hist||[]).filter(x=>x.id!==hid0);draw();show("Ajuste removido")}catch(err){show(err.message)}});
 on("#wpdf",async()=>{const r=RENT.find(x=>x.id===D.open);if(!r)return;const c=C(r.cid),msg=rcpt(r);show("Gerando o PDF…");
 try{const blob=await makePdf(),f=new File([blob],"Contrato-May-Ternos-"+r.id+".pdf",{type:"application/pdf"});
 if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:msg,title:"Contrato "+r.id});return}
