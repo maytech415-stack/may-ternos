@@ -85,7 +85,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu|
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 return `<div class="tbl-report">
-<div class="dbr-head"><div class="dbr-brand"><div class="pmark"><span class="mono">M</span><div><b style="letter-spacing:.22em;font-size:12px">MAY</b><br><small style="letter-spacing:.32em;font-size:8px">TERNOS</small></div></div><div><h2 class="dbr-title">${esc(d.title)}</h2><div style="font-size:10.5px;color:#555">MAY TERNOS · 54.502.862/0001-41 · Fortaleza/CE</div></div></div><div style="text-align:right;font-size:10.5px;color:#333"><b>Emitido em:</b> ${fd(TODAY)} às ${now}</div></div>
+<div class="dbr-head"><div class="dbr-brand"><div class="pmark"><img src="img/logo.png" alt="May Ternos" class="brand-logo brand-logo-doc"><div><b style="letter-spacing:.22em;font-size:12px">MAY</b><br><small style="letter-spacing:.32em;font-size:8px">TERNOS</small></div></div><div><h2 class="dbr-title">${esc(d.title)}</h2><div style="font-size:10.5px;color:#555">MAY TERNOS · 54.502.862/0001-41 · Fortaleza/CE</div></div></div><div style="text-align:right;font-size:10.5px;color:#333"><b>Emitido em:</b> ${fd(TODAY)} às ${now}</div></div>
 ${d.meta&&d.meta.length?`<div class="dbr-meta">${d.meta.map(x=>`<div>${esc(x)}</div>`).join("")}</div>`:""}
 ${d.kpis&&d.kpis.length?`<div class="dbr-kpis">${d.kpis.map(k=>`<div class="dbr-kpi ${k.cls||""}"><small>${esc(k.l)}</small><b>${esc(k.v)}</b></div>`).join("")}</div>`:""}
 <table class="dbr-tbl"><thead><tr>${d.head.map((h,i)=>`<th${ns.has(i)?' class="num"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${d.body.map(r=>`<tr>${r.map((c,i)=>`<td${ns.has(i)?' class="num"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${d.head.length}">Nenhum registro encontrado.</td></tr>`}</tbody></table>
@@ -325,7 +325,7 @@ ${(()=>{const rmPaid=rm.filter(r=>r.total-r.pago<=.001),rmDue=rm.filter(r=>r.tot
 </div>`;
 
 const reportHTML=`<div class="db-report">
-<div class="dbr-head"><div class="dbr-brand"><div class="pmark"><span class="mono">M</span><div><b style="letter-spacing:.22em;font-size:12px">MAY</b><br><small style="letter-spacing:.32em;font-size:8px">TERNOS</small></div></div><div><h2 class="dbr-title">Relatório Gerencial · Dashboard</h2><div style="font-size:10.5px;color:#555">MAY TERNOS · 54.502.862/0001-41 · Fortaleza/CE</div></div></div><div style="text-align:right;font-size:10.5px;color:#333"><b>Emitido em:</b> ${fd(TODAY)} às ${nowStr}</div></div>
+<div class="dbr-head"><div class="dbr-brand"><div class="pmark"><img src="img/logo.png" alt="May Ternos" class="brand-logo brand-logo-doc"><div><b style="letter-spacing:.22em;font-size:12px">MAY</b><br><small style="letter-spacing:.32em;font-size:8px">TERNOS</small></div></div><div><h2 class="dbr-title">Relatório Gerencial · Dashboard</h2><div style="font-size:10.5px;color:#555">MAY TERNOS · 54.502.862/0001-41 · Fortaleza/CE</div></div></div><div style="text-align:right;font-size:10.5px;color:#333"><b>Emitido em:</b> ${fd(TODAY)} às ${nowStr}</div></div>
 <div class="dbr-meta">
 <div><b>Filtro Geral:</b> ${esc(fLbl(DBG))}</div>
 <div><b>Ternos mais alugados:</b> ${esc(fLbl(DBT))}</div>
@@ -654,32 +654,44 @@ ${D.tm!==""?`<div class="row"><span class="mut">Soma das peças</span><span clas
 <div style="margin-top:14px"><label for="atd">Atendente responsável</label>${ATD.length?`<select id="atd"><option value="">Selecione…</option>${ATD.map(a=>`<option value="${a.id}" ${D.atd===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}${D.atdNome&&!ATD.some(a=>a.id===D.atd)?`<option value="" selected>${esc(D.atdNome)} (atual)</option>`:""}</select>${D.atdNome?`<p class="mut" style="font-size:13px;margin:6px 0 0">Confirmada com PIN: ${esc(D.atdNome)}</p>`:""}`:'<p class="mut" style="font-size:13px;margin:6px 0 0">Nenhuma atendente cadastrada. A administração cadastra em Configurações.</p>'}</div>
 ${okC&&okD&&okI&&okA?"":`<p class="miss">Para concluir, falta: ${[!okC&&"cliente",!okD&&"data do evento",!okI&&"ao menos um item",!okA&&"atendente (com PIN)"].filter(Boolean).join(", ")}.</p>`}<button class="btn" id="fin" style="width:100%;margin-top:10px" ${okC&&okD&&okI&&okA?"":"disabled"}>${D.edit?"Salvar alterações":"Concluir e gerar contrato"}</button></aside></div>`}
 
-const CL=[["ENTREGA E CONFERÊNCIA","O material será entregue limpo e passado, na data e horário combinados. O(A) LOCATÁRIO(A) deverá conferir todas as peças e acessórios na retirada e na devolução. A retirada e a devolução são de responsabilidade do(a) LOCATÁRIO(A), nas datas e horários combinados."],
-["CONSERVAÇÃO E RESPONSABILIDADE","O(A) LOCATÁRIO(A) deverá zelar pelo material até a devolução, sendo responsável por danos decorrentes de mau uso ou por sua responsabilidade, bem como por perda, extravio, roubo, furto ou não devolução, conforme o prejuízo comprovado. O valor de reposição do conjunto completo é de R$ 600,00."],
-["PROIBIÇÃO DE ALTERAÇÕES","É proibido lavar, passar ou realizar ajustes nas peças. O material deverá ser devolvido sem alterações."],
-["RESERVA E CANCELAMENTO","A reserva será confirmada mediante pagamento de sinal de 50% do valor da locação ou de 100% para locações promocionais. Em caso de desistência ou cancelamento pelo(a) LOCATÁRIO(A), o sinal ficará retido para compensar os prejuízos decorrentes da indisponibilidade do material."],
-["PROVAS","Deverão ser realizadas duas provas: a primeira para escolha das peças e a segunda para conferência dos ajustes finais, um dia antes do evento."],
-["DOCUMENTAÇÃO E IDADE","É obrigatória a apresentação de documento com foto e comprovante de residência. Menores de 18 anos deverão contratar por meio de seu responsável legal."],
-["PAGAMENTO","A retirada do material será permitida somente após o pagamento integral da locação."],
-["PRAZO DE DEVOLUÇÃO","O material deverá ser devolvido em até 24 horas após a retirada. Para retiradas aos sábados, a devolução será na segunda-feira. Caso atraso, será cobrada multa de 50% do valor total da locação por dia de atraso."],
-["TAXA URGÊNCIA","Para locações contratadas com até 7 dias de antecedência do evento, será cobrada taxa de urgência de R$ 50,00."]];
+const DEF_TPL={
+  titulo:"CONTRATO DE LOCAÇÃO DE ARTIGOS DO VESTUÁRIO E ACESSÓRIOS",
+  locador:"Locador: MAY TERNOS",
+  cnpj:"54.502.862/0001-41",
+  endereco:"Rua 2, 22 - Passaré - Fortaleza/CE",
+  contato:"60744-290 - (85) 99103-8391",
+  tituloClausulas:"CLÁUSULAS CONTRATUAIS — MAY TERNOS",
+  cidade:"Fortaleza",
+  locatarioRotulo:"Locatário",
+  clausulas:[
+    ["ENTREGA E CONFERÊNCIA","O material será entregue limpo e passado, na data e horário combinados. O(A) LOCATÁRIO(A) deverá conferir todas as peças e acessórios na retirada e na devolução. A retirada e a devolução são de responsabilidade do(a) LOCATÁRIO(A), nas datas e horários combinados."],
+    ["CONSERVAÇÃO E RESPONSABILIDADE","O(A) LOCATÁRIO(A) deverá zelar pelo material até a devolução, sendo responsável por danos decorrentes de mau uso ou por sua responsabilidade, bem como por perda, extravio, roubo, furto ou não devolução, conforme o prejuízo comprovado. O valor de reposição do conjunto completo é de R$ 600,00."],
+    ["PROIBIÇÃO DE ALTERAÇÕES","É proibido lavar, passar ou realizar ajustes nas peças. O material deverá ser devolvido sem alterações."],
+    ["RESERVA E CANCELAMENTO","A reserva será confirmada mediante pagamento de sinal de 50% do valor da locação ou de 100% para locações promocionais. Em caso de desistência ou cancelamento pelo(a) LOCATÁRIO(A), o sinal ficará retido para compensar os prejuízos decorrentes da indisponibilidade do material."],
+    ["PROVAS","Deverão ser realizadas duas provas: a primeira para escolha das peças e a segunda para conferência dos ajustes finais, um dia antes do evento."],
+    ["DOCUMENTAÇÃO E IDADE","É obrigatória a apresentação de documento com foto e comprovante de residência. Menores de 18 anos deverão contratar por meio de seu responsável legal."],
+    ["PAGAMENTO","A retirada do material será permitida somente após o pagamento integral da locação."],
+    ["PRAZO DE DEVOLUÇÃO","O material deverá ser devolvido em até 24 horas após a retirada. Para retiradas aos sábados, a devolução será na segunda-feira. Caso atraso, será cobrada multa de 50% do valor total da locação por dia de atraso."],
+    ["TAXA URGÊNCIA","Para locações contratadas com até 7 dias de antecedência do evento, será cobrada taxa de urgência de R$ 50,00."]
+  ]
+};
+const cloneTpl=t=>({...DEF_TPL,...(t||{}),clausulas:Array.isArray(t&&t.clausulas)?t.clausulas.map(c=>[String(c[0]||""),String(c[1]||"")]):DEF_TPL.clausulas.map(c=>[...c])});
+let TPL=cloneTpl(DEF_TPL),TPL_ED=null;
 function ajSheet(r,its,c){
 const terno=its.find(s=>s.cat==="Terno"),colete=its.find(s=>s.cat==="Colete"),ref=terno||its[0],a=r.aj||{};
 const rows=[];
 for(const k in AJL){const v=a[k];if(!v||v==="Não")continue;const cm=a[k+"_cm"];rows.push([AJL[k],esc(v)+(["manga","perna"].includes(k)?" cm":cm?` (${esc(cm)} cm)`:"")])}
 const extras=its.filter(s=>s!==terno&&s!==colete).map(s=>`${esc(s.nome)}${s.cod!=null?" nº "+s.cod:""} (${esc(s.tam)}, ${esc(cr(s))})`).join(" · ");
-return `<div class="aj-wrap"><div class="aj-sep noprint">Página 2 da impressão · Ficha de Ajustes (1/4 de A4)</div><div class="aj-card">
-<div class="aj-head"><div class="aj-brand"><span class="mono">M</span><div><b>MAY TERNOS</b><small>Ficha de ajustes</small></div></div><div class="aj-num">Locação #${r.id}</div></div>
+return `<div class="aj-wrap"><div class="aj-sep noprint">Visualização da Ficha de Ajustes (1/4 de A4 · só sai na impressão se você escolher "Imprimir contrato e ajustes" ou "Imprimir só ajustes")</div><div class="aj-card">
+<div class="aj-head"><div class="aj-brand"><img src="img/logo.png" alt="May Ternos" class="brand-logo brand-logo-xs"><div><b>MAY TERNOS</b><small>Ficha de ajustes</small></div></div><div class="aj-num">Locação #${r.id}</div></div>
 <div class="aj-grid">
 <div class="aj-box full"><small>Cliente</small><b>${esc(c.nome||"—")}</b></div>
 <div class="aj-box"><small>Data de retirada</small><b>${fd(r.retirada)}${r.retHora?" · "+esc(fh(r.retHora)):""}</b></div>
 <div class="aj-box"><small>Evento</small><b>${fd(r.evento)}</b></div>
-<div class="aj-box"><small>${terno?"Tamanho do terno":ref?esc(ref.cat)+" · tam.":"Tamanho"}</small><b>${ref?esc(ref.tam)+" (nº "+ref.cod+")":"—"}</b></div>
+<div class="aj-box"><small>${terno?"Tamanho do terno":ref?esc(ref.cat)+" · tam.":"Tamanho"}</small><b>${ref?esc(ref.tam)+(ref.cod!=null?" (nº "+ref.cod+")":""):"—"}</b></div>
 <div class="aj-box"><small>${terno?"Cor do terno":"Cor"}</small><b>${ref?esc(cr(ref)):"—"}</b></div>
-${colete?`<div class="aj-box full"><small>Colete</small><b>Tam. ${esc(colete.tam)} · ${esc(cr(colete))} (nº ${colete.cod})</b></div>`:""}
-${extras?`<div class="aj-box fu<div class="aj-box"><small>${terno?"Tamanho do terno":ref?esc(ref.cat)+" · tam.":"Tamanho"}</small><b>${ref?esc(ref.tam)+(ref.cod!=null?" (nº "+ref.cod+")":""):"—"}</b></div>
-<div class="aj-box"><small>${terno?"Cor do terno":"Cor"}</small><b>${ref?esc(cr(ref)):"—"}</b></div>
-${colete?`<div class="aj-box full"><small>Colete</small><b>Tam. ${esc(colete.tam)} · ${esc(cr(colete))}${colete.cod!=null?" (nº "+colete.cod+")":""}</b></div>`:""}ll"><small>Outras peças</small><span style="font-size:9.5px">${extras}</span></div>`:""}
+${colete?`<div class="aj-box full"><small>Colete</small><b>Tam. ${esc(colete.tam)} · ${esc(cr(colete))}${colete.cod!=null?" (nº "+colete.cod+")":""}</b></div>`:""}
+${extras?`<div class="aj-box full"><small>Outras peças</small><span style="font-size:9.5px">${extras}</span></div>`:""}
 </div>
 <div class="aj-sec"><div class="aj-sec-t">Medidas e ajustes solicitados</div>
 ${rows.length?`<ul class="aj-list">${rows.map(([l,v])=>`<li><span>${l}</span><b>${v}</b></li>`).join("")}</ul>`:'<p style="margin:6px 0;color:#6a6455;font-size:9.5px">Nenhum ajuste informado no cadastro.</p>'}
@@ -688,19 +700,29 @@ ${a.obs?`<div class="aj-obs"><b>Obs.:</b> ${esc(a.obs)}</div>`:""}
 <div class="aj-foot"><span>Atend.: ${esc(r.atend||"—")}</span><span>☐ Conferido p/ retirada</span></div>
 </div></div>`}
 
-function contract(r){
-const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),c=C(r.cid)||{},ps=pgsOf(r),f=Math.max(0,r.total-r.pago);
-return `<div class="top"><button class="btn ghost" data-back>← Voltar</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-h="${r.cid}">Perfil do cliente</button><button class="btn ghost" data-ed="${r.id}">Editar locação</button>${IS_ADMIN?'<button class="btn ghost" id="cdelr" type="button" style="color:var(--warn)">Excluir contrato</button>':""}${f>0?`<button class="btn ghost" data-pay="${r.id}">Registrar pagamento</button>`:""}<button class="btn ghost" id="wpdf">Enviar PDF no WhatsApp</button><button class="btn ghost" id="praj">Imprimir só ajustes</button><button class="btn" id="pr">Baixar PDF / imprimir</button></div></div>
-<div class="paper"><div class="ph"><span>CONTRATO DE LOCAÇÃO DE ARTIGOS DO VESTUÁRIO E ACESSÓRIOS</span><span>Nº: ${r.id}</span></div>
-<div class="pcols"><div class="pmark"><span class="mono">M</span><div><b style="letter-spacing:.25em">MAY</b><br><small style="letter-spacing:.35em">TERNOS</small></div></div><div><b>Locador: MAY TERNOS</b><br>54.502.862/0001-41<br>Rua 2, 22 - Passaré - Fortaleza/CE<br>60744-290 - (85) 99103-8391${r.atend?`<br><b>ATENDENTE:</b> ${esc(r.atend.toUpperCase())}`:""}</div></div>
+function contractPaperHtml(r,c,its,tpl){
+const ps=pgsOf(r),f=Math.max(0,r.total-r.pago),t=tpl||TPL;
+return `<div class="paper"><div class="ph"><span>${esc(t.titulo)}</span><span>Nº: ${r.id}</span></div>
+<div class="pcols"><div class="pmark"><img src="img/logo.png" alt="May Ternos" class="brand-logo brand-logo-doc"><div><b style="letter-spacing:.25em">MAY</b><br><small style="letter-spacing:.35em">TERNOS</small></div></div><div><b>${esc(t.locador)}</b><br>${esc(t.cnpj)}<br>${esc(t.endereco)}<br>${esc(t.contato)}${r.atend?`<br><b>ATENDENTE:</b> ${esc(r.atend.toUpperCase())}`:""}</div></div>
 <div class="pcols"><div><b>LOCATÁRIO:</b> ${esc(c.nome||"—")}<div class="pcols" style="margin:4px 0 0;gap:2px 14px"><div><b>CPF:</b> ${esc(c.cpf||"—")}<br><b>RG:</b> ${esc(c.rg||"—")}<br><b>NASCIMENTO:</b> ${c.nasc?fd(c.nasc):"—"}<br><b>TELEFONE:</b> ${esc(c.tel||"—")}${c.email?`<br><b>E-MAIL:</b> ${esc(c.email)}`:""}</div><div><b>Cidade:</b> ${esc(c.cidade||"—")}<br><b>Bairro:</b> ${esc(c.bairro||"—")}<br><b>Endereço:</b> ${esc(fullEnd(c)||"—")}<br><b>CEP:</b> ${esc(c.cep||"—")}</div></div></div><div><b>DATA DE RETIRADA:</b> ${fd(r.retirada)}${r.retHora?" "+esc(fh(r.retHora)):""}<br><b>DATA DE DEVOLUÇÃO:</b> ${fd(r.devolucao)}<br><b>DATA DO EVENTO:</b> ${fd(r.evento)}</div></div>
 <table><tr><th>CÓDIGO</th><th>ITEM</th><th style="text-align:right">Valor do Objeto</th><th style="text-align:right">VALOR (R$)</th></tr>${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} - ${esc(s.tam)} - ${esc(cr(s).toUpperCase())}</td><td align="right">${brl(s.obj||0)}</td><td align="right">${brl(s.preco)}</td></tr>`).join("")}<tr><td colspan="4" align="right"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` (valor promocional; soma das peças ${brl(baseOf(r))})`:""}</td></tr></table>
 <p style="margin:10px 0 4px"><b>Forma de pagamento</b></p>
 <table>${ps.map(p=>`<tr><td>${p.m}${NP(p.n)}</td><td>${brl(p.v)}</td><td>${p.d?fd(p.d):"—"}</td></tr>`).join("")||'<tr><td colspan="3">Nenhum pagamento registrado</td></tr>'}<tr><td colspan="3"><b>Pago ${brl(r.pago)} · Restante ${brl(f)}</b></td></tr></table>
-<p style="margin:12px 0 6px"><b>CLÁUSULAS CONTRATUAIS — MAY TERNOS</b></p>
-${CL.map((x,i)=>`<p class="cl"><b>${i+1}. ${x[0]}:</b> ${x[1]}</p>`).join("")}
-<p style="text-align:center;margin:16px 0 0">Fortaleza, ${new Date(TODAY+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"})}</p>
-<div class="sigs"><div>${r.atend?`<span class="dsg">${esc(r.atend)}</span><small class="dsm">Assinado digitalmente${r.atendTs?" em "+fdt(r.atendTs):""}</small>`:"<br><br>"}${esc(SIGN.rotulo)}</div><div>${esc(c.nome||"—")}<br>Locatário</div></div></div>
+<p style="margin:12px 0 6px"><b>${esc(t.tituloClausulas)}</b></p>
+${(t.clausulas||[]).map((x,i)=>`<p class="cl"><b>${i+1}. ${esc(x[0])}:</b> ${esc(x[1])}</p>`).join("")}
+<p style="text-align:center;margin:16px 0 0">${esc(t.cidade)}, ${new Date(TODAY+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"})}</p>
+<div class="sigs"><div>${r.atend?`<span class="dsg">${esc(r.atend)}</span><small class="dsm">Assinado digitalmente${r.atendTs?" em "+fdt(r.atendTs):""}</small>`:"<br><br>"}${esc(SIGN.rotulo)}</div><div>${esc(c.nome||"—")}<br>${esc(t.locatarioRotulo||"Locatário")}</div></div></div>`}
+
+function tplPreviewHtml(tpl){
+const exCli={nome:"João Carlos Silva",cpf:"123.456.789-00",rg:"2009012345-6 SSP/CE",nasc:"1994-05-18",tel:"(85) 99999-0000",email:"joao@email.com",cidade:"Fortaleza - CE",bairro:"Passaré",end:"Rua Exemplo",numero:"120",cep:"60744-290"};
+const exIts=[{cod:101,nome:"Terno Slim",tam:"50",cor:"Azul marinho",est:"Liso",obj:600,preco:180},{cod:203,nome:"Camisa social",tam:"M",cor:"Branca",est:"Liso",obj:120,preco:40}];
+const exR={id:430210,evento:TODAY,retirada:prevBiz(TODAY),retHora:"17:00",devolucao:nextBiz(TODAY),base:220,total:220,pago:110,pgs:[{m:"Pix",v:"110",d:TODAY,n:1}],atend:"Ana Paula",atendTs:new Date().toISOString()};
+return contractPaperHtml(exR,exCli,exIts,tpl)}
+
+function contract(r){
+const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),c=C(r.cid)||{},f=Math.max(0,r.total-r.pago);
+return `<div class="top"><button class="btn ghost" data-back>← Voltar</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-h="${r.cid}">Perfil do cliente</button><button class="btn ghost" data-ed="${r.id}">Editar locação</button>${IS_ADMIN?'<button class="btn ghost" id="cdelr" type="button" style="color:var(--warn)">Excluir contrato</button>':""}${f>0?`<button class="btn ghost" data-pay="${r.id}">Registrar pagamento</button>`:""}<button class="btn ghost" id="wpdf">Enviar PDF no WhatsApp</button><button class="btn ghost" id="praj">Imprimir só ajustes</button><button class="btn ghost" id="praj2">Imprimir contrato e ajustes</button><button class="btn" id="pr">Imprimir só contrato</button></div></div>
+${contractPaperHtml(r,c,its,TPL)}
 ${ajSheet(r,its,c)}`}
 
 const CAT_COD={Terno:100,"Camisa social":200,Gravata:300,Sapato:400,Meia:500,Cinto:600,"Suspensório":700,Colete:800};
@@ -1001,7 +1023,31 @@ on("[data-atdel]",e=>{const a=ATD.find(x=>x.id===e.dataset.atdel);if(!a)return;c
 on("#admsave",()=>busyRun("#admsave",async()=>{const p0=$("#ap0").value,p1=$("#ap1").value,p2=$("#ap2").value,er=$("#aperr");if(!p0){er.textContent="Informe o PIN atual.";return}if(!/^\d{4,6}$/.test(p1)){er.textContent="O novo PIN precisa ter de 4 a 6 números.";return}if(p1!==p2){er.textContent="A repetição não confere.";return}try{await API.setAdminPin(p0,p1);ADM_DEFAULT=false;draw();show("PIN administração atualizado")}catch(err){er.textContent=err.message||"Erro ao atualizar PIN"}}));
 on("#bkdl",()=>{dlf("backup-may-ternos-"+TODAY+".json",JSON.stringify(bkData(),null,1),"application/json");stor("lastbk",TODAY);show("Backup baixado")});
 on("[data-csv]",e=>exportCSV(e.dataset.csv));
-on("#sgsave",()=>busyRun("#sgsave",async()=>{const rot=$("#sgl").value.trim()||"MAY TERNOS · Atendente";await API.saveSign(rot);SIGN.rotulo=rot;draw();show("Assinatura atualizada")}));
+const updTplPrev=()=>{const pv=$("#tplprev");if(pv)pv.innerHTML=tplPreviewHtml(TPL_ED||TPL)};
+document.querySelectorAll("[data-tpl]").forEach(i=>{i.oninput=()=>{if(!TPL_ED)TPL_ED=cloneTpl(TPL);TPL_ED[i.dataset.tpl]=i.value;updTplPrev()}});
+document.querySelectorAll("[data-tplc]").forEach(i=>{i.oninput=()=>{if(!TPL_ED)TPL_ED=cloneTpl(TPL);const[idx,col]=i.dataset.tplc.split(":");TPL_ED.clausulas[+idx][+col]=i.value;updTplPrev()}});
+on("#tpladd",()=>{if(!TPL_ED)TPL_ED=cloneTpl(TPL);TPL_ED.clausulas.push(["NOVA CLÁUSULA",""]);draw()});
+on("[data-tpld]",e=>{if(!TPL_ED)TPL_ED=cloneTpl(TPL);if(TPL_ED.clausulas.length<=1)return;TPL_ED.clausulas.splice(+e.dataset.tpld,1);draw()});
+on("[data-tplm]",e=>{if(!TPL_ED)TPL_ED=cloneTpl(TPL);const[i,d]=e.dataset.tplm.split(":").map(Number),j=i+d;if(j<0||j>=TPL_ED.clausulas.length)return;[TPL_ED.clausulas[i],TPL_ED.clausulas[j]]=[TPL_ED.clausulas[j],TPL_ED.clausulas[i]];draw()});
+on("#tplreset",()=>{TPL_ED=cloneTpl(DEF_TPL);draw();show("Padrão carregado. Clique em Salvar modelo do contrato para confirmar.")});
+on("#tplsave",()=>busyRun("#tplsave",async()=>{
+  if(!TPL_ED)TPL_ED=cloneTpl(TPL);
+  const clean={
+    titulo:(TPL_ED.titulo||"").trim()||DEF_TPL.titulo,
+    locador:(TPL_ED.locador||"").trim()||DEF_TPL.locador,
+    cnpj:(TPL_ED.cnpj||"").trim(),
+    endereco:(TPL_ED.endereco||"").trim(),
+    contato:(TPL_ED.contato||"").trim(),
+    tituloClausulas:(TPL_ED.tituloClausulas||"").trim()||DEF_TPL.tituloClausulas,
+    cidade:(TPL_ED.cidade||"").trim()||DEF_TPL.cidade,
+    locatarioRotulo:(TPL_ED.locatarioRotulo||"").trim()||DEF_TPL.locatarioRotulo,
+    clausulas:TPL_ED.clausulas.map(([a,b])=>[a.trim(),b.trim()]).filter(([a,b])=>a||b)
+  };
+  if(!clean.clausulas.length)return show("Mantenha pelo menos uma cláusula no contrato.");
+  await API.saveContractTpl(clean);
+  TPL=cloneTpl(clean);TPL_ED=cloneTpl(clean);
+  draw();show("Modelo do contrato salvo");
+}));
 on("[data-sfq]",e=>{sf=sf===e.dataset.sfq?"":e.dataset.sfq;draw()});
 on("[data-chkall]",async e=>{const[id,k]=e.dataset.chkall.split(":"),r=RENT.find(x=>x.id===+id);if(!r||!r.chk||!r.chk[k])return;const out=k==="out",atd=await askAtdConfirm((out?"Completar retirada":"Completar devolução")+" · #"+r.id,"Informe a atendente responsável e o PIN.");if(!atd)return;const next=JSON.parse(JSON.stringify(r.chk));next[k].itens.forEach(x=>{if(!x.na)x.ok=true});next[k].upd=new Date().toISOString();next[k].updBy=atd.atdNome;if(out)chkCascObj(next);try{await API.updateRentalChk(r.id,next);r.chk=next;await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} completada · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · todos os itens conferidos`,autor:atd.atdNome,refId:r.id});draw();show((out?"Retirada":"Devolução")+" completa: todos os itens conferidos")}catch(err){show(err.message)}});
 on("[data-chkedit]",e=>{const[id,k]=e.dataset.chkedit.split(":"),r=RENT.find(x=>x.id===+id);if(r)chkMore(r,k)});
@@ -1140,7 +1186,12 @@ if(notifModalOpen){
     draw();
   });
 }
-if(view==="contract"){on("#pr",()=>window.print());on("#praj",()=>{document.body.classList.add("ajonly");const off=()=>document.body.classList.remove("ajonly");window.addEventListener("afterprint",off,{once:true});try{window.print()}finally{setTimeout(off,1500)}})}}
+if(view==="contract"){
+  const doPrint=cls=>{if(cls)document.body.classList.add(cls);const off=()=>{if(cls)document.body.classList.remove(cls)};window.addEventListener("afterprint",off,{once:true});try{window.print()}finally{setTimeout(off,1500)}};
+  on("#pr",()=>doPrint("conly"));
+  on("#praj2",()=>doPrint(""));
+  on("#praj",()=>doPrint("ajonly"));
+}}
 
 const RS=["Pendente","Encomendado","Chegou","Cancelado"];
 let REQ=[],RF=false,rq="",rqs="",rwho=0,rrid=0;
@@ -1249,11 +1300,11 @@ async function setSt(r,k){if(k===r.st){draw();return}if(k==="retirado"&&r.total-
 const urgH=()=>{if(!D.evento||D.edit||!D.itens.length||D.evento>add(TODAY,7))return"";return `<div class="hint">⚠ Evento em até 7 dias: o contrato prevê taxa de urgência de R$ 50,00. Para incluir, digite <b>${brl(soma(D.itens)+50)}</b> em Valor total.</div>`};
 let LOGGED=false,fails=0,lockUntil=0;
 const applyAllAdjs=allAdjs=>{STOCK.forEach(s=>{s.hist=allAdjs.filter(a=>Number(a.stock_id)===Number(s.id)).map(a=>({id:Number(a.id),d:a.data,tipo:a.tipo,onde:a.onde,desc:a.descr||"",custo:a.custo!=null?Number(a.custo):null,rid:a.rental_id?Number(a.rental_id):null}))})};
-function applyLoaded(d){IS_ADMIN=!!d.isAdmin;ADM_DEFAULT=!!d.admDefault;CLIENTS=d.clients;STOCK=d.stock;RENT=d.rentals;REQ=d.requests;ATD=d.attendants;PONTO=d.ponto;SIGN=d.sign;NOTIFS=d.notifs||[];document.body.classList.toggle("no-adm",!IS_ADMIN);updNotifBadge()}
-async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];notifModalOpen=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
+function applyLoaded(d){IS_ADMIN=!!d.isAdmin;ADM_DEFAULT=!!d.admDefault;CLIENTS=d.clients;STOCK=d.stock;RENT=d.rentals;REQ=d.requests;ATD=d.attendants;PONTO=d.ponto;SIGN=d.sign;TPL=cloneTpl(d.contractTpl);TPL_ED=null;NOTIFS=d.notifs||[];document.body.classList.toggle("no-adm",!IS_ADMIN);updNotifBadge()}
+async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];TPL=cloneTpl(DEF_TPL);TPL_ED=null;notifModalOpen=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
 let bkp=null;
 const BK="may-ternos-backup";
-const bkData=()=>({formato:BK,versao:1,gerado_em:new Date().toISOString(),dados:{clientes:CLIENTS,estoque:STOCK,locacoes:RENT,solicitacoes:REQ,assinatura:SIGN,ponto:PONTO}});
+const bkData=()=>({formato:BK,versao:1,gerado_em:new Date().toISOString(),dados:{clientes:CLIENTS,estoque:STOCK,locacoes:RENT,solicitacoes:REQ,assinatura:SIGN,contrato:TPL,ponto:PONTO}});
 const dlf=(nome,txt,tipo)=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
 const fmtKB=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1).replace(".",",")+" KB":(n/1048576).toFixed(2).replace(".",",")+" MB";
 function exportCSV(k){
@@ -1300,13 +1351,61 @@ function cfg(){return `<div class="top"><h1>Configurações e armazenamento</h1>
 <h3 class="cfg-sub">PIN administração</h3>${ADM_DEFAULT?'<p class="err" style="margin:4px 0 14px">O PIN padrão (0000) ainda está em uso. Troque agora.</p>':'<p class="mut" style="margin:4px 0 14px">Protege o Dashboard, Relatório de Ponto e Configurações. Bloqueia automaticamente ao sair dessas telas.</p>'}
 <div class="g2"><div><label for="ap0">PIN atual</label><input id="ap0" type="password" inputmode="numeric" maxlength="6"></div><div></div><div><label for="ap1">Novo PIN (4 a 6 números)</label><input id="ap1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div><label for="ap2">Repetir novo PIN</label><input id="ap2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
 <p class="err" id="aperr" role="alert"></p><button class="btn" id="admsave" style="margin-top:8px">Salvar PIN</button></section>
-${cfgExtra()}${cfgBackup()}</div>`}
+${cfgExtra()}${cfgContract()}${cfgBackup()}</div>`}
 function cfgExtra(){return `
 <section class="card sec"><h2>Atendentes e contrato</h2><p class="mut" style="margin:6px 0 14px">Cada atendente usa um PIN de 4 números para confirmar o atendimento e bater o ponto.</p>
 ${ATD.map(a=>`<div class="row" style="align-items:center"><b>${esc(a.nome)}</b><span><button class="btn ghost xs" data-atpin="${a.id}">Editar PIN</button> <button class="btn ghost xs" data-atdel="${a.id}">Remover</button></span></div>`).join("")||'<p class="mut">Nenhuma atendente cadastrada.</p>'}
 <div class="g2" style="margin-top:14px"><div><label for="atn">Nome da atendente</label><input id="atn" autocomplete="off"></div><div><label for="atp">PIN (4 números)</label><input id="atp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div></div><p class="err" id="aterr" role="alert"></p><button class="btn" id="atadd" style="margin-top:8px">Cadastrar atendente</button>
 <hr class="cdiv">
 <h3 class="cfg-sub">Assinatura no contrato</h3><p class="mut" style="margin:4px 0 14px">O nome da atendente aparece no contrato como assinado digitalmente. O cliente assina presencialmente.</p><label for="sgl">Texto sob a assinatura da loja</label><input id="sgl" value="${esc(SIGN.rotulo)}" maxlength="60"><div class="sigs" style="grid-template-columns:1fr;gap:0;margin:22px 0 0;max-width:280px"><div style="color:#111;background:#fff;border-radius:6px;padding:8px"><span class="dsg">Ana Paula</span><small class="dsm">Assinado digitalmente em 22/11/2026 às 14:32</small>${esc(SIGN.rotulo)}</div></div><button class="btn" id="sgsave" style="margin-top:14px">Salvar</button></section>`}
+function cfgContract(){
+if(!TPL_ED)TPL_ED=cloneTpl(TPL);
+const t=TPL_ED;
+return `<section class="card sec cfg-full">
+<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+  <div><h2>Modelo do contrato (A4)</h2><p class="mut" style="margin:4px 0 0">Edite cabeçalho, dados da loja e cláusulas. Os campos do cliente, itens, valores, assinatura digital da atendente e assinatura do locatário são preenchidos automaticamente em formato A4.</p></div>
+  <button type="button" class="btn ghost" id="tplreset">Restaurar padrão original</button>
+</div>
+<div class="tpl-wrap">
+  <div>
+    <div class="sub" style="margin-top:0">Cabeçalho e dados da loja</div>
+    <div class="g2">
+      <div style="grid-column:1/-1"><label for="tpl-titulo">Título do contrato</label><input id="tpl-titulo" data-tpl="titulo" value="${esc(t.titulo)}"></div>
+      <div><label for="tpl-loc">Nome do locador</label><input id="tpl-loc" data-tpl="locador" value="${esc(t.locador)}"></div>
+      <div><label for="tpl-cnpj">CNPJ</label><input id="tpl-cnpj" data-tpl="cnpj" value="${esc(t.cnpj)}"></div>
+      <div><label for="tpl-end">Endereço</label><input id="tpl-end" data-tpl="endereco" value="${esc(t.endereco)}"></div>
+      <div><label for="tpl-con">CEP e telefone</label><input id="tpl-con" data-tpl="contato" value="${esc(t.contato)}"></div>
+      <div><label for="tpl-cid">Cidade (linha da data)</label><input id="tpl-cid" data-tpl="cidade" value="${esc(t.cidade)}"></div>
+      <div><label for="tpl-lrot">Rótulo sob assinatura do locatário</label><input id="tpl-lrot" data-tpl="locatarioRotulo" value="${esc(t.locatarioRotulo)}"></div>
+      <div style="grid-column:1/-1"><label for="tpl-tcl">Título da seção de cláusulas</label><input id="tpl-tcl" data-tpl="tituloClausulas" value="${esc(t.tituloClausulas)}"></div>
+    </div>
+    <div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>Cláusulas (${t.clausulas.length})</span><button type="button" class="btn ghost xs" id="tpladd">+ Adicionar cláusula</button></div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+    ${t.clausulas.map((c,i)=>`<div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;background:var(--sf2)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+        <b style="font-size:13px">Cláusula ${i+1}</b>
+        <div style="display:flex;gap:6px">
+          ${i>0?`<button type="button" class="btn ghost xs" data-tplm="${i}:-1" title="Subir">↑</button>`:""}
+          ${i<t.clausulas.length-1?`<button type="button" class="btn ghost xs" data-tplm="${i}:1" title="Descer">↓</button>`:""}
+          ${t.clausulas.length>1?`<button type="button" class="btn ghost xs" data-tpld="${i}" style="color:var(--warn)">Remover</button>`:""}
+        </div>
+      </div>
+      <label for="tpl-c0-${i}">Título da cláusula</label>
+      <input id="tpl-c0-${i}" data-tplc="${i}:0" value="${esc(c[0])}" style="margin-bottom:8px">
+      <label for="tpl-c1-${i}">Texto da cláusula</label>
+      <textarea id="tpl-c1-${i}" data-tplc="${i}:1">${esc(c[1])}</textarea>
+    </div>`).join("")}
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap">
+      <button type="button" class="btn" id="tplsave">Salvar modelo do contrato</button>
+    </div>
+  </div>
+  <div class="tpl-prev-box">
+    <div class="tpl-prev-head"><b>Pré-visualização do documento (A4)</b><span class="mut">Atualiza automaticamente ao digitar</span></div>
+    <div id="tplprev" class="tpl-prev-scroll">${tplPreviewHtml(t)}</div>
+  </div>
+</div>
+</section>`}
 async function enterApp(session){
   USER_EMAIL=session.user.email||"";
   const data=await API.loadAll();

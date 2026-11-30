@@ -211,6 +211,7 @@
         atds,
         ponto,
         signRow,
+        tplRow,
         notifs
       ] = await Promise.all([
         must(sb.rpc("is_admin")),
@@ -225,6 +226,7 @@
         must(sb.rpc("list_attendants")),
         must(sb.from("time_entries").select("*").order("data", { ascending: false }).order("hora", { ascending: false })),
         must(sb.from("app_settings").select("valor").eq("chave", "contract_sign").maybeSingle()),
+        must(sb.from("app_settings").select("valor").eq("chave", "contract_template").maybeSingle()),
         must(sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(80))
       ]);
 
@@ -238,6 +240,7 @@
         attendants: (atds || []).map(a => ({ id: String(a.id), nome: a.nome })),
         ponto: ponto.map(mapPontoFromDB),
         sign: (signRow && signRow.valor && signRow.valor.rotulo) ? signRow.valor : { rotulo: "MAY TERNOS · Atendente" },
+        contractTpl: (tplRow && tplRow.valor) ? tplRow.valor : null,
         notifs: (notifs || []).map(mapNotifFromDB)
       };
     },
@@ -471,10 +474,10 @@
       await must(sb.from("time_entries").delete().eq("id", Number(id)));
     },
 
-    async saveSign(rotulo){
+    async saveContractTpl(tpl){
       await must(sb.from("app_settings").upsert({
-        chave: "contract_sign",
-        valor: { rotulo },
+        chave: "contract_template",
+        valor: tpl,
         updated_at: new Date().toISOString()
       }));
     },
