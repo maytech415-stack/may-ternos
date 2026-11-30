@@ -342,7 +342,7 @@ td,th{font-variant-numeric:tabular-nums}td .rcv{margin-left:10px}.itl{flex-wrap:
 @media(max-width:640px){.stats.h6{grid-template-columns:repeat(2,minmax(0,1fr))}.stats.h6 .stat b{font-size:clamp(17px,4.5vw,22px)}}
 
 /* PIN e assinatura digital */
-.pinbox{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(360px,100%);box-shadow:var(--sh-lg)}.pinbox h2{margin:0;font-size:19px}.pinbox input{font-size:28px;letter-spacing:.45em;text-align:center}.pinbt{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+.pinbox{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(360px,100%);box-shadow:var(--sh-lg)}.pinbox h2{margin:0;font-size:19px}.pinbox input[type=password]{font-size:26px;letter-spacing:.45em;text-align:center}.pinbt{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
 .dsg{display:block;font-family:"Segoe Script","Brush Script MT","Snell Roundhand",cursive;font-size:24px;line-height:1.15;color:#1a3a6b}.dsm{display:block;font-size:11px;color:#555;margin-bottom:6px}
 
 .k-v{--c:#e88fb0}

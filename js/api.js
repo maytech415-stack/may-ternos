@@ -84,6 +84,7 @@
     })),
     assin: !!r.assin,
     st: r.st,
+    cancel: (r.cancel_info && Object.keys(r.cancel_info).length) ? r.cancel_info : null,
     aj: r.aj || {},
     ajHist: Array.isArray(r.aj_hist) ? r.aj_hist : [],
     chk: r.chk && Object.keys(r.chk).length ? r.chk : undefined,
@@ -212,6 +213,7 @@
         ponto,
         signRow,
         tplRow,
+        msgRow,
         notifs
       ] = await Promise.all([
         must(sb.rpc("is_admin")),
@@ -227,6 +229,7 @@
         must(sb.from("time_entries").select("*").order("data", { ascending: false }).order("hora", { ascending: false })),
         must(sb.from("app_settings").select("valor").eq("chave", "contract_sign").maybeSingle()),
         must(sb.from("app_settings").select("valor").eq("chave", "contract_template").maybeSingle()),
+        must(sb.from("app_settings").select("valor").eq("chave", "whatsapp_templates").maybeSingle()),
         must(sb.from("activity_logs").select("*").order("created_at", { ascending: false }).limit(80))
       ]);
 
@@ -241,6 +244,7 @@
         ponto: ponto.map(mapPontoFromDB),
         sign: (signRow && signRow.valor && signRow.valor.rotulo) ? signRow.valor : { rotulo: "MAY TERNOS · Atendente" },
         contractTpl: (tplRow && tplRow.valor) ? tplRow.valor : null,
+        msgTpl: (msgRow && msgRow.valor) ? msgRow.valor : null,
         notifs: (notifs || []).map(mapNotifFromDB)
       };
     },
@@ -380,8 +384,12 @@
         allAdjs: adjs
       };
     },
-    async deleteRental(id){
-      await must(sb.from("rentals").delete().eq("id", Number(id)));
+    async cancelRental(id, cancelInfo){
+      await must(sb.from("rentals").update({
+        st: "cancelado",
+        cancel_info: cancelInfo || {}
+      }).eq("id", Number(id)));
+      await must(sb.from("stock_adjustments").delete().eq("rental_id", Number(id)));
     },
     async updateRentalStatus(id, st){
       await must(sb.from("rentals").update({ st }).eq("id", Number(id)));
@@ -474,9 +482,9 @@
       await must(sb.from("time_entries").delete().eq("id", Number(id)));
     },
 
-    async saveContractTpl(tpl){
+    async saveMsgTpl(tpl){
       await must(sb.from("app_settings").upsert({
-        chave: "contract_template",
+        chave: "whatsapp_templates",
         valor: tpl,
         updated_at: new Date().toISOString()
       }));
