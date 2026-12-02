@@ -605,6 +605,12 @@ body.no-adm .adm-only{display:none!important}
 .stk-sh h3{margin:0;font:600 15px "Instrument Sans",system-ui,sans-serif;display:flex;align-items:center;gap:8px}
 .stk-sec .scroll{padding:0 4px 4px}
 .stk-sec table th{background:transparent}
+.th-sort{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:2px 6px;margin:-2px -6px;border-radius:6px;font:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit;cursor:pointer;transition:background .12s,color .12s}
+.th-sort:hover,.th-sort.on{background:color-mix(in srgb,var(--gold) 12%,transparent);color:var(--goldtxt)}
+.th-sort span{font-size:11px;line-height:1}
+.stk-sec table{font-size:13.5px}
+.stk-sec th{font-size:11px;padding:11px 8px}
+.stk-sec td{padding:11px 8px}
 /* ===== Sininho de Notificações e Atendente na Conferência ===== */
 .brand-act{margin-left:auto;display:flex;align-items:center;gap:6px;flex:none}
 .brand-act .nav-tog{margin-left:0}
