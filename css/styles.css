@@ -68,7 +68,7 @@ body.sb-col .nav-foot .theme{justify-content:center;padding:0}
 /* Barra superior mobile + backdrop drawer */
 .mbar,.nav-ov{display:none}
 
-main{flex:1;min-width:0;max-width:1600px;margin:0 auto;padding:34px 40px 64px}
+main{flex:1;min-width:0;max-width:1600px;margin:0 auto;padding:28px 28px 56px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:24px}
 .top-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 
@@ -142,6 +142,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sf2)}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:60;padding:16px}
 .mod{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:26px;max-width:460px;width:100%;box-shadow:var(--sh-lg)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:16px;background:#0a0a0a;color:#f1ece0;border:1px solid var(--sgold);padding:11px 18px;border-radius:99px;font-size:14px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.toast.ok{background:var(--ok);border-color:color-mix(in srgb,var(--ok) 65%,#fff);color:#fff}
 .toast button{background:none;border:0;color:var(--sgold);font-weight:700;cursor:pointer;text-decoration:underline;min-height:28px}
 
 /* ===== Assistente de locação ===== */
@@ -328,9 +329,34 @@ body.pdf .db-report,body.tpdf .tbl-report{display:block!important}
 
 .hs{max-height:330px;overflow-y:auto;padding-right:6px}
 
-/* tabelas: alinhamento e respiro */
-th,td{vertical-align:middle}th:first-child,td:first-child{padding-left:18px}td:first-child .xb{margin-left:-6px}
-td,th{font-variant-numeric:tabular-nums}td .rcv{margin-left:10px}.itl{flex-wrap:wrap;row-gap:8px}
+/* tabelas: design system compacto, legível e sem rolagem exagerada */
+th,td{vertical-align:middle;font-variant-numeric:tabular-nums}
+.card.scroll{padding:0}
+.card.scroll table,.stk-sec table,.dbv-scroll table{font-size:12.5px;line-height:1.32}
+.card.scroll th,.stk-sec th,.dbv-scroll th{font-size:10px;letter-spacing:.05em;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.card.scroll td,.stk-sec td,.dbv-scroll td{padding:8px 6px;white-space:nowrap}
+.card.scroll th:first-child,.card.scroll td:first-child,.stk-sec th:first-child,.stk-sec td:first-child,.dbv-scroll th:first-child,.dbv-scroll td:first-child{padding-left:10px}
+.card.scroll th:last-child,.card.scroll td:last-child,.stk-sec th:last-child,.stk-sec td:last-child,.dbv-scroll th:last-child,.dbv-scroll td:last-child{padding-right:10px}
+.card.scroll td.td-wrap,.stk-sec td.td-wrap,.dbv-scroll td.td-wrap{white-space:normal;min-width:96px;max-width:175px;overflow-wrap:anywhere}
+.exp-anim{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .24s cubic-bezier(.22,1,.36,1),opacity .2s ease}
+.exp-anim.open{grid-template-rows:1fr;opacity:1}
+.exp-in{overflow:hidden;min-height:0}
+.exp-in .its{transform:translateY(-6px);transition:transform .24s cubic-bezier(.22,1,.36,1)}
+.exp-anim.open .exp-in .its{transform:translateY(0)}
+.card.scroll td .mut,.stk-sec td .mut,.dbv-scroll td .mut{font-size:11.5px;line-height:1.25}
+.card.scroll .tag,.card.scroll .pill,.stk-sec .tag,.dbv-scroll .tag{font-size:11px;padding:2px 8px}
+.card.scroll .btn.act,.stk-sec .btn.act,.dbv-scroll .btn.act{min-height:30px;padding:0 10px;font-size:12px;border-radius:7px}
+.card.scroll .rcv,.dbv-scroll .rcv{padding:2px 7px;font-size:11px;margin-left:5px;border-radius:6px}
+.card.scroll .wa,.stk-sec .wa{min-height:30px;padding:0 10px;font-size:12px;border-radius:7px}
+.card.scroll tr:not(.exp-row):hover td,.stk-sec tr:hover td{background:color-mix(in srgb,var(--sf2) 70%,transparent)}
+.card.scroll tr.exp-row td{background:var(--sf2);border-top:0}
+.xb{width:28px;height:28px;min-width:28px;min-height:28px;padding:0;border-radius:7px;border:1px solid var(--line);background:var(--sf2);color:var(--ink);display:inline-grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.xb svg{width:15px;height:15px;transition:transform .18s ease}
+.xb:hover{border-color:var(--gold);color:var(--goldtxt);background:color-mix(in srgb,var(--gold) 10%,var(--sf))}
+.xb.on{background:var(--gold);border-color:var(--gold);color:var(--ongold)}
+.xb.on svg{transform:rotate(180deg)}
+.its{padding:12px 16px 14px 20px;background:var(--sf2);border-left:3px solid var(--gold)}
+.itl{flex-wrap:wrap;row-gap:8px}
 .hs{overflow-x:hidden}.hs .row{min-width:0}.hs .row>div{min-width:0;overflow-wrap:anywhere}
 .hs{padding-right:10px;scrollbar-width:thin;scrollbar-gutter:stable;scrollbar-color:rgba(165,159,143,.4) transparent}
 .hs .row.tr{margin:0;padding-left:10px;padding-right:10px}.hs .ra{flex:none}
