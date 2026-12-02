@@ -95,6 +95,7 @@
 
   const mapReqFromDB = r => ({
     id: Number(r.id),
+    kind: r.kind || "solicitacao",
     quem: r.client_id ? Number(r.client_id) : 0,
     rid: r.rental_id ? Number(r.rental_id) : null,
     cat: r.cat,
@@ -102,6 +103,7 @@
     qtd: Number(r.qtd || 1),
     obs: r.obs || "",
     prazo: r.prazo || "",
+    urgente: !!r.urgente,
     st: r.st,
     em: r.em
   });
@@ -417,6 +419,7 @@
 
     async createRequest(req){
       const row = await must(sb.from("requests").insert({
+        kind: req.kind || "solicitacao",
         client_id: req.quem ? Number(req.quem) : null,
         rental_id: req.rid ? Number(req.rid) : null,
         cat: req.cat,
@@ -424,6 +427,7 @@
         qtd: Number(req.qtd),
         obs: req.obs || "",
         prazo: req.prazo ? req.prazo : null,
+        urgente: !!req.urgente,
         st: req.st || "Pendente",
         em: req.em
       }).select().single());
