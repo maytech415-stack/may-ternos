@@ -261,31 +261,31 @@ body.conly .aj-wrap{display:none!important}
 body.ajonly .paper,body.ajonly .c2-sheet{display:none!important}
 body.ajonly .aj-wrap{page-break-before:auto;break-before:auto}
 body:not(.pdf):not(.tpdf) .aj-wrap{page:port}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sheet{page:c2land;display:grid!important;grid-template-columns:1fr 0 1fr;gap:4.5mm;align-items:stretch;width:100%;max-width:none;padding:4mm 5mm;box-sizing:border-box}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sheet{page:c2land;display:grid!important;grid-template-columns:1fr 0 1fr;gap:4.5mm;align-items:stretch;width:100%;max-width:none;padding:3.5mm 4.5mm;box-sizing:border-box;break-inside:avoid;page-break-inside:avoid}
 body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sheet .c2-dup{display:flex!important}
 body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sheet .c2-cut{display:block!important;border-left:1px dashed #bdb6a6;align-self:stretch}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-copy{max-width:none;border:1px solid #ded8ca;border-top:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;min-height:200mm;height:auto;max-height:none;overflow:visible;font-size:10.5px;line-height:1.3}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-head{padding:2.2mm 5mm}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-logo{width:30mm;height:30mm}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-title-row b{font-size:18px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-title-row span{font-size:10.5px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-store{font-size:10.2px;line-height:1.34}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-body{padding:2.8mm 4.8mm 3.2mm;display:flex;flex-direction:column;flex:1}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-cli{font-size:10px;line-height:1.36;padding:2.2mm 3.2mm;margin-bottom:2.2mm}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sec-h{margin:1.8mm 0 1.4mm}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sec-h span{font-size:11px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-cls{margin-bottom:2.5mm}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-cls p{font-size:9.1px;line-height:1.25;margin:0 0 1.6px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-tbl{margin:1mm 0 2.5mm!important}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-tbl th{padding:2.8px 5.5px;font-size:8.8px;line-height:1.2}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-tbl td{padding:2.8px 5.5px;font-size:9.8px;line-height:1.24}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-kv{font-size:9.9px;line-height:1.32}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-note{font-size:8.5px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-date{margin-top:auto;padding-top:2.5mm;font-size:9.8px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs{margin-top:2.2mm}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs>div>span:last-child{font-size:9.8px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs .dsg{font-size:18px}
-body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sp{height:18px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-copy{max-width:none;border:1px solid #ded8ca;border-top:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;min-height:192mm;height:auto;max-height:none;overflow:visible;font-size:10.2px;line-height:1.28;break-inside:avoid;page-break-inside:avoid}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-head{padding:2mm 4.8mm}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-logo{width:28mm;height:28mm}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-title-row b{font-size:17.5px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-title-row span{font-size:10px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-store{font-size:9.8px;line-height:1.32}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-body{padding:2.5mm 4.5mm 2.8mm;display:flex;flex-direction:column;flex:1}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-cli{font-size:9.8px;line-height:1.32;padding:2mm 3mm;margin-bottom:1.8mm}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sec-h{margin:1.5mm 0 1.2mm}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sec-h span{font-size:10.8px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-cls{margin-bottom:2mm}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-cls p{font-size:8.9px;line-height:1.22;margin:0 0 1.4px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-tbl{margin:1mm 0 2mm!important}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-tbl th{padding:2.5px 5px;font-size:8.6px;line-height:1.18}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-tbl td{padding:2.5px 5px;font-size:9.5px;line-height:1.22}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-kv{font-size:9.6px;line-height:1.28}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-note{font-size:8.3px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-date{margin-top:auto;padding-top:2mm;font-size:9.6px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs{margin-top:2mm;break-inside:avoid;page-break-inside:avoid}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs>div>span:last-child{font-size:9.6px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs .dsg{font-size:17.5px}
+body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sp{height:15px}
 body:not(.pdf):not(.tpdf):not(.ajonly) .c2-note{font-size:7.8px}
 body:not(.pdf):not(.tpdf):not(.ajonly) .c2-date{margin-top:2.2mm;padding-top:0;font-size:8.8px}
 body:not(.pdf):not(.tpdf):not(.ajonly) .c2-sigs{margin-top:1.5mm}
