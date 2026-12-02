@@ -83,6 +83,7 @@ function renderWaMsg(tpl,r,cliObj,itsList){
 }
 const rcpt=r=>renderWaMsg(MSG_TPL.locacao,r);
 
+const safeCliName=c=>((c&&c.nome?c.nome:"cliente").trim().replace(/[\\/:*?"<>|]+/g,"").replace(/\s+/g," ")||"cliente");
 const loadJS=u=>new Promise((ok,no)=>{if(document.querySelector('script[src="'+u+'"]'))return ok();const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 async function makePdf(target){const el=target||$(".paper");await loadJS("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");await loadJS("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
 const cv=await html2canvas(el,{scale:2,backgroundColor:"#ffffff",useCORS:true}),pdf=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),m=8,iw=210-2*m,pageH=Math.floor((297-2*m)*cv.width/iw);let y=0,first=true;
@@ -731,7 +732,7 @@ ${!okD?'<p class="mut">Escolha a data do evento para ver o que está disponível
 <div class="cat-grid">${CATS().map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${esc(k)}${D.itens.filter(i=>(STOCK.find(s=>s.id===i)||{}).cat===k).length?" ✓":""}</button>`).join("")}</div>
 ${tab==="Gravata"?`<div class="subtabs" role="tablist" aria-label="Tipo de gravata"><button type="button" data-gt="all" class="${gtab==="all"?"on":""}">Todas</button><button type="button" data-gt="norm" class="${gtab==="norm"?"on":""}">Gravatas normais</button><button type="button" data-gt="borb" class="${gtab==="borb"?"on":""}">Gravata borboleta</button></div>`:""}
 <div class="items">${its.map(s=>{const b=busy(s.id),sel=D.itens.includes(s.id),u=usedN(s.id);return `<button class="it ${sel?"sel":""}" data-i="${s.id}"><div class="sw" style="background:${s.hex||"#999"}"></div><b>${esc(s.nome)}</b>${s.linha==="Infantil"?' <span class="tag ok">Infantil</span>':""}<div class="mut">${s.cod!=null?"Nº "+s.cod+" · ":""}${esc(cr(s))} · Tam. ${esc(s.tam)}</div><div>${brl(s.preco)}${b?'<div><span class="tag warn">conflito de data</span></div>':""}${s.qty>1?`<div class="mut">${Math.max(0,s.qty-u)} de ${s.qty} disponíveis</div>`:""}</div></button>`}).join("")||'<p class="mut">Nenhum item com esse filtro.</p>'}</div>
-${IS_ADMIN?`<div style="margin-top:14px"><button type="button" class="btn ghost" id="qatog">${QADD.open?"− Fechar item na hora":"🔒 + Adicionar item na hora (requer PIN admin)"}</button></div>
+<div style="margin-top:14px"><button type="button" class="btn ghost" id="qatog">${QADD.open?"− Fechar item na hora":"+ Adicionar item na hora"}</button></div>
 ${QADD.open?`<div class="qadd"><div class="sub" style="margin-top:0">Adicionar peça na hora (entra no estoque e nesta locação)</div><div class="g2">
 <div><label for="qa-linha">Linha / Público *</label><select id="qa-linha" data-qa="linha"><option value="Adulto" ${QADD.linha!=="Infantil"?"selected":""}>Adulto</option><option value="Infantil" ${QADD.linha==="Infantil"?"selected":""}>Infantil</option></select></div>
 <div><label for="qa-cat">Tipo *</label><select id="qa-cat" data-qa="cat">${CATS().map(k=>`<option ${QADD.cat===k?"selected":""}>${esc(k)}</option>`).join("")}</select></div>
@@ -743,7 +744,7 @@ ${QADD.open?`<div class="qadd"><div class="sub" style="margin-top:0">Adicionar p
 </div>
 <datalist id="dl-qacor">${[...new Set([...Object.keys(COLORS),...STOCK.map(s=>s.cor)])].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
 ${QADD.err?`<p class="err" role="alert">${esc(QADD.err)}</p>`:""}
-<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn ghost" id="qacan">Cancelar</button><button type="button" class="btn" id="qasave">Adicionar à locação</button></div></div>`:""}`:""}`}</section>
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button type="button" class="btn ghost" id="qacan">Cancelar</button><button type="button" class="btn" id="qasave">Adicionar à locação</button></div></div>`:""}`}</section>
 
 <section class="card sec"><h2>${dt("✂",ajTxt(D.aj).length>0)}Ajustes <span class="mut" style="font-weight:400;font-size:13px">opcional, preencha só o que precisar</span></h2>${ajForm()}</section>
 
@@ -887,7 +888,7 @@ ${ajSheet(r,its,c)}`}
 
 const CAT_COD={Terno:100,"Camisa social":200,Gravata:300,Sapato:400,Meia:500,Cinto:600,"Suspensório":700,Colete:800,Blazer:900,"Calça":1000};
 const suggestCod=c=>{const same=STOCK.filter(s=>s.cat===c).map(s=>s.cod);if(same.length)return Math.max(...same)+1;const base=(CAT_COD[c]||(Math.floor(Math.max(0,...STOCK.map(s=>s.cod))/100)+1)*100)+1;return STOCK.some(s=>s.cod===base)?Math.max(...STOCK.map(s=>s.cod))+1:base};
-function startS(id,auth=false){if(!IS_ADMIN)return show("Apenas a administração pode gerenciar peças do estoque.");const p=id?STOCK.find(s=>s.id===id):null;
+function startS(id,auth=false){if(id&&!IS_ADMIN)return show("Apenas a administração pode editar peças do estoque.");const p=id?STOCK.find(s=>s.id===id):null;
 SF=p?{id:p.id,auth:true,linha:p.linha||"Adulto",cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),obj:p.obj!=null?String(p.obj):"",forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
 :{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",obj:"",forn:"",cod:"",err:""};
 menu=null;view="sform";draw();window.scrollTo(0,0)}
@@ -899,14 +900,14 @@ confirmAdminDelete({
   sub:`${p.cod!=null?"Cód. "+p.cod+" · ":""}Tam. ${p.tam} · ${p.cor}. Essa ação não pode ser desfeita.`,
   onConfirm:async()=>{await API.deleteStock(id);STOCK.splice(i,1);show("Peça excluída")}
 })}
-function saveS(){return busyRun("#ssave",async()=>{if(!IS_ADMIN)return show("Apenas a administração pode salvar peças no estoque.");const f=SF;if(!f.id&&!f.auth)return show("É necessário informar o PIN da administração para inserir peças.");const cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),obj=f.obj===""?(DEF_OBJ[cat]||0):parseFloat(f.obj),qty=parseInt(f.qty);let err="";
+function saveS(){return busyRun("#ssave",async()=>{const f=SF;if(f.id&&!IS_ADMIN)return show("Apenas a administração pode editar peças do estoque.");const cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),obj=f.obj===""?(DEF_OBJ[cat]||0):parseFloat(f.obj),qty=parseInt(f.qty);let err="";
 const codRaw=(f.cod||"").trim(),cod=codRaw===""?null:parseInt(codRaw,10);
 if(!cat)err="Informe o tipo da peça.";else if(!f.cor.trim())err="Informe a cor.";else if(!f.tam.trim())err="Informe o número ou tamanho.";
 else if(f.preco===""||!(preco>=0))err="Informe o valor do aluguel.";else if(!(obj>=0))err="Informe um valor do objeto válido.";else if(!(qty>=1))err="A quantidade precisa ser pelo menos 1.";
 else if(cod!==null&&(!(cod>=1)||STOCK.some(s=>s.cod===cod&&s.id!==f.id)))err="O código "+cod+" já é de outra peça ou é inválido.";
 if(err){SF.err=err;return draw()}
 const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex:f.hex,est:f.est.trim()||"Liso",tam:f.tam.trim(),qty,preco,obj,forn:f.forn.trim(),cod};
-const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created);await addNotif({tipo:"estoque",titulo:"Nova peça no estoque",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam} · Qtde ${created.qty}`,autor:"Administração",refId:Number(created.id)})}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd);await addNotif({tipo:"estoque",titulo:"Peça editada no estoque",detalhe:`${upd.nome} (${upd.linha}) · Tam. ${upd.tam} · Qtde ${upd.qty}`,autor:"Administração",refId:Number(upd.id)})}
+const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created);await addNotif({tipo:"estoque",titulo:"Nova peça no estoque",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam} · Qtde ${created.qty}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:Number(created.id)})}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd);await addNotif({tipo:"estoque",titulo:"Peça editada no estoque",detalhe:`${upd.nome} (${upd.linha}) · Tam. ${upd.tam} · Qtde ${upd.qty}`,autor:"Administração",refId:Number(upd.id)})}
 SF=null;view="stock";show(nova?"Peça cadastrada":"Peça atualizada")})}
 const stockCmp=(a,b)=>{const la=(a.linha||"Adulto")==="Infantil"?1:0,lb=(b.linha||"Adulto")==="Infantil"?1:0;if(la!==lb)return la-lb;const cats=CATS(),ca=cats.indexOf(a.cat),cb=cats.indexOf(b.cat);if(ca!==cb)return ca-cb;return(a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome)};
 const stockRows=()=>STOCK.filter(s=>(stlF==="all"||(s.linha||"Adulto")===stlF)&&(!stc||s.cat===stc)&&(!stsz||s.tam===stsz)&&(!stq||normTxt(s.nome+" "+(s.linha||"Adulto")+" "+s.cor+" "+(s.est||"")+" "+(s.forn||"")+" "+(s.cod!=null?s.cod:"")+" "+s.tam).includes(normTxt(stq)))).slice().sort(stockCmp);
@@ -926,7 +927,7 @@ const lines=(stlF==="all"?["Adulto","Infantil"]:[stlF]).map(ln=>{
   }).join("");
   return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lRows.length} ${lRows.length===1?"peça":"peças"} · ${lRows.reduce((a,x)=>a+x.qty,0)} unidades</span></div>${secs}</div>`;
 }).join("");
-return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades${!IS_ADMIN?' · <span class="tag">Modo visualização</span>':""}</p></div><div class="top-act">${tblBtns("stock")}${IS_ADMIN?'<button class="btn" data-sn> + Nova peça</button>':""}</div></div>
+return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades</p></div><div class="top-act">${tblBtns("stock")}<button class="btn" data-sn> + Nova peça</button></div></div>
 <div class="stk-flt">
   <div class="flt3">
     <select id="stlinha" aria-label="Linha do traje"><option value="Adulto" ${stlF==="Adulto"?"selected":""}>Adulto (${cntAd})</option><option value="Infantil" ${stlF==="Infantil"?"selected":""}>Infantil (${cntInf})</option><option value="all" ${stlF==="all"?"selected":""}>Adulto e infantil (${STOCK.length})</option></select>
@@ -1042,7 +1043,7 @@ function notifModal(){
   </div></div>`;
 }
 function draw(){
-if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sform"||view==="sales"))view=view==="sform"?"stock":"home";
+if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sales"||(view==="sform"&&SF&&SF.id)))view=view==="sform"?"stock":"home";
 if(ADMV&&view!==ADMV){ADM.until=0;ADMV=null}
 if(view==="dash"||view==="cfg"||view==="pontoadm"){if(!admOK()){const t=view;view=VPREV;adminGate(t)}else{ADM.until=Date.now()+9e5;ADMV=view}}
 if(view!=="dash"&&view!=="cfg"&&view!=="pontoadm")VPREV=view;
@@ -1188,7 +1189,7 @@ if(v>f+.001){pay.err="O valor passa do que falta pagar ("+brl(f)+").";return dra
 const upd=await API.addPayment(r.id,{m:pay.m,v,d:pay.d||TODAY,n:pay.m==="Crédito"?(+pay.n||1):1});Object.assign(r,upd);
 await addNotif({tipo:"pagamento",titulo:`Pagamento registrado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${pay.m} ${brl(v)}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});
 const q=r.total-r.pago<=.001;pay=null;show(q?"Pagamento registrado: locação quitada":"Pagamento de "+brl(v)+" registrado")}));
-on("[data-sn]",async()=>{const p=await askPin({title:"PIN administração",sub:"Informe o PIN da administração para inserir uma nova peça no estoque.",check:v=>API.verifyAdminPin(v)});if(p)startS(null,true)});
+on("[data-sn]",()=>startS(null,true));
 document.querySelectorAll("[data-sub]").forEach(b=>b.onclick=e=>{e.stopPropagation();menu.sub=!menu.sub;menu.waSub=false;draw()});
 document.querySelectorAll("[data-wasub]").forEach(b=>b.onclick=e=>{e.stopPropagation();menu.waSub=!menu.waSub;menu.sub=false;draw()});
 on("[data-mwa]",async e=>{
@@ -1333,8 +1334,8 @@ document.querySelectorAll("[data-dbf]").forEach(x=>x.onchange=()=>{const[k,p]=x.
 document.querySelectorAll("[data-hf]").forEach(i=>{i.oninput=i.onchange=()=>{HF[i.dataset.hf]=i.value}});
 on("#hadd",()=>busyRun("#hadd",async()=>{const p=STOCK.find(x=>x.id===SH);if(!p)return;if(HF.tipo==="Outro"&&!HF.desc.trim()){show("Descreva o ajuste");return}const adj=await API.addStockAdj(p.id,{d:HF.d||TODAY,tipo:HF.tipo,onde:HF.onde,desc:HF.desc.trim(),custo:HF.custo===""?null:+HF.custo});(p.hist=p.hist||[]).unshift(adj);HF.desc="";HF.custo="";draw();show("Ajuste registrado")}));
 on("[data-hd]",e=>{if(!IS_ADMIN)return show("Apenas a administração pode excluir ajustes.");const p=STOCK.find(x=>x.id===SH);if(!p)return;const hid0=+e.dataset.hd,adj=(p.hist||[]).find(x=>x.id===hid0);confirmAdminDelete({title:"Tem certeza que deseja excluir este ajuste?",sub:adj?`${adj.tipo} (${fd(adj.d)})${adj.desc?" · "+adj.desc:""}. Essa ação não pode ser desfeita.`:"Essa ação não pode ser desfeita.",onConfirm:async()=>{await API.deleteStockAdj(hid0);p.hist=(p.hist||[]).filter(x=>x.id!==hid0);show("Ajuste removido")}})});
-on("#wpdf",async()=>{const r=RENT.find(x=>x.id===D.open);if(!r)return;const c=C(r.cid),msg=rcpt(r);show("Gerando o PDF…");
-try{const blob=await makePdf(),f=new File([blob],"Contrato-May-Ternos-"+r.id+".pdf",{type:"application/pdf"});
+on("#wpdf",async()=>{const r=RENT.find(x=>x.id===D.open);if(!r)return;const c=C(r.cid),msg=rcpt(r),fn="contrato-"+safeCliName(c)+".pdf";show("Gerando o PDF…");
+try{const blob=await makePdf(),f=new File([blob],fn,{type:"application/pdf"});
 if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],text:msg,title:"Contrato "+r.id});return}
 const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name;document.body.appendChild(a);a.click();a.remove();
 const u=wa(c,msg);show("PDF baixado. Anexe o arquivo na conversa do WhatsApp.");if(u!=="#semtel")window.open(u,"_blank","noopener")}
@@ -1463,14 +1464,14 @@ on("[data-i]",e=>{const id=e.dataset.i;D.itens=D.itens.includes(id)?D.itens.filt
 on("#qatog",()=>{QADD.open=!QADD.open;if(QADD.open){QADD.cat=tab;QADD.modelo=(tab==="Gravata"&&gtab==="borb")?"Borboleta":"";QADD.hex="#c9a24d";QADD.err=""}draw()});
 on("#qacan",()=>{QADD.open=false;QADD.err="";draw()});
 document.querySelectorAll("[data-qa]").forEach(i=>{const k=i.dataset.qa;if(k==="cat")i.onchange=()=>{QADD.cat=i.value;draw()};else{i.oninput=()=>{QADD[k]=i.value;if(k==="cor"&&COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}};if(k==="cor")i.onchange=()=>{if(COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}}}});
-on("#qasave",()=>busyRun("#qasave",async()=>{const cat=QADD.cat||tab,mod=QADD.modelo.trim(),cor=QADD.cor.trim(),tam=QADD.tam.trim(),preco=parseFloat(QADD.preco),obj=DEF_OBJ[cat]||0;
+on("#qasave",()=>busyRun("#qasave",async()=>{const cat=QADD.cat||tab,linha=QADD.linha||"Adulto",mod=QADD.modelo.trim(),cor=QADD.cor.trim(),tam=QADD.tam.trim(),preco=parseFloat(QADD.preco),obj=DEF_OBJ[cat]||0;
 if(!cor){QADD.err="Informe a cor da peça.";return draw()}
 if(!tam){QADD.err="Informe o tamanho (ex.: Único, M, 50).";return draw()}
 if(QADD.preco===""||!(preco>=0)){QADD.err="Informe o valor do aluguel.";return draw()}
-const created=await API.createStock({cat,modelo:mod,tam,preco,obj,cor,qty:1,forn:"Cadastro rápido",est:"Liso",hex:QADD.hex||COLORS[cor]||"#c9a24d",cod:null});
+const created=await API.createStock({linha,cat,modelo:mod,tam,preco,obj,cor,qty:1,forn:"Cadastro rápido",est:"Liso",hex:QADD.hex||COLORS[cor]||"#c9a24d",cod:null});
 STOCK.push(created);D.itens=[...D.itens,created.id];tab=cat;if(cat==="Gravata")gtab=isBorb(created)?"borb":"norm";
-await addNotif({tipo:"estoque",titulo:"Peça inserida na locação",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam}`,autor:"Administração",refId:Number(created.id)});
-QADD={open:false,cat,modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
+await addNotif({tipo:"estoque",titulo:"Peça inserida na locação",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:Number(created.id)});
+QADD={open:false,auth:false,linha:"Adulto",cat,modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
 show(`${created.nome} adicionada à locação`)}));
 document.querySelectorAll("[data-pm]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pm].m=x.value;if(x.value!=="Crédito")delete D.pgs[+x.dataset.pm].n;else D.pgs[+x.dataset.pm].n=D.pgs[+x.dataset.pm].n||1;draw()});
 document.querySelectorAll("[data-pn]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pn].n=+x.value;draw()});
@@ -1553,10 +1554,11 @@ if(notifModalOpen){
   });
 }
 if(view==="contract"){
-  const doPrint=cls=>{if(cls)document.body.classList.add(cls);const off=()=>{if(cls)document.body.classList.remove(cls)};window.addEventListener("afterprint",off,{once:true});try{window.print()}finally{setTimeout(off,1500)}};
-  on("#pr",()=>doPrint("conly"));
-  on("#praj2",()=>doPrint(""));
-  on("#praj",()=>doPrint("ajonly"));
+  const doPrint=(cls,ttl)=>{const oldT=document.title;if(ttl)document.title=ttl;if(cls)document.body.classList.add(cls);const off=()=>{if(cls)document.body.classList.remove(cls);document.title=oldT};window.addEventListener("afterprint",off,{once:true});try{window.print()}finally{setTimeout(off,1500)}};
+  const rCur=RENT.find(x=>x.id===D.open),cCur=rCur?C(rCur.cid):null,nmFile=safeCliName(cCur);
+  on("#pr",()=>doPrint("conly","contrato-"+nmFile));
+  on("#praj2",()=>doPrint("","contrato-"+nmFile));
+  on("#praj",()=>doPrint("ajonly","ajustes-"+nmFile));
 }}
 
 const RS=["Pendente","Encomendado","Chegou","Cancelado"];
