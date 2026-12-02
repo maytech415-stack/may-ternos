@@ -134,11 +134,22 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sf2)}
 .dotc{width:16px;height:16px;border-radius:50%;border:1px solid var(--line);flex:none}
 
 /* ===== Menu de ações, janelas e aviso ===== */
-.menu{position:fixed;z-index:50;min-width:210px;max-height:calc(100vh - 16px);overflow:auto;background:var(--sf);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:var(--sh-lg)}
-.menu button{display:block;width:100%;min-height:38px;text-align:left;background:none;border:0;padding:0 12px;border-radius:8px;cursor:pointer}
-.menu button:hover{background:var(--sf2)}.menu .dng{color:var(--warn)}
+.menu{position:fixed;z-index:50;min-width:236px;max-width:min(340px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:7px;box-shadow:var(--sh-lg)}
+.menu button{display:flex;align-items:center;gap:10px;width:100%;min-height:37px;text-align:left;background:none;border:0;padding:6px 11px;border-radius:9px;cursor:pointer;font-size:13.5px;font-weight:500;line-height:1.25;transition:background .12s,color .12s}
+.menu button svg{width:15px;height:15px;flex:none;color:var(--mut);transition:color .12s}
+.menu button .m-chev{margin-left:auto;width:14px;height:14px;transition:transform .16s ease}
+.menu button[aria-expanded="true"] .m-chev{transform:rotate(180deg)}
+.menu button:hover{background:var(--sf2);color:var(--ink)}
+.menu button:hover svg{color:var(--goldtxt)}
+.menu button.m-wa svg:first-child,.menu button.m-wa:hover svg:first-child{color:#1c8a4c}
+.menu .dng{color:var(--warn)}.menu .dng svg{color:var(--warn)}.menu .dng:hover{background:color-mix(in srgb,var(--warn) 10%,transparent);color:var(--warn)}.menu .dng:hover svg{color:var(--warn)}
+.menu .m-sub{margin:3px 0 4px 14px;padding:4px 0 4px 8px;border-left:2px solid color-mix(in srgb,var(--gold) 45%,var(--line));display:flex;flex-direction:column;gap:2px}
+.menu .m-sub button{min-height:33px;padding:5px 10px;font-size:13px;color:var(--mut);white-space:nowrap}
+.menu .m-sub button:hover{color:var(--ink)}
+.menu .m-sub button.on{color:var(--goldtxt);font-weight:600;background:color-mix(in srgb,var(--gold) 10%,transparent)}
+.menu .m-sub button.on svg{color:var(--goldtxt)}
 .mh{padding:6px 12px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
-.menu hr{border:0;border-top:1px solid var(--line);margin:6px 0}
+.menu hr{border:0;border-top:1px solid var(--line);margin:6px 4px}
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:60;padding:16px}
 .mod{background:var(--sf);border:1px solid var(--line);border-radius:16px;padding:26px;max-width:460px;width:100%;box-shadow:var(--sh-lg)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:70;display:flex;align-items:center;gap:16px;background:#0a0a0a;color:#f1ece0;border:1px solid var(--sgold);padding:11px 18px;border-radius:99px;font-size:14px;box-shadow:0 12px 32px rgba(0,0,0,.35)}
