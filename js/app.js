@@ -766,24 +766,27 @@ ${D.tm!==""?`<div class="row"><span class="mut">Soma das peças</span><span clas
 ${okC&&okD&&okI&&okA?"":`<p class="miss">Para concluir, falta: ${[!okC&&"cliente",!okD&&"data do evento",!okI&&"ao menos um item",!okA&&"atendente (com PIN)"].filter(Boolean).join(", ")}.</p>`}<button class="btn" id="fin" style="width:100%;margin-top:10px" ${okC&&okD&&okI&&okA?"":"disabled"}>${D.edit?"Salvar alterações":"Concluir e gerar contrato"}</button></aside></div>`}
 
 const DEF_TPL={
-  titulo:"CONTRATO DE LOCAÇÃO DE ARTIGOS DO VESTUÁRIO E ACESSÓRIOS",
-  locador:"Locador: MAY TERNOS",
+  titulo:"CONTRATO DE LOCAÇÃO",
+  locador:"MAY TERNOS",
   cnpj:"54.502.862/0001-41",
-  endereco:"Rua 2, 22 - Passaré - Fortaleza/CE",
-  contato:"60744-290 - (85) 99103-8391",
-  tituloClausulas:"CLÁUSULAS CONTRATUAIS — MAY TERNOS",
+  endereco:"RUA 2, Nº 22C - PASSARÉ · FORTALEZA/CE",
+  contato:"(85) 99103-8391 - @MAYTERNOS",
+  tituloClausulas:"CLÁUSULA",
   cidade:"Fortaleza",
-  locatarioRotulo:"Locatário",
+  locadorRotulo:"LOCADOR(A)",
+  locatarioRotulo:"LOCATÁRIO(A)",
   clausulas:[
-    ["ENTREGA E CONFERÊNCIA","O material será entregue limpo e passado, na data e horário combinados. O(A) LOCATÁRIO(A) deverá conferir todas as peças e acessórios na retirada e na devolução. A retirada e a devolução são de responsabilidade do(a) LOCATÁRIO(A), nas datas e horários combinados."],
-    ["CONSERVAÇÃO E RESPONSABILIDADE","O(A) LOCATÁRIO(A) deverá zelar pelo material até a devolução, sendo responsável por danos decorrentes de mau uso ou por sua responsabilidade, bem como por perda, extravio, roubo, furto ou não devolução, conforme o prejuízo comprovado. O valor de reposição do conjunto completo é de R$ 600,00."],
-    ["PROIBIÇÃO DE ALTERAÇÕES","É proibido lavar, passar ou realizar ajustes nas peças. O material deverá ser devolvido sem alterações."],
-    ["RESERVA E CANCELAMENTO","A reserva será confirmada mediante pagamento de sinal de 50% do valor da locação ou de 100% para locações promocionais. Em caso de desistência ou cancelamento pelo(a) LOCATÁRIO(A), o sinal ficará retido para compensar os prejuízos decorrentes da indisponibilidade do material."],
-    ["PROVAS","Deverão ser realizadas duas provas: a primeira para escolha das peças e a segunda para conferência dos ajustes finais, um dia antes do evento."],
-    ["DOCUMENTAÇÃO E IDADE","É obrigatória a apresentação de documento com foto e comprovante de residência. Menores de 18 anos deverão contratar por meio de seu responsável legal."],
-    ["PAGAMENTO","A retirada do material será permitida somente após o pagamento integral da locação."],
-    ["PRAZO DE DEVOLUÇÃO","O material deverá ser devolvido em até 24 horas após a retirada. Para retiradas aos sábados, a devolução será na segunda-feira. Caso atraso, será cobrada multa de 50% do valor total da locação por dia de atraso."],
-    ["TAXA URGÊNCIA","Para locações contratadas com até 7 dias de antecedência do evento, será cobrada taxa de urgência de R$ 50,00."]
+    ["","May Ternos entregará o material locado com todos os acessórios já escolhidos, lavados e passados somente na data marcada."],
+    ["","Todo o material locado deverá ser conferido no ato da entrega e da devolução pelas pessoas responsáveis."],
+    ["","O locatário ficará responsável pelo material locado, desde o ato da entrega até a devolução; mesmo se houver algum dano causado ao material, o locatário se obrigará a cobrir todas as despesas com o conserto ou reposição do mesmo."],
+    ["","O locatário não poderá de forma alguma lavar ou passar o material antes ou após o uso."],
+    ["","Em caso de reserva e desistência do locatário(a), o valor do sinal ficará em poder da loja para cobrir prejuízos causados pelo mesmo (impossibilitou a locação do material para aquela data)."],
+    ["","Para fazer a locação é necessário fazer uma prova para escolher e uma segunda prova, pelo menos 1 dia antes da entrega."],
+    ["","ATENÇÃO, só haverá confirmação da reserva do material para determinada data após o sinal de 50% do valor da locação."],
+    ["","Para realizar a reserva o locatário deverá trazer documentos pessoais (RG, CPF, comprovante de residência), e não poderá ser menor de 18 anos."],
+    ["","O prazo de devolução do material locado será de 24h após a entrega do mesmo, exceto o caso do material ter sido retirado na loja no sábado, sendo que o responsável terá que devolvê-lo na segunda-feira."],
+    ["","O descumprimento implicará uma multa de 50% por dia de atraso no valor total da locação."],
+    ["","ATENÇÃO, o material locado só será entregue na data marcada após o pagamento do valor total do contrato."]
   ]
 };
 const cloneTpl=t=>({...DEF_TPL,...(t||{}),clausulas:Array.isArray(t&&t.clausulas)?t.clausulas.map(c=>[String(c[0]||""),String(c[1]||"")]):DEF_TPL.clausulas.map(c=>[...c])});
@@ -811,29 +814,75 @@ ${a.obs?`<div class="aj-obs"><b>Obs.:</b> ${esc(a.obs)}</div>`:""}
 <div class="aj-foot"><span>Atend.: ${esc(r.atend||"—")}</span><span>☐ Conferido p/ retirada</span></div>
 </div></div>`}
 
-function contractPaperHtml(r,c,its,tpl){
-const ps=pgsOf(r),f=Math.max(0,r.total-r.pago),t=tpl||TPL;
-return `<div class="paper"><div class="ph"><span>${esc(t.titulo)}</span><span>Nº: ${r.id}</span></div>
-<div class="pcols"><div class="pmark"><img src="img/logo.png" alt="May Ternos" class="brand-logo brand-logo-doc"><div><b style="letter-spacing:.25em">MAY</b><br><small style="letter-spacing:.35em">TERNOS</small></div></div><div><b>${esc(t.locador)}</b><br>${esc(t.cnpj)}<br>${esc(t.endereco)}<br>${esc(t.contato)}${r.atend?`<br><b>ATENDENTE:</b> ${esc(r.atend.toUpperCase())}`:""}</div></div>
-<div class="pcols"><div><b>LOCATÁRIO:</b> ${esc(c.nome||"—")}<div class="pcols" style="margin:4px 0 0;gap:2px 14px"><div><b>CPF:</b> ${esc(c.cpf||"—")}<br><b>RG:</b> ${esc(c.rg||"—")}<br><b>NASCIMENTO:</b> ${c.nasc?fd(c.nasc):"—"}<br><b>TELEFONE:</b> ${esc(c.tel||"—")}${c.email?`<br><b>E-MAIL:</b> ${esc(c.email)}`:""}</div><div><b>Cidade:</b> ${esc(c.cidade||"—")}<br><b>Bairro:</b> ${esc(c.bairro||"—")}<br><b>Endereço:</b> ${esc(fullEnd(c)||"—")}<br><b>CEP:</b> ${esc(c.cep||"—")}</div></div></div><div><b>DATA DE RETIRADA:</b> ${fd(r.retirada)}${r.retHora?" "+esc(fh(r.retHora)):""}<br><b>DATA DE DEVOLUÇÃO:</b> ${fd(r.devolucao)}<br><b>DATA DO EVENTO:</b> ${fd(r.evento)}</div></div>
-<table><tr><th>CÓDIGO</th><th>ITEM</th><th style="text-align:right">Valor do Objeto</th><th style="text-align:right">VALOR (R$)</th></tr>${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} - ${esc(s.tam)} - ${esc(cr(s).toUpperCase())}</td><td align="right">${brl(s.obj||0)}</td><td align="right">${brl(s.preco)}</td></tr>`).join("")}<tr><td colspan="4" align="right"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` (valor promocional; soma das peças ${brl(baseOf(r))})`:""}</td></tr></table>
-<p style="margin:10px 0 4px"><b>Forma de pagamento</b></p>
-<table>${ps.map(p=>`<tr><td>${p.m}${NP(p.n)}</td><td>${brl(p.v)}</td><td>${p.d?fd(p.d):"—"}</td></tr>`).join("")||'<tr><td colspan="3">Nenhum pagamento registrado</td></tr>'}<tr><td colspan="3"><b>Pago ${brl(r.pago)} · Restante ${brl(f)}</b></td></tr></table>
-<p style="margin:12px 0 6px"><b>${esc(t.tituloClausulas)}</b></p>
-${(t.clausulas||[]).map((x,i)=>`<p class="cl"><b>${i+1}. ${esc(x[0])}:</b> ${esc(x[1])}</p>`).join("")}
-<p style="text-align:center;margin:16px 0 0">${esc(t.cidade)}, ${new Date(TODAY+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"})}</p>
-<div class="sigs"><div>${r.atend?`<span class="dsg">${esc(r.atend)}</span><small class="dsm">Assinado digitalmente${r.atendTs?" em "+fdt(r.atendTs):""}</small>`:"<br><br>"}${esc(SIGN.rotulo)}</div><div>${esc(c.nome||"—")}<br>${esc(t.locatarioRotulo||"Locatário")}</div></div></div>`}
+function contractSingleHtml(r,c,its,t,isDup=false){
+const ps=pgsOf(r),f=Math.max(0,r.total-r.pago);
+const addrLines=[t.endereco,t.contato].filter(Boolean);
+const clChars=(t.clausulas||[]).reduce((a,c)=>a+(c[0]+c[1]).length,0);
+const nLoad=its.length+Math.max(0,ps.length-2)+Math.max(0,Math.ceil((clChars-1250)/160));
+const densCls=nLoad>=13?" c2-xxdense":nLoad>=9?" c2-xdense":nLoad>=6?" c2-dense":"";
+return `<div class="${isDup?"c2-copy c2-dup":"paper c2-copy"}${densCls}"${isDup?' aria-hidden="true"':""}>
+  <img src="img/logo.png" alt="" class="c2-wm" aria-hidden="true">
+  <div class="c2-head">
+    <img src="img/logo.png" alt="May Ternos" class="c2-logo">
+    <div class="c2-head-r">
+      <div class="c2-title-row"><b>${esc(t.titulo)}</b><span>Nº ${r.id}</span></div>
+      <div class="c2-store">${addrLines.map(l=>esc(l)).join("<br>")}${t.cnpj?`<br>CNPJ ${esc(t.cnpj)}`:""}</div>
+    </div>
+  </div>
+  <div class="c2-body">
+    <div class="c2-cli">
+      <div class="c2-cli-row"><span><b>Nome:</b> ${esc(c.nome||"—")}</span><span><b>CPF:</b> ${esc(c.cpf||"—")}</span><span><b>RG:</b> ${esc(c.rg||"—")}</span></div>
+      <div class="c2-cli-row"><span><b>Endereço:</b> ${esc(fullEnd(c)||"—")}</span><span><b>Nasc.:</b> ${c.nasc?fd(c.nasc):"—"}</span></div>
+      <div class="c2-cli-row"><span><b>Bairro:</b> ${esc(c.bairro||"—")}</span><span><b>CEP:</b> ${esc(c.cep||"—")}</span><span><b>Cidade:</b> ${esc(c.cidade||"—")}</span></div>
+      <div class="c2-cli-row"><span><b>Contatos:</b> ${esc(c.tel||"—")}</span><span><b>E-mail:</b> ${esc(c.email||"—")}</span></div>
+    </div>
+    <div class="c2-sec-h"><span>${esc(t.tituloClausulas)}</span><i></i></div>
+    <div class="c2-cls">${(t.clausulas||[]).map((x,i)=>`<p>${i+1}. ${x[0]?`<b>${esc(x[0])}:</b> `:""}${esc(x[1])}</p>`).join("")}</div>
+    <div class="c2-sec-h"><span>MATERIAL</span><i></i></div>
+    <table class="c2-tbl">
+      <thead><tr><th>CÓD.</th><th>ITEM</th><th class="num">OBJ.</th><th class="num">VALOR</th></tr></thead>
+      <tbody>
+        ${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} · ${esc(s.tam)} · ${esc(cr(s).toUpperCase())}</td><td class="num">${brl(s.obj||0)}</td><td class="num">${brl(s.preco)}</td></tr>`).join("")||'<tr><td colspan="4">Nenhum item selecionado</td></tr>'}
+        <tr class="c2-tot"><td colspan="4" class="num"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` <span style="font-weight:400">(promocional; soma ${brl(baseOf(r))})</span>`:""}</td></tr>
+      </tbody>
+    </table>
+    <div class="c2-cols2">
+      <div>
+        <div class="c2-sec-h"><span>RETIRADA</span><i></i></div>
+        <div class="c2-kv"><b>Data:</b> ${fd(r.retirada)} &nbsp; <b>Horário:</b> ${r.retHora?esc(fh(r.retHora)):"—"}<br><b>Evento:</b> ${fd(r.evento)}${r.atend?` &nbsp; <b>Atend.:</b> ${esc(r.atend)}`:""}</div>
+        <div class="c2-sec-h" style="margin-top:4px"><span>PAGAMENTO</span><i></i></div>
+        <div class="c2-kv">${ps.map(p=>`${p.d?fd(p.d)+" · ":""}${esc(p.m)}${NP(p.n)} · <b>${brl(p.v)}</b>`).join("<br>")||"Nenhum pagamento registrado"}<div style="margin-top:2px"><b>Pago:</b> ${brl(r.pago)} &nbsp; <b>Restante:</b> ${brl(f)}</div></div>
+      </div>
+      <div>
+        <div class="c2-sec-h"><span>DEVOLUÇÃO</span><i></i></div>
+        <div class="c2-kv"><b>Data:</b> ${fd(r.devolucao)}</div>
+        <div class="c2-note">Confira todas as peças na retirada e na devolução.</div>
+      </div>
+    </div>
+    <div class="c2-date">${esc(t.cidade)}, ${new Date(TODAY+"T12:00:00").toLocaleDateString("pt-BR",{day:"numeric",month:"long",year:"numeric"})}</div>
+    <div class="c2-sigs">
+      <div>${r.atend?`<span class="dsg">${esc(r.atend)}</span><small class="dsm">Assinado digitalmente${r.atendTs?" em "+fdt(r.atendTs):""}</small>`:'<span class="c2-sp"></span>'}<span>${esc(t.locadorRotulo||"LOCADOR(A)")}</span></div>
+      <div><span class="c2-sp"></span><span>${esc(c.nome||"—")}<br><small>${esc(t.locatarioRotulo||"LOCATÁRIO(A)")}</small></span></div>
+    </div>
+  </div>
+</div>`}
+
+function contractPaperHtml(r,c,its,tpl,twoUp=true){
+const t=tpl||TPL;
+if(!twoUp)return contractSingleHtml(r,c,its,t,false);
+return `<div class="c2-sheet">${contractSingleHtml(r,c,its,t,false)}<div class="c2-cut" aria-hidden="true"></div>${contractSingleHtml(r,c,its,t,true)}</div>`}
 
 function tplPreviewHtml(tpl){
 const exCli={nome:"João Carlos Silva",cpf:"123.456.789-00",rg:"2009012345-6 SSP/CE",nasc:"1994-05-18",tel:"(85) 99999-0000",email:"joao@email.com",cidade:"Fortaleza - CE",bairro:"Passaré",end:"Rua Exemplo",numero:"120",cep:"60744-290"};
 const exIts=[{cod:101,nome:"Terno Slim",tam:"50",cor:"Azul marinho",est:"Liso",obj:600,preco:180},{cod:203,nome:"Camisa social",tam:"M",cor:"Branca",est:"Liso",obj:120,preco:40}];
 const exR={id:430210,evento:TODAY,retirada:prevBiz(TODAY),retHora:"17:00",devolucao:nextBiz(TODAY),base:220,total:220,pago:110,pgs:[{m:"Pix",v:"110",d:TODAY,n:1}],atend:"Ana Paula",atendTs:new Date().toISOString()};
-return contractPaperHtml(exR,exCli,exIts,tpl)}
+return contractPaperHtml(exR,exCli,exIts,tpl,false)}
 
 function contract(r){
 const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),c=C(r.cid)||{},f=Math.max(0,r.total-r.pago);
 return `<div class="top"><button class="btn ghost" data-back>← Voltar</button><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-h="${r.cid}">Perfil do cliente</button><button class="btn ghost" data-ed="${r.id}">Editar locação</button>${IS_ADMIN?'<button class="btn ghost" id="cdelr" type="button" style="color:var(--warn)">Excluir contrato</button>':""}${f>0?`<button class="btn ghost" data-pay="${r.id}">Registrar pagamento</button>`:""}<button class="btn ghost" id="wpdf">Enviar PDF no WhatsApp</button><button class="btn ghost" id="praj">Imprimir só ajustes</button><button class="btn ghost" id="praj2">Imprimir contrato e ajustes</button><button class="btn" id="pr">Imprimir só contrato</button></div></div>
-${contractPaperHtml(r,c,its,TPL)}
+<p class="mut noprint" style="text-align:center;margin:0 0 12px">Formato 1/2 folha A4 · Ao imprimir, são geradas 2 vias lado a lado em A4 horizontal</p>
+${contractPaperHtml(r,c,its,TPL,true)}
 ${ajSheet(r,its,c)}`}
 
 const CAT_COD={Terno:100,"Camisa social":200,Gravata:300,Sapato:400,Meia:500,Cinto:600,"Suspensório":700,Colete:800,Blazer:900,"Calça":1000};
@@ -1325,6 +1374,7 @@ on("#tplsave",()=>busyRun("#tplsave",async()=>{
     contato:(TPL_ED.contato||"").trim(),
     tituloClausulas:(TPL_ED.tituloClausulas||"").trim()||DEF_TPL.tituloClausulas,
     cidade:(TPL_ED.cidade||"").trim()||DEF_TPL.cidade,
+    locadorRotulo:(TPL_ED.locadorRotulo||"").trim()||DEF_TPL.locadorRotulo,
     locatarioRotulo:(TPL_ED.locatarioRotulo||"").trim()||DEF_TPL.locatarioRotulo,
     clausulas:TPL_ED.clausulas.map(([a,b])=>[a.trim(),b.trim()]).filter(([a,b])=>a||b)
   };
@@ -1755,8 +1805,9 @@ return `<section class="card sec cfg-full">
       <div><label for="tpl-end">Endereço</label><input id="tpl-end" data-tpl="endereco" value="${esc(t.endereco)}"></div>
       <div><label for="tpl-con">CEP e telefone</label><input id="tpl-con" data-tpl="contato" value="${esc(t.contato)}"></div>
       <div><label for="tpl-cid">Cidade (linha da data)</label><input id="tpl-cid" data-tpl="cidade" value="${esc(t.cidade)}"></div>
+      <div><label for="tpl-ldrot">Rótulo sob assinatura do locador</label><input id="tpl-ldrot" data-tpl="locadorRotulo" value="${esc(t.locadorRotulo||"LOCADOR(A)")}"></div>
       <div><label for="tpl-lrot">Rótulo sob assinatura do locatário</label><input id="tpl-lrot" data-tpl="locatarioRotulo" value="${esc(t.locatarioRotulo)}"></div>
-      <div style="grid-column:1/-1"><label for="tpl-tcl">Título da seção de cláusulas</label><input id="tpl-tcl" data-tpl="tituloClausulas" value="${esc(t.tituloClausulas)}"></div>
+      <div><label for="tpl-tcl">Título da seção de cláusulas</label><input id="tpl-tcl" data-tpl="tituloClausulas" value="${esc(t.tituloClausulas)}"></div>
     </div>
     <div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>Cláusulas (${t.clausulas.length})</span><button type="button" class="btn ghost xs" id="tpladd">+ Adicionar cláusula</button></div>
     <div style="display:flex;flex-direction:column;gap:12px">
@@ -1769,7 +1820,7 @@ return `<section class="card sec cfg-full">
           ${t.clausulas.length>1?`<button type="button" class="btn ghost xs" data-tpld="${i}" style="color:var(--warn)">Remover</button>`:""}
         </div>
       </div>
-      <label for="tpl-c0-${i}">Título da cláusula</label>
+      <label for="tpl-c0-${i}">Título da cláusula (opcional)</label>
       <input id="tpl-c0-${i}" data-tplc="${i}:0" value="${esc(c[0])}" style="margin-bottom:8px">
       <label for="tpl-c1-${i}">Texto da cláusula</label>
       <textarea id="tpl-c1-${i}" data-tplc="${i}:1">${esc(c[1])}</textarea>
