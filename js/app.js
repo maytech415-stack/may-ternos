@@ -1057,6 +1057,7 @@ function notifModal(){
     <div class="pinbt"><button class="btn" id="nfclose" type="button">Fechar</button></div>
   </div></div>`;
 }
+let itTabK="";
 function draw(){
 if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sales"||(view==="sform"&&SF&&SF.id)))view=view==="sform"?"stock":"home";
 if(ADMV&&view!==ADMV){ADM.until=0;ADMV=null}
@@ -1066,6 +1067,9 @@ const nv={ponto:"ponto",pontoadm:"ponto",sched:"home",sales:"home",shist:"stock"
 document.querySelectorAll("nav [data-v]").forEach(b=>{const on=b.dataset.v===nv;b.classList.toggle("on",on);on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")});
 const m=$("#m");
 const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sales():view==="sched"?sched():view==="dash"?dash():view==="home"?home():view==="agenda"?agenda():view==="list"?list():view==="clients"?clients():view==="hist"?hist():view==="new"?wiz():view==="stock"?stock():view==="shist"?shist():view==="sform"?sform():view==="req"?reqs():view==="cfg"?cfg():contract(RENT.find(r=>r.id===D.open));
+const curTabK=view==="new"?`${tab}|${gtab}|${itLinha}|${sz}|${corF}|${q}`:"";
+const itBox=$(".items"),itScr=(itBox&&curTabK&&curTabK===itTabK)?itBox.scrollTop:0;
+itTabK=curTabK;
 const ae=document.activeElement,keep=ae&&ae.id,pos=ae&&ae.selectionStart;
 const mi=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const MI={
@@ -1089,6 +1093,7 @@ const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${men
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
 m.innerHTML=cur+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
+if(itScr){const b=$(".items");if(b)b.scrollTop=itScr}
 const mn=$(".menu");if(mn&&menu){const h=mn.offsetHeight,w=mn.offsetWidth;let y=menu.y;if(y+h>innerHeight-8)y=menu.t-h-4>=8?menu.t-h-4:Math.max(8,innerHeight-h-8);mn.style.top=y+"px";if(menu.x+w>innerWidth-8)mn.style.left=Math.max(8,innerWidth-w-8)+"px"}
 if(pay&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".mod"))){const pi=$("#pv");if(pi)pi.focus()}
 if(keep){const e=document.getElementById(keep);if(e&&e.tagName==="INPUT"&&!["date","number","time"].includes(e.type)){e.focus();try{e.setSelectionRange(pos,pos)}catch(_){}}}}
