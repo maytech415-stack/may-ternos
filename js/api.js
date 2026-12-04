@@ -462,6 +462,10 @@
       await must(sb.rpc("set_admin_pin", { p_old_pin: oldPin, p_new_pin: newPin }));
     },
 
+    async listPonto(){
+      const rows = await must(sb.from("time_entries").select("*").order("data", { ascending: false }).order("hora", { ascending: false }));
+      return rows.map(mapPontoFromDB);
+    },
     async punchClock(attendantId, pin, data, hora, tipo){
       const row = await must(sb.rpc("punch_clock", {
         p_attendant_id: Number(attendantId),
@@ -483,10 +487,17 @@
       }).select().single());
       return mapPontoFromDB(row);
     },
+    async updatePonto(id, data, hora){
+      const row = await must(sb.from("time_entries").update({
+        data,
+        hora,
+        manual: true
+      }).eq("id", Number(id)).select().single());
+      return mapPontoFromDB(row);
+    },
     async deletePonto(id){
       await must(sb.from("time_entries").delete().eq("id", Number(id)));
     },
-
     async saveMsgTpl(tpl){
       await must(sb.from("app_settings").upsert({
         chave: "whatsapp_templates",

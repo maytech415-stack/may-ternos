@@ -142,7 +142,7 @@ view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linh
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu||del||pay||ajView||cEdit||notifModalOpen){menu=null;del=null;pay=null;ajView=null;cEdit=null;notifModalOpen=false;draw()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu||del||pay||ajView||cEdit||ptEdit||notifModalOpen){menu=null;del=null;pay=null;ajView=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}}});
 
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -281,40 +281,54 @@ const fShort=f=>f.d!=="00"&&f.m!=="00"?`${f.d}/${f.m}/${f.y==="00"?"*":f.y}`:f.d
 const dbF=(k,f,yrs)=>{const dim=f.m==="00"?31:new Date(+(f.y==="00"?TODAY.slice(0,4):f.y),+f.m,0).getDate();
 return `<div class="dbf noprint"><select data-dbf="${k}:d" aria-label="Dia"><option value="00" ${f.d==="00"?"selected":""}>Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===f.d?"selected":""}>${d}</option>`).join("")}</select><select data-dbf="${k}:m" aria-label="Mês"><option value="00" ${f.m==="00"?"selected":""}>Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===f.m?"selected":""}>${m}</option>`).join("")}</select><select data-dbf="${k}:y" aria-label="Ano">${yrs.map(y=>`<option value="${y}" ${y===f.y?"selected":""}>${y}</option>`).join("")}</select></div>`};
 
-let PONTO=[],ptAuth=null,ptConfirm=null,PTF={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00",atd:""};
+let PONTO=[],ptAuth=null,ptConfirm=null,ptEdit=null,PTF={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00",atd:""};
+const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())};
 const toSec=h=>{const[a=0,b=0,c=0]=String(h||"").split(":").map(Number);return a*3600+b*60+c};
 const fmtDur=s=>{s=Math.max(0,Math.round(s));if(s<60)return s+"s";const h=Math.floor(s/3600),m=Math.floor((s%3600)/60);return `${h}h ${pad(m)}min`};
 const ptInF=(d,f)=>!!d&&d.slice(0,4)===f.y&&(f.m==="00"||d.slice(5,7)===f.m)&&(f.d==="00"||d.slice(8,10)===f.d);
+const ptMatch=(p,a)=>!!a&&((p.atdId&&a.id&&String(p.atdId)===String(a.id))||(!p.atdId&&normTxt(p.atdNome)===normTxt(a.nome)));
+const ptIsEnt=t=>normTxt(t)==="entrada";
+const ptHoje=(a,d)=>PONTO.filter(p=>ptMatch(p,a)&&p.d===d).sort((x,y)=>toSec(x.hora)-toSec(y.hora)||(Number(x.id)||0)-(Number(y.id)||0));
 const ptOrig=s=>{const o=p=>p.manual?"Manual (adm)":"PIN";if(s.in&&s.out){const a=o(s.in),b=o(s.out);return a===b?a:a+" / "+b}return o(s.in||s.out)};
 function pontoCalc(list){
 const byA={},shiftDur={},shifts=[];
-const ord=[...list].sort((a,b)=>a.d.localeCompare(b.d)||a.hora.localeCompare(b.hora)||String(a.id).localeCompare(String(b.id)));
-ord.forEach(p=>{const k=p.atdId||p.atdNome;if(!byA[k])byA[k]={id:p.atdId,nome:p.atdNome,days:new Set(),inN:0,outN:0,sec:0,open:null,unpaired:0};
+const ord=[...list].sort((a,b)=>a.d.localeCompare(b.d)||toSec(a.hora)-toSec(b.hora)||(Number(a.id)||0)-(Number(b.id)||0));
+ord.forEach(p=>{const k=p.atdId||normTxt(p.atdNome);if(!byA[k])byA[k]={id:p.atdId,nome:p.atdNome,days:new Set(),inN:0,outN:0,sec:0,open:null,unpaired:0};
 const o=byA[k];o.days.add(p.d);
-if(p.tipo==="Entrada"){o.inN++;if(o.open){o.unpaired++;shifts.push({d:o.open.d,atdId:o.open.atdId,atdNome:o.open.atdNome,in:o.open,out:null,dur:null})}o.open=p}
+if(ptIsEnt(p.tipo)){o.inN++;if(o.open){o.unpaired++;shifts.push({d:o.open.d,atdId:o.open.atdId,atdNome:o.open.atdNome,in:o.open,out:null,dur:null})}o.open=p}
 else{o.outN++;if(o.open&&o.open.d===p.d){const df=Math.max(0,toSec(p.hora)-toSec(o.open.hora));o.sec+=df;shiftDur[p.id]=df;shifts.push({d:p.d,atdId:p.atdId||o.open.atdId,atdNome:p.atdNome||o.open.atdNome,in:o.open,out:p,dur:df});o.open=null}else{if(o.open){o.unpaired++;shifts.push({d:o.open.d,atdId:o.open.atdId,atdNome:o.open.atdNome,in:o.open,out:null,dur:null});o.open=null}o.unpaired++;shifts.push({d:p.d,atdId:p.atdId,atdNome:p.atdNome,in:null,out:p,dur:null})}}});
 Object.values(byA).forEach(o=>{if(o.open)shifts.push({d:o.open.d,atdId:o.open.atdId,atdNome:o.open.atdNome,in:o.open,out:null,dur:null})});
-shifts.sort((a,b)=>b.d.localeCompare(a.d)||(b.out?b.out.hora:b.in.hora).localeCompare(a.out?a.out.hora:a.in.hora));
+shifts.sort((a,b)=>b.d.localeCompare(a.d)||toSec(b.out?b.out.hora:b.in.hora)-toSec(a.out?a.out.hora:a.in.hora));
 const res=Object.values(byA).map(o=>({...o,dias:o.days.size,abertos:o.unpaired+(o.open?1:0)})).sort((a,b)=>b.sec-a.sec||a.nome.localeCompare(b.nome));
 return{res,shiftDur,ord,shifts};
 }
 function ponto(){
-const curT=nowTime(),hojeList=ptAuth?PONTO.filter(p=>p.atdId===ptAuth.id&&p.d===TODAY).sort((a,b)=>a.hora.localeCompare(b.hora)):[];
-const last=hojeList[hojeList.length-1],nextTipo=last&&last.tipo==="Entrada"?"Saída":"Entrada";
-return `<div class="top"><div><h1>Controle de ponto</h1><p class="mut" style="margin:4px 0 0">Selecione seu nome, confirme seu PIN e registre sua entrada ou saída</p></div>${IS_ADMIN?'<button class="btn ghost" id="ptadmbtn" type="button">Relatório da administração</button>':""}</div>
-<div class="pt-wrap">
-<section class="card">
-<div class="mut">Horário atual · ${fd(TODAY)}</div>
+const curD=todayStr(),curT=nowTime(),hojeList=ptAuth?ptHoje(ptAuth,curD):[];
+const last=hojeList[hojeList.length-1],inShift=!!(last&&ptIsEnt(last.tipo)),nextTipo=inShift?"Saída":"Entrada";
+let histCard="";
+if(ptAuth){
+  const curYM=curD.slice(0,7),myFilt=PONTO.filter(p=>ptMatch(p,ptAuth)&&p.d&&p.d.slice(0,7)===curYM).map(p=>({...p,atdId:ptAuth.id}));
+  const{res,shifts}=pontoCalc(myFilt),sum=res[0]||{dias:0,inN:0,outN:0,sec:0,abertos:0};
+  histCard=`<section class="card pt-hist">
+    <div class="dbh" style="margin-bottom:6px"><div><h2 style="margin:0">Meus registros · ${esc(ptAuth.nome)}</h2><p class="mut" style="margin:2px 0 0">${MN[+curD.slice(5,7)-1]} de ${curD.slice(0,4)}</p></div></div>
+    <div class="pt-kpis"><div class="pt-kpi"><small>Dias trabalhados</small><b>${sum.dias}</b></div><div class="pt-kpi"><small>Horas no mês</small><b>${fmtDur(sum.sec)}</b></div><div class="pt-kpi ${sum.abertos?"bad":""}"><small>Em aberto</small><b>${sum.abertos}</b></div></div>
+    <div class="scroll"><table><thead><tr><th>Data</th><th>Entrada</th><th>Saída</th><th>Duração</th><th>Origem</th></tr></thead><tbody>${shifts.map(s=>`<tr><td>${fd(s.d)}</td><td>${s.in?`<span class="pill k-e" style="margin-right:6px">Entrada</span><b>${esc(s.in.hora.slice(0,5))}</b>`:'<span class="mut">—</span>'}</td><td>${s.out?`<span class="pill k-d" style="margin-right:6px">Saída</span><b>${esc(s.out.hora.slice(0,5))}</b>`:'<span class="tag warn">Em aberto</span>'}</td><td>${s.dur!=null?`<b>${fmtDur(s.dur)}</b>`:'<span class="mut">—</span>'}</td><td><span class="tag">${ptOrig(s)}</span></td></tr>`).join("")||'<tr><td colspan="5" class="mut" style="padding:20px">Nenhum registro de ponto neste mês.</td></tr>'}</tbody></table></div>
+  </section>`;
+}
+const card=`<div class="pt-wrap"><section class="card">
+<div class="mut">Horário atual · ${fd(curD)}</div>
 <div class="pt-clk" id="ptclk">${curT}</div>
 <div style="margin-top:16px"><label for="ptatd">Atendente</label>${ATD.length?`<div style="display:flex;gap:8px;align-items:center"><select id="ptatd"><option value="">Selecione seu nome…</option>${ATD.map(a=>`<option value="${a.id}" ${ptAuth&&ptAuth.id===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}</select>${ptAuth?`<button class="btn ghost" id="ptout" type="button" style="flex:none">Trocar</button>`:""}</div>`:`<p class="mut">Nenhuma atendente cadastrada ainda. A administração cadastra em Configurações.</p>`}</div>
 ${ptAuth?`<div class="pt-box">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${esc(ptAuth.nome)}</b><div class="mut">Identidade confirmada com PIN</div></div><span class="tag ${last&&last.tipo==="Entrada"?"ok":"inf"}">${last?`Último hoje: ${last.tipo} às ${last.hora.slice(0,5)}`:"Sem ponto hoje"}</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><div><b>${esc(ptAuth.nome)}</b><div class="mut">Identidade confirmada com PIN</div></div><span class="tag ${inShift?"ok":"inf"}">${last?`Último hoje: ${last.tipo} às ${last.hora.slice(0,5)}`:"Sem ponto hoje"}</span></div>
 <button class="btn pt-btn" id="ptpunch" type="button">Bater ponto · ${nextTipo}</button>
 ${ptConfirm?`<div class="pt-ok" role="status">✓ Ponto batido com sucesso! <b>${esc(ptConfirm.tipo)}</b> registrada para ${esc(ptConfirm.nome)} às <b>${esc(ptConfirm.hora)}</b>.</div>`:""}
-${hojeList.length?`<div><div class="sub" style="margin:4px 0 8px">Seus registros de hoje (${fd(TODAY)})</div>${hojeList.map(p=>`<div class="row" style="padding:8px 0"><span><span class="pill ${p.tipo==="Entrada"?"k-e":"k-d"}">${p.tipo}</span></span><b>${esc(p.hora)}</b></div>`).join("")}</div>`:""}
+${hojeList.length?`<div><div class="sub" style="margin:4px 0 8px">Seus registros de hoje (${fd(curD)})</div>${hojeList.map(p=>`<div class="row" style="padding:8px 0"><span><span class="pill ${ptIsEnt(p.tipo)?"k-e":"k-d"}">${esc(p.tipo)}</span></span><b>${esc(p.hora)}</b></div>`).join("")}</div>`:""}
 </div>`:""}
-</section></div>`}
+</section></div>`;
+return `<div class="top"><div><h1>Controle de ponto</h1><p class="mut" style="margin:4px 0 0">Selecione seu nome, confirme seu PIN e registre sua entrada ou saída</p></div>${IS_ADMIN?'<button class="btn ghost" id="ptadmbtn" type="button">Relatório da administração</button>':""}</div>
+${ptAuth?`<div class="pt-grid">${card}${histCard}</div>`:card}`}
 
 function pontoadm(){
 const yrs=[...new Set([TODAY.slice(0,4),PTF.y,...PONTO.map(p=>p.d.slice(0,4))])].sort();
@@ -346,8 +360,20 @@ return `<div class="tbl-screen"><div class="top"><div><h1>Controle de ponto · A
 <div><label for="ptm-h">Horário</label><input id="ptm-h" type="time" value="08:00"></div>
 <div><label for="ptm-t">Tipo</label><select id="ptm-t"><option>Entrada</option><option>Saída</option></select></div>
 </div><button class="btn" id="ptmadd" type="button" style="margin-top:12px" ${ATD.length?"":"disabled"}>Adicionar registro manual</button></section>
-<section class="card scroll"><div style="padding:16px 14px 8px"><h2>Histórico de batidas (${shifts.length})</h2></div><table><thead><tr><th>Data</th><th>Atendente</th><th>Ponto de entrada</th><th>Ponto de saída</th><th>Duração do turno</th><th>Origem</th><th></th></tr></thead><tbody>${shifts.map(s=>`<tr><td>${fd(s.d)}</td><td><b>${esc(s.atdNome)}</b></td><td>${s.in?`<span class="pill k-e" style="margin-right:6px">Entrada</span><b>${esc(s.in.hora)}</b>`:'<span class="mut">—</span>'}</td><td>${s.out?`<span class="pill k-d" style="margin-right:6px">Saída</span><b>${esc(s.out.hora)}</b>`:'<span class="tag warn">Em aberto</span>'}</td><td>${s.dur!=null?`<b>${fmtDur(s.dur)}</b>`:'<span class="mut">—</span>'}</td><td><span class="tag">${ptOrig(s)}</span></td><td><button class="btn ghost xs" data-ptdel="${[s.in&&s.in.id,s.out&&s.out.id].filter(Boolean).join(",")}" type="button">Excluir</button></td></tr>`).join("")||'<tr><td colspan="7" class="mut" style="padding:20px">Nenhum registro de ponto neste período.</td></tr>'}</tbody></table></section>
+<section class="card scroll"><div style="padding:16px 14px 8px"><h2>Histórico de batidas (${shifts.length})</h2></div><table><thead><tr><th>Data</th><th>Atendente</th><th>Ponto de entrada</th><th>Ponto de saída</th><th>Duração do turno</th><th>Origem</th><th></th></tr></thead><tbody>${shifts.map(s=>`<tr><td>${fd(s.d)}</td><td><b>${esc(s.atdNome)}</b></td><td>${s.in?`<span class="pill k-e" style="margin-right:6px">Entrada</span><b>${esc(s.in.hora)}</b>`:'<span class="mut">—</span>'}</td><td>${s.out?`<span class="pill k-d" style="margin-right:6px">Saída</span><b>${esc(s.out.hora)}</b>`:'<span class="tag warn">Em aberto</span>'}</td><td>${s.dur!=null?`<b>${fmtDur(s.dur)}</b>`:'<span class="mut">—</span>'}</td><td><span class="tag">${ptOrig(s)}</span></td><td style="white-space:nowrap"><button class="btn ghost xs" data-ptedit="${s.in?s.in.id:""}:${s.out?s.out.id:""}" type="button">Editar</button> <button class="btn ghost xs" data-ptdel="${[s.in&&s.in.id,s.out&&s.out.id].filter(Boolean).join(",")}" type="button" style="color:var(--warn)">Excluir</button></td></tr>`).join("")||'<tr><td colspan="7" class="mut" style="padding:20px">Nenhum registro de ponto neste período.</td></tr>'}</tbody></table></section>
 </div>${tblReport(getTbl("ponto"))}`}
+const ptEditModal=()=>`<div class="ov"><div class="mod" role="dialog" aria-modal="true" aria-label="Editar registro de ponto" style="max-width:440px">
+<h2>Editar registro de ponto</h2>
+<p class="mut" style="margin:6px 0 14px">${esc(ptEdit.atdNome)} · Correção da administração</p>
+<div style="margin-bottom:12px"><label for="pte-d">Data</label><input id="pte-d" type="date" value="${esc(ptEdit.d)}"></div>
+<div class="g2">
+  <div><label for="pte-in">Ponto de entrada</label><input id="pte-in" type="time" step="1" value="${esc(ptEdit.inHora)}"></div>
+  <div><label for="pte-out">Ponto de saída</label><input id="pte-out" type="time" step="1" value="${esc(ptEdit.outHora)}"></div>
+</div>
+<p class="mut" style="margin:10px 0 0;font-size:12.5px">Deixe o ponto de saída em branco para manter como <b>Em aberto</b>, ou preencha para fechar o turno.</p>
+${ptEdit.err?`<p class="err" role="alert">${esc(ptEdit.err)}</p>`:""}
+<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button class="btn ghost" id="pte-no" type="button">Cancelar</button><button class="btn" id="pte-ok" type="button">Salvar correção</button></div>
+</div></div>`;
 function dash(){
 const P=PAYS();
 const yrs=[...new Set([TODAY.slice(0,4),DBG.y,DBT.y,DBC.y,SVD.y,...RENT.flatMap(r=>[r.evento,r.criada].filter(Boolean).map(d=>d.slice(0,4))),...P.map(p=>p.d?p.d.slice(0,4):"").filter(Boolean)])].sort();
@@ -1092,7 +1118,7 @@ const MI={
 const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-mc="cli">${MI.cli}<span>Ver perfil</span></button>${IS_ADMIN?`<hr><button data-mc="del" class="dng">${MI.del}<span>Excluir cliente</span></button>`:""}</div>`:menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">${MI.aj}<span>Histórico de ajustes</span></button>${IS_ADMIN?`<button data-ms="edit">${MI.edit}<span>Editar peça</span></button><button data-ms="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">${MI.ver}<span>Ver contrato</span></button><button data-mr="wa" class="m-wa">${MI.wa}<span>WhatsApp</span></button>${c?`<button data-mr="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}${IS_ADMIN?`<hr><button data-mr="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=ST.find(z=>z[0]===q.st)[1];return `<button data-wasub class="m-wa" aria-expanded="${menu.waSub?"true":"false"}">${MI.wa}<span>WhatsApp</span>${MI.chev}</button>${menu.waSub?`<div class="m-sub"><button data-mwa="chat">${MI.send}<span>Enviar mensagem</span></button><button data-mwa="pronto">${MI.ready}<span>Pronto para retirada</span></button><button data-mwa="dev">${MI.rec}<span>Comprovante de devolução</span></button></div>`:""}${view!=="hist"?`<button data-m="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}<button data-m="ver">${MI.ver}<span>Ver contrato</span></button><button data-m="ajh">${MI.aj}<span>Histórico de ajustes</span></button><button data-m="edit">${MI.edit}<span>Editar</span></button>${q.total-q.pago>0?`<button data-m="pay">${MI.pay}<span>Registrar pagamento</span></button>`:""}<hr><button data-sub aria-expanded="${menu.sub?"true":"false"}">${MI.st}<span>Status: ${cur}</span>${MI.chev}</button>${menu.sub?`<div class="m-sub">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<button data-s="${k}" class="${q.st===k?"on":""}">${q.st===k?MI.chk:MI.dot}<span>${l}</span></button>`).join("")}</div>`:""}${IS_ADMIN?`<hr>${q.st!=="cancelado"?`<button data-m="cancel" class="dng">${MI.cancel}<span>Cancelar / Estornar</span></button>`:""}<button data-m="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
-m.innerHTML=cur+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
+m.innerHTML=cur+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
 if(itScr){const b=$(".items");if(b)b.scrollTop=itScr}
 const mn=$(".menu");if(mn&&menu){const h=mn.offsetHeight,w=mn.offsetWidth;let y=menu.y;if(y+h>innerHeight-8)y=menu.t-h-4>=8?menu.t-h-4:Math.max(8,innerHeight-h-8);mn.style.top=y+"px";if(menu.x+w>innerWidth-8)mn.style.left=Math.max(8,innerWidth-w-8)+"px"}
 if(pay&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".mod"))){const pi=$("#pv");if(pi)pi.focus()}
@@ -1531,10 +1557,177 @@ if(D.edit){await addNotif({tipo:"edicao",titulo:`Locação editada #${res.rental
 else{await addNotif({tipo:"locacao",titulo:`Nova locação #${res.rental.id}`,detalhe:`${D.cli.nome} · Evento ${fd(D.evento)} · ${brl(t)}`,autor:D.atdNome||(IS_ADMIN?"Administração":"Atendimento"),refId:res.rental.id});RENT.unshift(res.rental);back="list";D={open:res.rental.id};postModal={kind:"locacao",id:res.rental.id};view="contract";draw();window.scrollTo(0,0)}}))}
 on("#ptadmbtn",()=>go("pontoadm"));
 on("#ptout",()=>{ptAuth=null;ptConfirm=null;draw()});
-const ptAtd=$("#ptatd");if(ptAtd)ptAtd.onchange=async()=>{const a=ATD.find(x=>x.id===ptAtd.value);if(!a){ptAuth=null;ptConfirm=null;draw();return}const p=await askPin({title:"PIN de "+a.nome,sub:"Informe seu PIN de 4 números para registrar o ponto.",check:v=>API.verifyAttendantPin(a.id,v)});if(p){ptAuth={id:a.id,nome:a.nome,pin:p};ptConfirm=null}else{ptAuth=null}draw()};
-on("#ptpunch",()=>busyRun("#ptpunch",async()=>{if(!ptAuth)return;const hojeList=PONTO.filter(p=>p.atdId===ptAuth.id&&p.d===TODAY).sort((a,b)=>a.hora.localeCompare(b.hora)),last=hojeList[hojeList.length-1],tipo=last&&last.tipo==="Entrada"?"Saída":"Entrada",hora=nowTime();const entry=await API.punchClock(ptAuth.id,ptAuth.pin,TODAY,hora,tipo);PONTO.unshift(entry);ptConfirm={nome:ptAuth.nome,tipo,hora};show("Ponto batido: "+tipo+" às "+hora)}));
+const ptAtd=$("#ptatd");if(ptAtd)ptAtd.onchange=async()=>{const a=ATD.find(x=>x.id===ptAtd.value);if(!a){ptAuth=null;ptConfirm=null;draw();return}const p=await askPin({title:"PIN de "+a.nome,sub:"Informe seu PIN de 4 números para registrar o ponto.",check:v=>API.verifyAttendantPin(a.id,v)});if(p){try{PONTO=await API.listPonto()}catch(_){}ptAuth={id:a.id,nome:a.nome,pin:p};ptConfirm=null}else{ptAuth=null}draw()};
+on("#ptpunch",()=>busyRun("#ptpunch",async()=>{
+  if(!ptAuth)return;
+  const curD=todayStr();
+  try{PONTO=await API.listPonto()}catch(_){}
+  const hojeList=ptHoje(ptAuth,curD),last=hojeList[hojeList.length-1],tipo=last&&ptIsEnt(last.tipo)?"Saída":"Entrada",hora=nowTime();
+  const entry=await API.punchClock(ptAuth.id,ptAuth.pin,curD,hora,tipo);
+  try{PONTO=await API.listPonto()}catch(_){PONTO.unshift(entry)}
+  const realTipo=entry&&entry.tipo?entry.tipo:tipo,realHora=entry&&entry.hora?entry.hora:hora;
+  ptConfirm={nome:ptAuth.nome,tipo:realTipo,hora:realHora};
+  if(normTxt(realTipo)!==normTxt(tipo))show(`Atenção: o servidor gravou ${realTipo} em vez de ${tipo} (verifique a função punch_clock no Supabase).`);
+  else show("Ponto batido: "+realTipo+" às "+realHora);
+}));
 document.querySelectorAll("[data-ptf]").forEach(x=>x.onchange=()=>{const p=x.dataset.ptf;PTF[p]=x.value;if(p==="m"&&x.value==="00")PTF.d="00";const dim=PTF.m==="00"?31:new Date(+PTF.y,+PTF.m,0).getDate();if(PTF.d!=="00"&&+PTF.d>dim)PTF.d=pad(dim);draw()});
 on("#ptmadd",()=>busyRun("#ptmadd",async()=>{const aid=$("#ptm-atd").value,a=ATD.find(x=>x.id===aid),d=$("#ptm-d").value,h=$("#ptm-h").value,tipo=$("#ptm-t").value;if(!a)return show("Selecione uma atendente");if(!d||!h)return show("Informe data e horário");const entry=await API.addManualPonto(a.id,a.nome,d,h.length===5?h+":00":h,tipo);PONTO.unshift(entry);show("Registro manual adicionado")}));
+on("[data-ptedit]",e=>{
+  const[inId="",outId=""]=String(e.dataset.ptedit||"").split(":");
+  const inRec=inId?PONTO.find(x=>String(x.id)===inId):null,outRec=outId?PONTO.find(x=>String(x.id)===outId):null,ref=inRec||outRec;
+  if(!ref)return;
+  ptEdit={inId,outId,atdId:ref.atdId,atdNome:ref.atdNome,d:ref.d,inHora:inRec?inRec.hora:"",outHora:outRec?outRec.hora:"",err:""};
+  draw();
+});
+if(ptEdit){
+  const pteD=$("#pte-d"),pteIn=$("#pte-in"),pteOut=$("#pte-out");
+  if(pteD)pteD.onchange=()=>{ptEdit.d=pteD.value};
+  if(pteIn)pteIn.oninput=pteIn.onchange=()=>{ptEdit.inHora=pteIn.value};
+  if(pteOut)pteOut.oninput=pteOut.onchange=()=>{ptEdit.outHora=pteOut.value};
+  on("#pte-no",()=>{ptEdit=null;draw()});
+  on("#pte-ok",()=>busyRun("#pte-ok",async()=>{
+    const normH=h=>{h=String(h||"").trim();return h.length===5?h+":00":h};
+    const d=ptEdit.d,hIn=normH(ptEdit.inHora),hOut=normH(ptEdit.outHora);
+    if(!d){ptEdit.err="Informe a data.";return draw()}
+    if(!hIn&&!hOut){ptEdit.err="Informe pelo menos o horário de entrada ou de saída.";return draw()}
+    if(hIn&&hOut&&toSec(hOut)<toSec(hIn)){ptEdit.err="O horário de saída não pode ser anterior ao de entrada.";return draw()}
+    const aid=ptEdit.atdId||(ATD.find(a=>normTxt(a.nome)===normTxt(ptEdit.atdNome))||{}).id||"";
+    if(!ptEdit.inId&&hIn&&!aid){ptEdit.err="Atendente não encontrada para criar entrada.";return draw()}
+    if(!ptEdit.outId&&hOut&&!aid){ptEdit.err="Atendente não encontrada para criar saída.";return draw()}
+    if(ptEdit.inId){
+      if(hIn)await API.updatePonto(ptEdit.inId,d,hIn);
+      else await API.deletePonto(ptEdit.inId);
+    }else if(hIn){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hIn,"Entrada");
+    }
+    if(ptEdit.outId){
+      if(hOut)await API.updatePonto(ptEdit.outId,d,hOut);
+      else await API.deletePonto(ptEdit.outId);
+    }else if(hOut){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hOut,"Saída");
+    }
+    PONTO=await API.listPonto();
+    ptEdit=null;
+    show("Registro de ponto atualizado");
+  }));
+}
+on("[data-ptedit]",e=>{
+  const[inId="",outId=""]=String(e.dataset.ptedit||"").split(":");
+  const inRec=inId?PONTO.find(x=>String(x.id)===inId):null,outRec=outId?PONTO.find(x=>String(x.id)===outId):null,ref=inRec||outRec;
+  if(!ref)return;
+  ptEdit={inId,outId,atdId:ref.atdId,atdNome:ref.atdNome,d:ref.d,inHora:inRec?inRec.hora:"",outHora:outRec?outRec.hora:"",err:""};
+  draw();
+});
+if(ptEdit){
+  const pteD=$("#pte-d"),pteIn=$("#pte-in"),pteOut=$("#pte-out");
+  if(pteD)pteD.onchange=()=>{ptEdit.d=pteD.value};
+  if(pteIn)pteIn.oninput=pteIn.onchange=()=>{ptEdit.inHora=pteIn.value};
+  if(pteOut)pteOut.oninput=pteOut.onchange=()=>{ptEdit.outHora=pteOut.value};
+  on("#pte-no",()=>{ptEdit=null;draw()});
+  on("#pte-ok",()=>busyRun("#pte-ok",async()=>{
+    const normH=h=>{h=String(h||"").trim();return h.length===5?h+":00":h};
+    const d=ptEdit.d,hIn=normH(ptEdit.inHora),hOut=normH(ptEdit.outHora);
+    if(!d){ptEdit.err="Informe a data.";return draw()}
+    if(!hIn&&!hOut){ptEdit.err="Informe pelo menos o horário de entrada ou de saída.";return draw()}
+    if(hIn&&hOut&&toSec(hOut)<toSec(hIn)){ptEdit.err="O horário de saída não pode ser anterior ao de entrada.";return draw()}
+    const aid=ptEdit.atdId||(ATD.find(a=>normTxt(a.nome)===normTxt(ptEdit.atdNome))||{}).id||"";
+    if(!ptEdit.inId&&hIn&&!aid){ptEdit.err="Atendente não encontrada para criar entrada.";return draw()}
+    if(!ptEdit.outId&&hOut&&!aid){ptEdit.err="Atendente não encontrada para criar saída.";return draw()}
+    if(ptEdit.inId){
+      if(hIn)await API.updatePonto(ptEdit.inId,d,hIn);
+      else await API.deletePonto(ptEdit.inId);
+    }else if(hIn){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hIn,"Entrada");
+    }
+    if(ptEdit.outId){
+      if(hOut)await API.updatePonto(ptEdit.outId,d,hOut);
+      else await API.deletePonto(ptEdit.outId);
+    }else if(hOut){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hOut,"Saída");
+    }
+    PONTO=await API.listPonto();
+    ptEdit=null;
+    show("Registro de ponto atualizado");
+  }));
+}
+on("[data-ptedit]",e=>{
+  const[inId="",outId=""]=String(e.dataset.ptedit||"").split(":");
+  const inRec=inId?PONTO.find(x=>String(x.id)===inId):null,outRec=outId?PONTO.find(x=>String(x.id)===outId):null,ref=inRec||outRec;
+  if(!ref)return;
+  ptEdit={inId,outId,atdId:ref.atdId,atdNome:ref.atdNome,d:ref.d,inHora:inRec?inRec.hora:"",outHora:outRec?outRec.hora:"",err:""};
+  draw();
+});
+if(ptEdit){
+  const pteD=$("#pte-d"),pteIn=$("#pte-in"),pteOut=$("#pte-out");
+  if(pteD)pteD.onchange=()=>{ptEdit.d=pteD.value};
+  if(pteIn)pteIn.oninput=pteIn.onchange=()=>{ptEdit.inHora=pteIn.value};
+  if(pteOut)pteOut.oninput=pteOut.onchange=()=>{ptEdit.outHora=pteOut.value};
+  on("#pte-no",()=>{ptEdit=null;draw()});
+  on("#pte-ok",()=>busyRun("#pte-ok",async()=>{
+    const normH=h=>{h=String(h||"").trim();return h.length===5?h+":00":h};
+    const d=ptEdit.d,hIn=normH(ptEdit.inHora),hOut=normH(ptEdit.outHora);
+    if(!d){ptEdit.err="Informe a data.";return draw()}
+    if(!hIn&&!hOut){ptEdit.err="Informe pelo menos o horário de entrada ou de saída.";return draw()}
+    if(hIn&&hOut&&toSec(hOut)<toSec(hIn)){ptEdit.err="O horário de saída não pode ser anterior ao de entrada.";return draw()}
+    const aid=ptEdit.atdId||(ATD.find(a=>normTxt(a.nome)===normTxt(ptEdit.atdNome))||{}).id||"";
+    if(!ptEdit.inId&&hIn&&!aid){ptEdit.err="Atendente não encontrada para criar entrada.";return draw()}
+    if(!ptEdit.outId&&hOut&&!aid){ptEdit.err="Atendente não encontrada para criar saída.";return draw()}
+    if(ptEdit.inId){
+      if(hIn)await API.updatePonto(ptEdit.inId,d,hIn);
+      else await API.deletePonto(ptEdit.inId);
+    }else if(hIn){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hIn,"Entrada");
+    }
+    if(ptEdit.outId){
+      if(hOut)await API.updatePonto(ptEdit.outId,d,hOut);
+      else await API.deletePonto(ptEdit.outId);
+    }else if(hOut){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hOut,"Saída");
+    }
+    PONTO=await API.listPonto();
+    ptEdit=null;
+    show("Registro de ponto atualizado");
+  }));
+}
+on("[data-ptedit]",e=>{
+  const[inId="",outId=""]=String(e.dataset.ptedit||"").split(":");
+  const inRec=inId?PONTO.find(x=>String(x.id)===inId):null,outRec=outId?PONTO.find(x=>String(x.id)===outId):null,ref=inRec||outRec;
+  if(!ref)return;
+  ptEdit={inId,outId,atdId:ref.atdId,atdNome:ref.atdNome,d:ref.d,inHora:inRec?inRec.hora:"",outHora:outRec?outRec.hora:"",err:""};
+  draw();
+});
+if(ptEdit){
+  const pteD=$("#pte-d"),pteIn=$("#pte-in"),pteOut=$("#pte-out");
+  if(pteD)pteD.onchange=()=>{ptEdit.d=pteD.value};
+  if(pteIn)pteIn.oninput=pteIn.onchange=()=>{ptEdit.inHora=pteIn.value};
+  if(pteOut)pteOut.oninput=pteOut.onchange=()=>{ptEdit.outHora=pteOut.value};
+  on("#pte-no",()=>{ptEdit=null;draw()});
+  on("#pte-ok",()=>busyRun("#pte-ok",async()=>{
+    const normH=h=>{h=String(h||"").trim();return h.length===5?h+":00":h};
+    const d=ptEdit.d,hIn=normH(ptEdit.inHora),hOut=normH(ptEdit.outHora);
+    if(!d){ptEdit.err="Informe a data.";return draw()}
+    if(!hIn&&!hOut){ptEdit.err="Informe pelo menos o horário de entrada ou de saída.";return draw()}
+    if(hIn&&hOut&&toSec(hOut)<toSec(hIn)){ptEdit.err="O horário de saída não pode ser anterior ao de entrada.";return draw()}
+    const aid=ptEdit.atdId||(ATD.find(a=>normTxt(a.nome)===normTxt(ptEdit.atdNome))||{}).id||"";
+    if(!ptEdit.inId&&hIn&&!aid){ptEdit.err="Atendente não encontrada para criar entrada.";return draw()}
+    if(!ptEdit.outId&&hOut&&!aid){ptEdit.err="Atendente não encontrada para criar saída.";return draw()}
+    if(ptEdit.inId){
+      if(hIn)await API.updatePonto(ptEdit.inId,d,hIn);
+      else await API.deletePonto(ptEdit.inId);
+    }else if(hIn){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hIn,"Entrada");
+    }
+    if(ptEdit.outId){
+      if(hOut)await API.updatePonto(ptEdit.outId,d,hOut);
+      else await API.deletePonto(ptEdit.outId);
+    }else if(hOut){
+      await API.addManualPonto(aid,ptEdit.atdNome,d,hOut,"Saída");
+    }
+    PONTO=await API.listPonto();
+    ptEdit=null;
+    show("Registro de ponto atualizado");
+  }));
+}
 on("[data-ptdel]",e=>{const ids=String(e.dataset.ptdel||"").split(",").filter(Boolean);if(!ids.length)return;confirmAdminDelete({title:ids.length>1?"Tem certeza que deseja excluir este turno de ponto?":"Tem certeza que deseja excluir este registro de ponto?",sub:"Essa ação não pode ser desfeita.",onConfirm:async()=>{await Promise.all(ids.map(id=>API.deletePonto(id)));for(const id of ids){const i=PONTO.findIndex(x=>String(x.id)===id);if(i>=0)PONTO.splice(i,1)}show(ids.length>1?"Turno removido":"Registro removido")}})});
 if(notifModalOpen){
   on("#nfclose",()=>{notifModalOpen=false;draw()});
