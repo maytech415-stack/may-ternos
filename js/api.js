@@ -423,6 +423,11 @@
       ]);
       return mapRentalFromDB(freshR, items, pays);
     },
+    async deleteRental(id){
+      await must(sb.from("requests").update({ rental_id: null }).eq("rental_id", Number(id)));
+      await must(sb.from("stock_adjustments").delete().eq("rental_id", Number(id)));
+      await must(sb.from("rentals").delete().eq("id", Number(id)));
+    },
 
     async createRequest(req){
       const row = await must(sb.from("requests").insert({
