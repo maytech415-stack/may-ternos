@@ -88,6 +88,7 @@
     cancel: (r.cancel_info && Object.keys(r.cancel_info).length) ? r.cancel_info : null,
     aj: r.aj || {},
     ajHist: Array.isArray(r.aj_hist) ? r.aj_hist : [],
+    editHist: Array.isArray(r.edit_hist) ? r.edit_hist : [],
     chk: r.chk && Object.keys(r.chk).length ? r.chk : undefined,
     atend: r.attendant_nome || "",
     atendId: r.attendant_id ? String(r.attendant_id) : "",
@@ -332,8 +333,8 @@
         total: Number(dados.total),
         aj: dados.aj || {},
         aj_hist: dados.ajHist || [],
+        edit_hist: dados.editHist || [],
         attendant_id: dados.atendId ? Number(dados.atendId) : null,
-        attendant_nome: dados.atend || "",
         attended_at: dados.atendTs || null
       };
       let rRow;
@@ -387,22 +388,24 @@
         allAdjs: adjs
       };
     },
-    async cancelRental(id, cancelInfo){
-      await must(sb.from("rentals").update({
-        st: "cancelado",
-        cancel_info: cancelInfo || {}
-      }).eq("id", Number(id)));
+    async cancelRental(id, cancelInfo, editHist){
+      const upd = { st: "cancelado", cancel_info: cancelInfo || {} };
+      if(editHist) upd.edit_hist = editHist;
+      await must(sb.from("rentals").update(upd).eq("id", Number(id)));
       await must(sb.from("stock_adjustments").delete().eq("rental_id", Number(id)));
     },
-    async updateRentalStatus(id, st){
-      await must(sb.from("rentals").update({ st }).eq("id", Number(id)));
-    },
-    async updateRentalChk(id, chk, st){
-      const upd = { chk: chk || {} };
-      if(st) upd.st = st;
+    async updateRentalStatus(id, st, editHist){
+      const upd = { st };
+      if(editHist) upd.edit_hist = editHist;
       await must(sb.from("rentals").update(upd).eq("id", Number(id)));
     },
-    async addPayment(rentalId, p){
+    async updateRentalChk(id, chk, st, editHist){
+      const upd = { chk: chk || {} };
+      if(st) upd.st = st;
+      if(editHist) upd.edit_hist = editHist;
+      await must(sb.from("rentals").update(upd).eq("id", Number(id)));
+    },
+    async addPayment(rentalId, p, editHist){
       await must(sb.from("payments").insert({
         rental_id: Number(rentalId),
         metodo: p.m,
@@ -410,6 +413,9 @@
         data: p.d,
         parcelas: Number(p.n || 1)
       }));
+      if(editHist){
+        await must(sb.from("rentals").update({ edit_hist: editHist }).eq("id", Number(rentalId)));
+      }
       const [freshR, items, pays] = await Promise.all([
         must(sb.from("rentals").select("*").eq("id", Number(rentalId)).single()),
         must(sb.from("rental_items").select("*").eq("rental_id", Number(rentalId))),
@@ -436,6 +442,9 @@
     },
     async updateRequestStatus(id, st){
       await must(sb.from("requests").update({ st }).eq("id", Number(id)));
+    },
+    async linkRequestRental(id, rentalId){
+      await must(sb.from("requests").update({ rental_id: Number(rentalId) }).eq("id", Number(id)));
     },
     async deleteRequest(id){
       await must(sb.from("requests").delete().eq("id", Number(id)));
