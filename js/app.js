@@ -27,7 +27,7 @@ const FORN=["Confecções Aurora","Moda Fortaleza Atacado","Casa do Alfaiate"];
 let STOCK=[];
 let RENT=[];
 async function busyRun(el,fn){const b=typeof el==="string"?$(el):el;if(b&&b.disabled)return;const old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="Salvando…"}try{return await fn()}catch(e){show(e&&e.message?(window.API&&API.ptErr?API.ptErr(e).message:e.message):"Erro ao comunicar com o servidor")}finally{if(b){b.disabled=false;b.textContent=old}}}
-let toastU=null,toastCls="",tt,pay=null,ajView=null,cEdit=null,hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
+let toastU=null,toastCls="",tt,pay=null,ajView=null,cEdit=null,hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",corF="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
 let LF={by:"all",d:"00",m:"00",y:"00"};
 const normTxt=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const hasCliReq=x=>!!(x&&(x.nome||"").trim().split(/\s+/).length>=2&&(x.cpf||"").replace(/\D/g,"").length===11&&(x.tel||"").replace(/\D/g,"").length>=10&&(x.end||"").trim());
@@ -133,12 +133,12 @@ return r.st==="pronto"?`Olá, ${n}! Seu terno está pronto para retirada em ${fd
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}<b>${nm(r)}</b><div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
 function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}view=v;menu=null;draw();window.scrollTo(0,0)}
-function newR(cli){back=view;D=blank();if(cli)D.cli={...cli};view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";wcq="";draw();window.scrollTo(0,0)}
+function newR(cli){back=view;D=blank();if(cli)D.cli={...cli};view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;D={open:id};view="contract";draw();window.scrollTo(0,0)}
 function startEdit(id){const r=RENT.find(x=>x.id===id);if(view!=="contract")back=view;
 D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",criada:r.criada||TODAY,criadaHora:r.criadaHora||"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,devHora:r.devHora||"",itens:[...r.itens],pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||"",atdTs:r.atendTs||""};
-view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";wcq="";draw();window.scrollTo(0,0)}
+view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
@@ -694,8 +694,9 @@ function wiz(){
 const c=D.cli,okC=!!c,okD=!!D.evento,okI=D.itens.length>0,okA=!ATD.length||!!D.atdNome,t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),over=D.pgs.reduce((s,p)=>s+(p.v!==""?+p.v:0),0)>t+.001;
 const sug=wcq&&!c?CLIENTS.filter(x=>normTxt(x.nome+" "+x.cpf+" "+x.tel).includes(normTxt(wcq))||(wcq.replace(/\D/g,"").length>=3&&((x.cpf||"")+" "+(x.tel||"")).replace(/\D/g,"").includes(wcq.replace(/\D/g,"")))):[];
 const catIts=STOCK.filter(s=>s.cat===tab&&(itLinha==="all"||(s.linha||"Adulto")===itLinha)&&(tab!=="Gravata"||gtab==="all"||(gtab==="borb"?isBorb(s):!isBorb(s))));
-const sizes=[...new Set(catIts.map(s=>s.tam))];
-const its=catIts.filter(s=>(!sz||s.tam===sz)&&(!q||(s.nome+s.cor+(s.est||"")).toLowerCase().includes(q.toLowerCase())));
+const sizes=sortSizes([...new Set(catIts.map(s=>s.tam))]);
+const colors=[...new Map(catIts.filter(s=>s.cor).map(s=>[normTxt(s.cor),s.cor.trim()])).values()].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+const its=catIts.filter(s=>(!sz||s.tam===sz)&&(!corF||normTxt(s.cor)===normTxt(corF))&&(!q||normTxt(s.nome+" "+s.cor+" "+(s.est||"")+" "+(s.cod!=null?s.cod:"")).includes(normTxt(q))));
 const dt=(n,ok)=>`<span class="dot ${ok?"done":""}">${ok?"✓":n}</span>`;
 const prevAj=c?lastCliAj(c.id):null;
 const sunEv=!!D.evento&&isSun(D.evento),sunRt=!!D.retirada&&isSun(D.retirada),sunDv=!!D.devolucao&&isSun(D.devolucao);
@@ -733,9 +734,10 @@ ${sunList.length?`<div class="hint warn">⚠ <b>Atenção (${esc(sunList.join(",
 
 <section class="card sec"><h2>${dt(3,okI)}Itens</h2>
 ${!okD?'<p class="mut">Escolha a data do evento para ver o que está disponível.</p>':`
-<div class="flt3">
+<div class="flt4">
   <select id="itlinha" aria-label="Linha do traje"><option value="Adulto" ${itLinha==="Adulto"?"selected":""}>Adulto</option><option value="Infantil" ${itLinha==="Infantil"?"selected":""}>Infantil</option><option value="all" ${itLinha==="all"?"selected":""}>Adulto e infantil</option></select>
   <select id="sz" aria-label="Filtrar por tamanho"><option value="">Todos os tamanhos</option>${sizes.map(s=>`<option ${s===sz?"selected":""}>${esc(s)}</option>`).join("")}</select>
+  <select id="corf" aria-label="Filtrar por cor"><option value="">Todas as cores</option>${colors.map(c=>`<option value="${esc(c)}" ${normTxt(c)===normTxt(corF)?"selected":""}>${esc(c)}</option>`).join("")}</select>
   <input id="q" placeholder="Buscar por modelo ou cor" value="${esc(q)}">
 </div>
 <div class="cat-grid">${CATS().map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${esc(k)}${D.itens.filter(i=>(STOCK.find(s=>s.id===i)||{}).cat===k).length?" ✓":""}</button>`).join("")}</div>
@@ -919,14 +921,15 @@ const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex
 const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created);await addNotif({tipo:"estoque",titulo:"Nova peça no estoque",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam} · Qtde ${created.qty}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:Number(created.id)})}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd);await addNotif({tipo:"estoque",titulo:"Peça editada no estoque",detalhe:`${upd.nome} (${upd.linha}) · Tam. ${upd.tam} · Qtde ${upd.qty}`,autor:"Administração",refId:Number(upd.id)})}
 SF=null;view="stock";show(nova?"Peça cadastrada":"Peça atualizada")})}
 let stSort="";
-const tamKey=t=>{const s=String(t||"").trim().toLowerCase(),m=s.match(/\d+(?:[.,]\d+)?/);if(m)return[0,parseFloat(m[0].replace(",",".")),s];const ord={pp:1,xp:1,p:2,m:3,g:4,gg:5,xg:6,xgg:7,eg:7,exg:8,g1:9,g2:10,g3:11,"único":99,unico:99};return ord[s]!=null?[1,ord[s],s]:[2,0,s]};
-const tamCmp=(a,b,dir)=>{const ka=tamKey(a.tam),kb=tamKey(b.tam),d=ka[0]-kb[0]||(ka[0]<2?ka[1]-kb[1]:0)||ka[2].localeCompare(kb[2]);return(dir==="desc"?-1:1)*d||(a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome)};
+const tamKey=t=>{const s=String(t||"").trim().toLowerCase(),ord={pp:1,xp:1,p:2,m:3,g:4,gg:5,xg:6,xgg:7,eg:7,exg:8,g1:9,g2:10,g3:11,"único":99,unico:99};if(ord[s]!=null)return[1,ord[s],0,s];const nums=s.match(/\d+(?:[.,]\d+)?/g);if(nums)return[0,parseFloat(nums[0].replace(",",".")),nums[1]?parseFloat(nums[1].replace(",",".")):0,s];return[2,0,0,s]};
+const sortSizes=arr=>[...arr].sort((a,b)=>{const ka=tamKey(a),kb=tamKey(b);return ka[0]-kb[0]||ka[1]-kb[1]||ka[2]-kb[2]||ka[3].localeCompare(kb[3])});
+const tamCmp=(a,b,dir)=>{const ka=tamKey(a.tam),kb=tamKey(b.tam),d=ka[0]-kb[0]||(ka[0]<2?ka[1]-kb[1]||ka[2]-kb[2]:0)||ka[3].localeCompare(kb[3]);return(dir==="desc"?-1:1)*d||(a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome)};
 const stockCmp=(a,b)=>{const la=(a.linha||"Adulto")==="Infantil"?1:0,lb=(b.linha||"Adulto")==="Infantil"?1:0;if(la!==lb)return la-lb;const cats=CATS(),ca=cats.indexOf(a.cat),cb=cats.indexOf(b.cat);if(ca!==cb)return ca-cb;return stSort?tamCmp(a,b,stSort):((a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome))};
 const stockRows=()=>STOCK.filter(s=>(stlF==="all"||(s.linha||"Adulto")===stlF)&&(!stc||s.cat===stc)&&(!stsz||s.tam===stsz)&&(!stq||normTxt(s.nome+" "+(s.linha||"Adulto")+" "+s.cor+" "+(s.est||"")+" "+(s.forn||"")+" "+(s.cod!=null?s.cod:"")+" "+s.tam).includes(normTxt(stq)))).slice().sort(stockCmp);
 function stock(){
 const rows=stockRows(),uso=id=>RENT.filter(r=>r.itens.includes(id)&&r.st!=="devolvido").length;
 const cats=CATS(),byLine=STOCK.filter(s=>stlF==="all"||(s.linha||"Adulto")===stlF);
-const stSizes=[...new Set(byLine.filter(s=>!stc||s.cat===stc).map(s=>s.tam))];
+const stSizes=sortSizes([...new Set(byLine.filter(s=>!stc||s.cat===stc).map(s=>s.tam))]);
 const cntAd=STOCK.filter(s=>(s.linha||"Adulto")==="Adulto").length,cntInf=STOCK.filter(s=>s.linha==="Infantil").length;
 const lines=(stlF==="all"?["Adulto","Infantil"]:[stlF]).map(ln=>{
   const lRows=rows.filter(s=>(s.linha||"Adulto")===ln);
@@ -1470,11 +1473,12 @@ document.querySelectorAll("[data-dtp]").forEach(p=>{p.onclick=()=>{try{p.showPic
 const crh=$("#crh");if(crh){crh.oninput=()=>{D.criadaHora=crh.value};crh.onchange=()=>{D.criadaHora=crh.value;draw()}}
 const rth=$("#rth");if(rth){rth.oninput=()=>{D.retHora=rth.value};rth.onchange=()=>{D.retHora=rth.value;draw()}}
 const dvh=$("#dvh");if(dvh){dvh.oninput=()=>{D.devHora=dvh.value};dvh.onchange=()=>{D.devHora=dvh.value;draw()}}
-const itlI=$("#itlinha");if(itlI)itlI.onchange=()=>{itLinha=itlI.value;sz="";draw()};
-on("[data-t]",e=>{tab=e.dataset.t;gtab="all";sz="";q="";draw()});
-on("[data-gt]",e=>{gtab=e.dataset.gt;sz="";draw()});
+const itlI=$("#itlinha");if(itlI)itlI.onchange=()=>{itLinha=itlI.value;sz="";corF="";draw()};
+on("[data-t]",e=>{tab=e.dataset.t;gtab="all";sz="";corF="";q="";draw()});
+on("[data-gt]",e=>{gtab=e.dataset.gt;sz="";corF="";draw()});
 const qi=$("#q");if(qi)qi.oninput=()=>{q=qi.value;draw()};
 const sel=$("#sz");if(sel)sel.onchange=()=>{sz=sel.value;draw()};
+const corI=$("#corf");if(corI)corI.onchange=()=>{corF=corI.value;draw()};
 on("[data-i]",e=>{const id=e.dataset.i;D.itens=D.itens.includes(id)?D.itens.filter(x=>x!==id):[...D.itens,id];draw()});
 on("#qatog",()=>{QADD.open=!QADD.open;if(QADD.open){QADD.cat=tab;QADD.modelo=(tab==="Gravata"&&gtab==="borb")?"Borboleta":"";QADD.hex="#c9a24d";QADD.err=""}draw()});
 on("#qacan",()=>{QADD.open=false;QADD.err="";draw()});
