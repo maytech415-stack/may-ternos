@@ -55,7 +55,6 @@
     est: s.est || "Liso",
     hex: s.hex || "#c9a24d",
     preco: Number(s.preco),
-    obj: Number(s.obj || 0),
     qty: Number(s.qty),
     forn: s.forn || "",
     nome: (s.cat + (s.modelo ? " " + s.modelo : "")).trim(),
@@ -69,7 +68,9 @@
     retirada: r.retirada,
     retHora: r.ret_hora || "",
     devolucao: r.devolucao,
+    devHora: r.dev_hora || "",
     criada: r.criada,
+    criadaHora: r.criada_hora || "",
     itens: allItems.filter(i => Number(i.rental_id) === Number(r.id)).map(i => String(i.stock_id)),
     base: Number(r.base || 0),
     total: Number(r.total || 0),
@@ -274,7 +275,6 @@
         est: s.est || "Liso",
         hex: s.hex || "#c9a24d",
         preco: Number(s.preco),
-        obj: Number(s.obj || 0),
         qty: Number(s.qty),
         forn: s.forn || ""
       }).select().single());
@@ -291,7 +291,6 @@
         est: s.est || "Liso",
         hex: s.hex || "#c9a24d",
         preco: Number(s.preco),
-        obj: Number(s.obj || 0),
         qty: Number(s.qty),
         forn: s.forn || ""
       }).eq("id", Number(id)).select().single());
@@ -326,6 +325,9 @@
         retirada: dados.retirada,
         ret_hora: dados.retHora || "",
         devolucao: dados.devolucao,
+        dev_hora: dados.devHora || "",
+        criada: dados.criada,
+        criada_hora: dados.criadaHora || "",
         base: Number(dados.base),
         total: Number(dados.total),
         aj: dados.aj || {},
@@ -342,7 +344,6 @@
         await must(sb.from("stock_adjustments").delete().eq("rental_id", rRow.id));
       }else{
         payload.st = "prep";
-        payload.criada = dados.criada;
         payload.assin = false;
         rRow = await must(sb.from("rentals").insert(payload).select().single());
       }

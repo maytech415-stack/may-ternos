@@ -24,7 +24,6 @@ const KL={r:"Retirada",e:"Evento",d:"Devolução",v:"Venda",a:"Ajuste",p:"Passag
 let CLIENTS=[];
 const COLORS={"Cinza claro":"#b9bcc0","Preto":"#1b1b1d","Azul marinho":"#1c2b4a","Branca":"#f4f4f2","Azul":"#9db8d9","Vinho":"#6d1f2d","Marrom":"#5a3b27"};
 const FORN=["Confecções Aurora","Moda Fortaleza Atacado","Casa do Alfaiate"];
-const DEF_OBJ={Terno:600,Blazer:350,"Calça":250,"Camisa social":120,Colete:180,Gravata:60,Sapato:250,Meia:30,Cinto:80,"Suspensório":90};
 let STOCK=[];
 let RENT=[];
 async function busyRun(el,fn){const b=typeof el==="string"?$(el):el;if(b&&b.disabled)return;const old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="Salvando…"}try{return await fn()}catch(e){show(e&&e.message?(window.API&&API.ptErr?API.ptErr(e).message:e.message):"Erro ao comunicar com o servidor")}finally{if(b){b.disabled=false;b.textContent=old}}}
@@ -34,7 +33,8 @@ const normTxt=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").t
 const hasCliReq=x=>!!(x&&(x.nome||"").trim().split(/\s+/).length>=2&&(x.cpf||"").replace(/\D/g,"").length===11&&(x.tel||"").replace(/\D/g,"").length>=10&&(x.end||"").trim());
 const findDupCli=(nome,cpfd,teld,exId)=>CLIENTS.find(x=>{if(exId!=null&&x.id===exId)return false;const xCpf=(x.cpf||"").replace(/\D/g,"");if(cpfd&&xCpf&&xCpf===cpfd)return true;const xTel=(x.tel||"").replace(/\D/g,"");return !!(nome&&teld&&xTel===teld&&normTxt(x.nome).trim()===normTxt(nome).trim())});
 const C=id=>CLIENTS.find(x=>x.id===id),nm=r=>esc((C(r.cid)||{}).nome||"Cliente removido"),fn=r=>esc(((C(r.cid)||{}).nome||"—").split(" ")[0]);
-const blank=()=>({edit:null,cli:null,cliOk:false,novo:false,nc:{},ncDup:null,ncErr:"",evento:"",retirada:"",retHora:"17:00",devolucao:"",itens:[],pgs:[{m:"Pix",v:"",d:TODAY}],tm:"",aj:{}});
+const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
+const blank=()=>({edit:null,cli:null,cliOk:false,novo:false,nc:{},ncDup:null,ncErr:"",criada:TODAY,criadaHora:nowHM(),evento:"",retirada:"",retHora:"17:00",devolucao:"",devHora:"17:00",itens:[],pgs:[{m:"Pix",v:"",d:TODAY}],tm:"",aj:{}});
 D=blank();
 const usedN=id=>D.retirada?RENT.filter(r=>r.id!==D.edit&&r.st!=="devolvido"&&r.st!=="cancelado"&&r.itens.includes(id)&&r.retirada<=D.devolucao&&r.devolucao>=D.retirada).length:0;
 const busy=id=>usedN(id)>=STOCK.find(x=>x.id===id).qty;
@@ -74,7 +74,7 @@ function renderWaMsg(tpl,r,cliObj,itsList){
   const atend=(cin&&cin.atdNome)||r.atend||"Equipe May Ternos";
   const vars={
     "{cliente}":nome,"{primeiro_nome}":pnome,"{numero}":String(r.id),"{itens}":itensTxt,"{conferencia}":confTxt,
-    "{retirada}":fd(r.retirada)+(r.retHora?" às "+fh(r.retHora):""),"{evento}":fd(r.evento),"{devolucao}":fd(r.devolucao),
+    "{retirada}":fd(r.retirada)+(r.retHora?" às "+fh(r.retHora):""),"{evento}":fd(r.evento),"{devolucao}":fd(r.devolucao)+(r.devHora?" às "+fh(r.devHora):""),
     "{total}":brl(r.total),"{pago}":brl(r.pago),"{falta}":f>0?"Falta pagar "+brl(f):"Quitado","{atendente}":atend,"{data_hoje}":fd(TODAY)
   };
   let out=String(tpl||"");
@@ -105,7 +105,7 @@ function returnReceiptHtml(r){
   const f=Math.max(0,r.total-r.pago),atd=(cin&&cin.atdNome)||r.atend||"";
   return `<div class="paper"><div class="ph"><span>COMPROVANTE DE DEVOLUÇÃO DE LOCAÇÃO</span><span>Nº: ${r.id}</span></div>
 <div class="pcols"><div class="pmark"><img src="img/logo.png" alt="May Ternos" class="brand-logo brand-logo-doc"><div><b style="letter-spacing:.25em">MAY</b><br><small style="letter-spacing:.35em">TERNOS</small></div></div><div><b>${esc(t.locador)}</b><br>${esc(t.cnpj)}<br>${esc(t.endereco)}<br>${esc(t.contato)}${atd?`<br><b>CONFERIDO POR:</b> ${esc(atd.toUpperCase())}`:""}</div></div>
-<div class="pcols"><div><b>LOCATÁRIO:</b> ${esc(c.nome||"—")}<br><b>CPF:</b> ${esc(c.cpf||"—")}<br><b>TELEFONE:</b> ${esc(c.tel||"—")}${c.email?`<br><b>E-MAIL:</b> ${esc(c.email)}`:""}</div><div><b>RETIRADA:</b> ${fd(r.retirada)}${r.retHora?" "+esc(fh(r.retHora)):""}<br><b>EVENTO:</b> ${fd(r.evento)}<br><b>DEVOLUÇÃO PREVISTA:</b> ${fd(r.devolucao)}<br><b>CONFERÊNCIA:</b> ${cin?fdt(cin.ts):fd(TODAY)}</div></div>
+<div class="pcols"><div><b>LOCATÁRIO:</b> ${esc(c.nome||"—")}<br><b>CPF:</b> ${esc(c.cpf||"—")}<br><b>TELEFONE:</b> ${esc(c.tel||"—")}${c.email?`<br><b>E-MAIL:</b> ${esc(c.email)}`:""}</div><div><b>RETIRADA:</b> ${fd(r.retirada)}${r.retHora?" "+esc(fh(r.retHora)):""}<br><b>EVENTO:</b> ${fd(r.evento)}<br><b>DEVOLUÇÃO PREVISTA:</b> ${fd(r.devolucao)}${r.devHora?" "+esc(fh(r.devHora)):""}<br><b>CONFERÊNCIA:</b> ${cin?fdt(cin.ts):fd(TODAY)}</div></div>
 <p style="margin:10px 0 6px;padding:8px 12px;border-radius:6px;border:1px solid ${allOk?"#1e7a49":"#b04a28"};background:${allOk?"#eef8f2":"#fdf2ee"}"><b style="color:${allOk?"#1e7a49":"#b04a28"}">Situação da devolução: ${allOk?"COMPLETA — todos os itens devolvidos":"INCOMPLETA — há itens pendentes de devolução"}</b></p>
 <table><tr><th>ITEM CONFERIDO</th><th style="text-align:center;width:140px">SITUAÇÃO</th></tr>${rows||'<tr><td colspan="2">Sem peças registradas</td></tr>'}</table>
 <p style="margin:10px 0 4px"><b>Resumo financeiro:</b> Total ${brl(r.total)} · Pago ${brl(r.pago)} · Restante ${brl(f)}</p>
@@ -125,10 +125,10 @@ async function makeReturnPdf(r){
     host.remove();
   }
 }
-const wmsg=r=>{const n=C(r.cid).nome.split(" ")[0],hr=r.retHora?" às "+fh(r.retHora):"";
+const wmsg=r=>{const n=C(r.cid).nome.split(" ")[0],hr=r.retHora?" às "+fh(r.retHora):"",hd=r.devHora?" às "+fh(r.devHora):"";
 if(r.st==="devolvido")return renderWaMsg(MSG_TPL.devolucao,r);
 if(r.st==="cancelado")return `Olá, ${n}! Sobre o cancelamento da locação nº ${r.id}.`;
-if(["retirado"].includes(r.st))return TODAY>r.devolucao?`Olá, ${n}! A devolução do terno estava prevista para ${fd(r.devolucao)}. Consegue passar hoje na loja?`:`Olá, ${n}! Lembrando da devolução do terno em ${fd(r.devolucao)}.`;
+if(["retirado"].includes(r.st))return TODAY>r.devolucao?`Olá, ${n}! A devolução do terno estava prevista para ${fd(r.devolucao)}${hd}. Consegue passar hoje na loja?`:`Olá, ${n}! Lembrando da devolução do terno em ${fd(r.devolucao)}${hd}.`;
 return r.st==="pronto"?`Olá, ${n}! Seu terno está pronto para retirada em ${fd(r.retirada)}${hr}.`:`Olá, ${n}! Sobre a retirada do seu terno em ${fd(r.retirada)}${hr}.`};
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}<b>${nm(r)}</b><div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
@@ -137,7 +137,7 @@ function newR(cli){back=view;D=blank();if(cli)D.cli={...cli};view="new";tab="Ter
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;D={open:id};view="contract";draw();window.scrollTo(0,0)}
 function startEdit(id){const r=RENT.find(x=>x.id===id);if(view!=="contract")back=view;
-D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,itens:[...r.itens],pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||"",atdTs:r.atendTs||""};
+D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",criada:r.criada||TODAY,criadaHora:r.criadaHora||"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,devHora:r.devHora||"",itens:[...r.itens],pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||"",atdTs:r.atendTs||""};
 view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";wcq="";draw();window.scrollTo(0,0)}
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
@@ -421,9 +421,9 @@ const nowStr=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-dig
 const screenHTML=`<div class="db-screen">
 <div class="top"><h1>Dashboard · Geral</h1><div class="dbf"><select id="dbby" aria-label="Critério do período"><option value="criada" ${dbBy==="criada"?"selected":""}>Por: Contratação</option><option value="evento" ${dbBy==="evento"?"selected":""}>Por: Evento</option></select>${dbF("g",DBG,yrs)}<button class="btn ghost noprint" id="dpdf">Gerar PDF</button></div></div>
 <div class="stats"><div class="stat"><span>Valores recebidos · ${lb}</span><div class="dbv">${ic("$")}<b>${brl(recT)}</b></div></div><div class="stat bad"><span>Valores a receber · ${lb}</span><div class="dbv">${ic("$",1)}<b>${brl(fm)}</b></div></div><div class="stat"><span>Locações · ${lb}</span><div class="dbv">${ic("#")}<b>${rm.length}</b></div></div><div class="stat"><span>Clientes atendidos · ${lb}</span><div class="dbv">${ic("●")}<b>${nCli}</b></div></div></div>
-${(()=>{const rmPaid=rm.filter(r=>r.total-r.pago<=.001),rmDue=rm.filter(r=>r.total-r.pago>.001),dbvq=dbv.q.trim().toLowerCase(),dbvRows=(dbv.f==="paid"?rmPaid:dbv.f==="due"?rmDue:rm).filter(r=>!dbvq||((C(r.cid)?C(r.cid).nome+" "+C(r.cid).tel:"")+" "+r.id).toLowerCase().includes(dbvq)).slice().sort((a,b)=>a.retirada.localeCompare(b.retirada)||a.id-b.id);return`<section class="card dbc"><div class="dbh"><h2>Valores (pagos e a pagar)</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="mut">${fLbl(DBG)}</span><button type="button" class="btn ghost xs noprint" id="dbvmore">${dbv.open?"Ocultar":"Ver mais"}</button></div></div><div class="dbp"><u style="width:${ps}%"></u></div><div class="dbl"><span><i class="dot" style="background:#c9a24d"></i>Pago ${brl(pg)}</span><span><i class="dot" style="background:var(--line)"></i>A pagar ${brl(fm)}</span><span>${ps}% do previsto (${brl(prev)}) já foi pago</span></div>${dbv.open?`<div class="dbv-box noprint"><div class="dbv-bar"><div class="tabs"><button type="button" data-dbvf="all" class="${dbv.f==="all"?"on":""}">Todos (${rm.length})</button><button type="button" data-dbvf="paid" class="${dbv.f==="paid"?"on":""}">Pagos (${rmPaid.length})</button><button type="button" data-dbvf="due" class="${dbv.f==="due"?"on":""}">A pagar (${rmDue.length})</button></div><input id="dbvq" placeholder="Buscar por nome, telefone ou nº" value="${esc(dbv.q)}"></div><div class="dbv-scroll"><table><thead><tr><th>Nº</th><th>Nome</th><th>Retirada</th><th>Devolução</th><th>Pago</th><th>A pagar</th><th>Status</th><th></th></tr></thead><tbody>${dbvRows.map(r=>{const c=C(r.cid)||{},f=Math.max(0,r.total-r.pago),p0=Math.min(r.pago,r.total);return`<tr class="tr" data-id="${r.id}"><td>#${r.id}</td><td class="td-wrap">${C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}">${esc(c.nome||"Cliente removido")}</button>`:esc(c.nome||"Cliente removido")}<div class="mut">${esc(c.tel||"—")}</div></td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.devolucao)}</td><td>${brl(p0)}</td><td>${f>0?`<span class="tag warn">${brl(f)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${stag(r)}</td><td>${act(r.id)}</td></tr>`}).join("")||'<tr><td colspan="8" class="mut" style="padding:20px">Nenhum registro encontrado para este filtro.</td></tr>'}</tbody></table></div></div>`:""}</section>`})()}
+${(()=>{const rmPaid=rm.filter(r=>r.total-r.pago<=.001),rmDue=rm.filter(r=>r.total-r.pago>.001),dbvq=dbv.q.trim().toLowerCase(),dbvRows=(dbv.f==="paid"?rmPaid:dbv.f==="due"?rmDue:rm).filter(r=>!dbvq||((C(r.cid)?C(r.cid).nome+" "+C(r.cid).tel:"")+" "+r.id).toLowerCase().includes(dbvq)).slice().sort((a,b)=>a.retirada.localeCompare(b.retirada)||a.id-b.id);return`<section class="card dbc"><div class="dbh"><h2>Valores (pagos e a pagar)</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="mut">${fLbl(DBG)}</span><button type="button" class="btn ghost xs noprint" id="dbvmore">${dbv.open?"Ocultar":"Ver mais"}</button></div></div><div class="dbp"><u style="width:${ps}%"></u></div><div class="dbl"><span><i class="dot" style="background:#c9a24d"></i>Pago ${brl(pg)}</span><span><i class="dot" style="background:var(--line)"></i>A pagar ${brl(fm)}</span><span>${ps}% do previsto (${brl(prev)}) já foi pago</span></div>${dbv.open?`<div class="dbv-box noprint"><div class="dbv-bar"><div class="tabs"><button type="button" data-dbvf="all" class="${dbv.f==="all"?"on":""}">Todos (${rm.length})</button><button type="button" data-dbvf="paid" class="${dbv.f==="paid"?"on":""}">Pagos (${rmPaid.length})</button><button type="button" data-dbvf="due" class="${dbv.f==="due"?"on":""}">A pagar (${rmDue.length})</button></div><input id="dbvq" placeholder="Buscar por nome, telefone ou nº" value="${esc(dbv.q)}"></div><div class="dbv-scroll"><table><thead><tr><th>Nº</th><th>Nome</th><th>Retirada</th><th>Devolução</th><th>Pago</th><th>A pagar</th><th>Status</th><th></th></tr></thead><tbody>${dbvRows.map(r=>{const c=C(r.cid)||{},f=Math.max(0,r.total-r.pago),p0=Math.min(r.pago,r.total);return`<tr class="tr" data-id="${r.id}"><td>#${r.id}</td><td class="td-wrap">${C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}">${esc(c.nome||"Cliente removido")}</button>`:esc(c.nome||"Cliente removido")}<div class="mut">${esc(c.tel||"—")}</div></td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${brl(p0)}</td><td>${f>0?`<span class="tag warn">${brl(f)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${stag(r)}</td><td>${act(r.id)}</td></tr>`}).join("")||'<tr><td colspan="8" class="mut" style="padding:20px">Nenhum registro encontrado para este filtro.</td></tr>'}</tbody></table></div></div>`:""}</section>`})()}
 <div class="dbg2"><section class="card dbc"><div class="dbh"><h2>Ternos mais alugados</h2>${dbF("t",DBT,yrs)}</div><div class="dbd">${donut}</div></section>
-<section class="card dbc"><div class="dbh"><h2>Vendas realizadas</h2>${svF("d",SVD)}</div><div class="dbl" style="margin:0 0 10px"><span><b>${SV.n}</b> ${SV.n===1?"venda":"vendas"}</span><span>Vendido <b>${brl(SV.t)}</b></span><span>Recebido <b>${brl(SV.p)}</b></span></div><div class="rv">${lVend.map(r=>`<div><span>${fd(r.criada)} · #${r.id} · ${cliN(r)}</span><b>${brl(r.total)}</b></div>`).join("")||'<p class="mut">Nenhuma venda neste período.</p>'}</div></section></div>
+<section class="card dbc"><div class="dbh"><h2>Vendas realizadas</h2>${svF("d",SVD)}</div><div class="dbl" style="margin:0 0 10px"><span><b>${SV.n}</b> ${SV.n===1?"venda":"vendas"}</span><span>Vendido <b>${brl(SV.t)}</b></span><span>Recebido <b>${brl(SV.p)}</b></span></div><div class="rv">${lVend.map(r=>`<div><span>${fd(r.criada)}${r.criadaHora?" "+esc(fh(r.criadaHora)):""} · #${r.id} · ${cliN(r)}</span><b>${brl(r.total)}</b></div>`).join("")||'<p class="mut">Nenhuma venda neste período.</p>'}</div></section></div>
 <section class="card dbc"><div class="dbh"><h2>Locações, clientes e vendas · ${fShort(DBC)}</h2><div class="dbf">${dbF("c",DBC,yrs)}<div class="dbt noprint"><button data-ds="l" class="${dbs.l?"":"off"}"><i class="dot" style="background:var(--gold)"></i>Locações</button><button data-ds="c" class="${dbs.c?"":"off"}"><i class="dot" style="background:var(--ink)"></i>Clientes</button><button data-ds="v" class="${dbs.v?"":"off"}"><i class="dot" style="background:var(--ok)"></i>Vendas</button></div></div></div><div class="db-sum"><span>Locações: <b>${totCL}</b></span><span>Clientes únicos: <b>${totCK}</b></span><span>Vendas realizadas: <b>${totCV}</b></span></div>${mkChart(false)}</section>
 </div>`;
 
@@ -495,7 +495,7 @@ function schedBase(){
 const q=SCP.q.trim().toLowerCase();
 const match=r=>{if(!q)return true;const c=C(r.cid)||{};const its=r.itens.map(i=>(STOCK.find(s=>s.id===i)||{}).nome||"").join(" ");return(r.id+" "+(r.atend||"")+" "+(c.nome||"")+" "+(c.cpf||"")+" "+(c.tel||"")+" "+its).toLowerCase().includes(q)};
 const ret=RENT.filter(r=>inSCP(r.retirada,SCP)&&match(r)).map(r=>({tipo:"ret",data:r.retirada,hora:r.retHora||"",r}));
-const dev=RENT.filter(r=>inSCP(r.devolucao,SCP)&&match(r)).map(r=>({tipo:"dev",data:r.devolucao,hora:"",r}));
+const dev=RENT.filter(r=>inSCP(r.devolucao,SCP)&&match(r)).map(r=>({tipo:"dev",data:r.devolucao,hora:r.devHora||"",r}));
 const sortFn=(a,b)=>a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||a.r.id-b.r.id;
 return{ret:ret.sort(sortFn),dev:dev.sort(sortFn),all:[...ret,...dev].sort(sortFn)}}
 function sched(){
@@ -527,7 +527,7 @@ const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><spa
 const tabs=[["prep","Locado"],["ajuste","Ajustes"],["lavagem","Lavagem"],["passagem","Passagem"],["pronto","Prontos"],["externo","Manutenção externa"]];
 return `<div class="top"><h1>Hoje, ${fd(TODAY)}</h1><button class="btn" data-new>Nova locação</button></div>
 ${statsH}<div class="cols"><div class="card"><h2>Retiradas</h2><div class="hs">${ret.map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`)).join("")||'<p class="mut">Nenhuma retirada hoje ou amanhã.</p>'}</div></div>
-<div class="card"><h2>Devoluções</h2><div class="hs">${dev.map(r=>rowH(r,`${itx(r)} · devolve ${w(r.devolucao)}`)).join("")||'<p class="mut">Nenhuma devolução pendente.</p>'}</div></div></div>
+<div class="card"><h2>Devoluções</h2><div class="hs">${dev.map(r=>rowH(r,`${itx(r)} · devolve ${w(r.devolucao)}${r.devHora?" às "+fh(r.devHora):""}`)).join("")||'<p class="mut">Nenhuma devolução pendente.</p>'}</div></div></div>
 <div class="card" style="margin-top:16px"><h2 style="margin-bottom:10px">Preparação</h2><div class="tabs">${tabs.map(([k,l])=>`<button data-pt="${k}" class="${k===pt?"on":""}">${l} (${prep(k).length})${prep(k).some(urg)?" ⚠":""}</button>`).join("")}</div>${prep(pt).map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`+(pt==="ajuste"&&ajTxt(r.aj).length?`<br>✂ ${ajTxt(r.aj).join(" · ")}`:""))).join("")||'<p class="mut">Nada nesta etapa.</p>'}</div>`}
 
 function agenda(){
@@ -587,7 +587,7 @@ return `<div class="ov"><div class="mod" role="dialog" aria-modal="true" aria-la
 ${pay.err?`<p class="err">${pay.err}</p>`:""}
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px"><button class="btn ghost" id="pcan">Cancelar</button><button class="btn" id="pok">Registrar</button></div></div></div>`};
 const cancelBox=r=>r.st==="cancelado"&&r.cancel?`<div class="itl"><span class="tag warn">Cancelada em ${fd(r.cancel.data)}</span><span class="tag">${r.cancel.estorno?`Estorno de ${brl(r.cancel.valorEstorno)} (${esc(r.cancel.metodoEstorno||"Pix")})`:"Sem estorno (valor retido)"}</span>${r.cancel.motivo?`<span class="mut">Motivo: ${esc(r.cancel.motivo)}</span>`:""}${r.cancel.por?`<span class="mut" style="margin-left:auto">Por: <b>${esc(r.cancel.por)}</b></span>`:""}</div>`:"";
-const panel=r=>`<div class="its"><div class="itl" style="border:0"><span class="mut">Status</span><select data-ss="${r.id}" style="max-width:230px">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<option value="${k}" ${r.st===k?"selected":""}>${l}</option>`).join("")}</select>${stag(r)}<span class="mut" style="margin-left:auto">Atendente: <b>${esc(r.atend||"—")}</b></span></div>${r.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(p=>`<div class="itl"><span class="dotc" style="background:${p.hex||"#999"}"></span><b>${esc(p.nome)}</b>${num(p.id)!==""?" nº "+num(p.id):""}<span class="mut"> · ${esc(cr(p))} · Tam. ${esc(p.tam)}</span><span class="mut" style="margin-left:auto">${brl(p.preco)}</span></div>`).join("")}${ajBox(r)}<div class="itl"><b>Histórico de ajustes</b><span class="mut">${r.ajHist&&r.ajHist.length?`Último registro por ${esc(r.ajHist[0].by)} (${fdt(r.ajHist[0].ts)||fd(r.criada)})`:"Sem registros"}</span><button class="btn ghost xs" data-ajm="${r.id}" style="margin-left:auto">Ver histórico de ajustes</button></div>${pgBox(r)}${cancelBox(r)}${r.chk?chkPanel(r):""}</div>`;
+const panel=r=>`<div class="its"><div class="itl" style="border:0"><span class="mut">Status</span><select data-ss="${r.id}" style="max-width:230px">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<option value="${k}" ${r.st===k?"selected":""}>${l}</option>`).join("")}</select>${stag(r)}<span class="tag">#${r.id}</span><span class="mut" style="margin-left:auto">Atendente: <b>${esc(r.atend||"—")}</b></span></div>${r.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(p=>`<div class="itl"><span class="dotc" style="background:${p.hex||"#999"}"></span><b>${esc(p.nome)}</b>${num(p.id)!==""?" nº "+num(p.id):""}<span class="mut"> · ${esc(cr(p))} · Tam. ${esc(p.tam)}</span><span class="mut" style="margin-left:auto">${brl(p.preco)}</span></div>`).join("")}${ajBox(r)}<div class="itl"><b>Histórico de ajustes</b><span class="mut">${r.ajHist&&r.ajHist.length?`Último registro por ${esc(r.ajHist[0].by)} (${fdt(r.ajHist[0].ts)||fd(r.criada)})`:"Sem registros"}</span><button class="btn ghost xs" data-ajm="${r.id}" style="margin-left:auto">Ver histórico de ajustes</button></div>${pgBox(r)}${cancelBox(r)}${r.chk?chkPanel(r):""}</div>`;
 
 const hitRent=(r,k)=>!k||(k==="atraso"?late(r):k==="atrasor"?lateR(r):k==="inc_r"?incR(r):k==="inc_d"?incD(r):r.st===k);
 const hitLF=(r,f)=>{if(f.y==="00"&&f.m==="00"&&f.d==="00")return true;return f.by==="all"?[r.evento,r.retirada,r.devolucao,r.criada].some(d=>inLF(d,f)):inLF(r[f.by],f)};
@@ -601,15 +601,15 @@ const dim=LF.m==="00"?31:new Date(+(LF.y==="00"?TODAY.slice(0,4):LF.y),+LF.m,0).
 const baseRows=baseListRows(),rows=baseRows.filter(r=>hitRent(r,sf)),hasF=!!(cq||sf||LF.by!=="all"||LF.d!=="00"||LF.m!=="00"||LF.y!=="00");
 return `<div class="tbl-screen"><div class="top"><h1>Locações</h1><div class="top-act">${tblBtns("list")}<button class="btn" data-new>Nova locação</button></div></div>
 <div class="flt"><input id="cq" placeholder="Buscar por cliente, CPF, telefone, atendente ou nº" value="${esc(cq)}">
-<select id="lfby" aria-label="Filtrar por tipo de data"><option value="all" ${LF.by==="all"?"selected":""}>Data: Todos</option><option value="evento" ${LF.by==="evento"?"selected":""}>Data: Evento</option><option value="retirada" ${LF.by==="retirada"?"selected":""}>Data: Retirada</option><option value="devolucao" ${LF.by==="devolucao"?"selected":""}>Data: Devolução</option><option value="criada" ${LF.by==="criada"?"selected":""}>Data: Venda</option></select>
+<select id="lfby" aria-label="Filtrar por tipo de data"><option value="all" ${LF.by==="all"?"selected":""}>Data: Todos</option><option value="evento" ${LF.by==="evento"?"selected":""}>Data: Evento</option><option value="retirada" ${LF.by==="retirada"?"selected":""}>Data: Retirada</option><option value="devolucao" ${LF.by==="devolucao"?"selected":""}>Data: Devolução</option><option value="criada" ${LF.by==="criada"?"selected":""}>Data: Aluguel</option></select>
 <select id="lfd" aria-label="Dia"><option value="00" ${LF.d==="00"?"selected":""}>Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===LF.d?"selected":""}>${d}</option>`).join("")}</select>
 <select id="lfm" aria-label="Mês"><option value="00" ${LF.m==="00"?"selected":""}>Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===LF.m?"selected":""}>${m}</option>`).join("")}</select>
 <select id="lfy" aria-label="Ano"><option value="00" ${LF.y==="00"?"selected":""}>Todos os anos</option>${yrs.map(y=>`<option value="${y}" ${y===LF.y?"selected":""}>${y}</option>`).join("")}</select>
 <select id="sf" aria-label="Filtrar por status"><option value="" ${!sf?"selected":""}>Todos os status (${baseRows.length})</option>${so.map(([k,l])=>`<option value="${k}" ${sf===k?"selected":""}>${l} (${baseRows.filter(r=>hitRent(r,k)).length})</option>`).join("")}</select>
 ${hasF?'<button type="button" class="btn ghost xs" id="lfclr">Limpar filtros</button>':""}</div>
 <div class="tabs" style="margin:0 0 14px"><button data-sfq="inc_r" class="${sf==="inc_r"?"on":baseRows.some(incR)?"hot":""}">Retirada incompleta (${baseRows.filter(incR).length})</button><button data-sfq="inc_d" class="${sf==="inc_d"?"on":baseRows.some(incD)?"hot":""}">Devolução incompleta (${baseRows.filter(incD).length})</button></div>
-<div class="card scroll"><table><tr><th></th><th>Nº</th><th>Cliente</th><th>Atendente</th><th>Ajuste</th><th>Retirada</th><th>Evento</th><th>Devolução</th><th>Status</th><th>Conferência</th><th>Falta pagar</th><th></th></tr>
-${rows.map(r=>`<tr class="tr" data-id="${r.id}"><td><button type="button" class="xb ${ex.has(r.id)?"on":""}"data-x="${r.id}" title="${ex.has(r.id)?"Fechar detalhes":"Ver detalhes"}" aria-label="${ex.has(r.id)?"Fechar detalhes":"Ver detalhes"}" aria-expanded="${ex.has(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></td><td>#${r.id}</td><td class="td-wrap">${nm(r)}</td><td>${esc(r.atend||"—")}</td><td>${ajPlain(r.aj).length?fd(ajDate(r))+(ajDate(r)===TODAY?`<div class="mut">(hoje)</div>`:""):`<span class="mut">—</span>`}</td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.evento)}</td><td>${fd(r.devolucao)}</td><td>${stag(r)}</td><td><div class="ctg">${chkTags(r)}</div></td><td>${r.st==="cancelado"?`<span class="tag">${r.cancel&&r.cancel.estorno?"Estorno "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}" title="Registrar um pagamento desta locação">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>${ex.has(r.id)?`<tr class="exp-row" data-exrow="${r.id}"><td colspan="12" style="padding:0;white-space:normal"><div class="exp-anim open"><div class="exp-in">${panel(r)}</div></div></td></tr>`:""}`).join("")||'<tr><td colspan="12" class="mut">Nenhuma locação encontrada.</td></tr>'}</table></div></div>${tblReport(getTbl("list"))}`}
+<div class="card scroll"><table><tr><th></th><th>Cliente</th><th>Aluguel</th><th>Ajuste</th><th>Retirada</th><th>Evento</th><th>Devolução</th><th>Status</th><th>Conferência</th><th>Falta pagar</th><th></th></tr>
+${rows.map(r=>`<tr class="tr" data-id="${r.id}"><td><button type="button" class="xb ${ex.has(r.id)?"on":""}"data-x="${r.id}" title="${ex.has(r.id)?"Fechar detalhes":"Ver detalhes"}" aria-label="${ex.has(r.id)?"Fechar detalhes":"Ver detalhes"}" aria-expanded="${ex.has(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></td><td class="td-wrap">${nm(r)}</td><td>${fd(r.criada)}${r.criadaHora?`<div class="mut">${esc(fh(r.criadaHora))}</div>`:""}</td><td>${ajPlain(r.aj).length?fd(ajDate(r))+(ajDate(r)===TODAY?`<div class="mut">(hoje)</div>`:""):`<span class="mut">—</span>`}</td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.evento)}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${stag(r)}</td><td><div class="ctg">${chkTags(r)}</div></td><td>${r.st==="cancelado"?`<span class="tag">${r.cancel&&r.cancel.estorno?"Estorno "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}" title="Registrar um pagamento desta locação">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>${ex.has(r.id)?`<tr class="exp-row" data-exrow="${r.id}"><td colspan="11" style="padding:0;white-space:normal"><div class="exp-anim open"><div class="exp-in">${panel(r)}</div></div></td></tr>`:""}`).join("")||'<tr><td colspan="11" class="mut">Nenhuma locação encontrada.</td></tr>'}</table></div></div>${tblReport(getTbl("list"))}`}
 
 const clientRows=()=>{const pe=r=>["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st),pd=r=>["retirado"].includes(r.st);
 let rows=CLIENTS.map(c=>{const rs=RENT.filter(r=>r.cid===c.id&&(kf==="entrega"?pe(r):kf==="dev"?pd(r):true));
@@ -669,11 +669,11 @@ ${prevAj?`<div class="aj-prev"><div><b>Últimas medidas registradas</b> (Locaç�
 <h2 style="margin:6px 0 14px">Histórico detalhado de locações (${rs.length})</h2>
 ${rs.map(r=>{const its=r.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean),f=Math.max(0,r.total-r.pago);
 return `<section class="card rcard">
-<div class="rcard-top"><div><button type="button" class="cli-link" data-id-open="${r.id}" style="font-size:17px">Locação #${r.id}</button> ${stag(r)} <span class="mut">· Vendida em ${fd(r.criada)} · Atendente: <b>${esc(r.atend||"—")}</b></span></div><div class="ra"><button class="btn ghost xs" data-id-open="${r.id}" type="button">Ver contrato</button>${act(r.id)}</div></div>
+<div class="rcard-top"><div><button type="button" class="cli-link" data-id-open="${r.id}" style="font-size:17px">Locação #${r.id}</button> ${stag(r)} <span class="mut">· Alugada em ${fd(r.criada)}${r.criadaHora?" às "+esc(fh(r.criadaHora)):""} · Atendente: <b>${esc(r.atend||"—")}</b></span></div><div class="ra"><button class="btn ghost xs" data-id-open="${r.id}" type="button">Ver contrato</button>${act(r.id)}</div></div>
 <div class="rcard-meta">
 <div><small>Retirada</small><b>${fd(r.retirada)}${r.retHora?" · "+esc(fh(r.retHora)):""}</b></div>
 <div><small>Evento</small><b>${fd(r.evento)}</b></div>
-<div><small>Devolução</small><b>${fd(r.devolucao)}</b></div>
+<div><small>Devolução</small><b>${fd(r.devolucao)}${r.devHora?" · "+esc(fh(r.devHora)):""}</b></div>
 <div><small>Valor total</small><b>${brl(r.total)}</b>${r.total!==baseOf(r)?` <span class="tag inf">promo</span>`:""}</div>
 <div><small>Total pago</small><b>${brl(r.pago)}</b></div>
 <div><small>${r.st==="cancelado"?"Situação":"Falta pagar"}</small>${r.st==="cancelado"?`<span class="tag warn">${r.cancel&&r.cancel.estorno?"Estornado "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:f>0?`<b style="color:var(--warn)">${brl(f)}</b>`:`<span class="tag ok">quitado</span>`}</div>
@@ -713,11 +713,20 @@ ${sug.length?`<div class="sug">${sug.map((x,i)=>`<button data-c="${i}"><span>${e
 <p style="margin:10px 0 0"><button class="btn ghost" id="novoC">+ Cliente novo</button></p>`}</section>
 
 ${(()=>{const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';return`<section class="card sec"><h2>${dt(2,okD)}Datas</h2>
-<div class="g2">
+<div class="g2" style="margin-bottom:14px">
+<div><label for="cr">Data do aluguel</label><div class="dtbox"><input type="text" id="cr" value="${D.criada?esc(fd(D.criada)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="cr" value="${D.criada||TODAY}" aria-label="Escolher data do aluguel no calendário" tabindex="-1"></div></div>
+<div><label for="crh">Horário do aluguel</label><input type="time" id="crh" value="${esc(D.criadaHora||"")}"></div>
+</div>
+<div class="g2" style="margin-bottom:14px">
 <div><label for="ev">Data do evento</label><div class="dtbox"><input type="text" id="ev" class="${sunEv?"sun-in":""}" value="${D.evento?esc(fd(D.evento)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="ev" value="${D.evento}" aria-label="Escolher data do evento no calendário" tabindex="-1"></div>${sunEv?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
+</div>
+<div class="g2" style="margin-bottom:14px">
 <div><label for="rt">Retirada na loja</label><div class="dtbox"><input type="text" id="rt" class="${sunRt?"sun-in":""}" value="${D.retirada?esc(fd(D.retirada)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="rt" value="${D.retirada}" aria-label="Escolher data de retirada no calendário" tabindex="-1"></div>${sunRt?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
 <div><label for="rth">Horário da retirada</label><input type="time" id="rth" value="${esc(D.retHora||"")}"></div>
+</div>
+<div class="g2">
 <div><label for="dv">Devolução</label><div class="dtbox"><input type="text" id="dv" class="${sunDv?"sun-in":""}" value="${D.devolucao?esc(fd(D.devolucao)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="dv" value="${D.devolucao}" aria-label="Escolher data de devolução no calendário" tabindex="-1"></div>${sunDv?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
+<div><label for="dvh">Horário da devolução</label><input type="time" id="dvh" value="${esc(D.devHora||"")}"></div>
 </div>`})()}
 ${sunList.length?`<div class="hint warn">⚠ <b>Atenção (${esc(sunList.join(", "))}):</b> a data selecionada cai em um <b>domingo</b> e a loja pode não funcionar neste dia. Atentar-se antes de confirmar.</div>`:""}
 <div class="hint">${okD?"Retirada e devolução são sugeridas automaticamente em dias úteis. Você pode ajustar as datas (inclusive manter um domingo, se necessário) e o horário.":"Informe a data do evento. Retirada e devolução são sugeridas automaticamente."}</div></section>
@@ -758,7 +767,7 @@ ${urgH()}<div class="hint">Soma das peças: <b>${brl(soma(D.itens))}</b>. ${D.tm
 </div>
 <aside class="card sum"><h2 style="margin-bottom:10px">Resumo</h2>
 <div class="mut">${c?esc(c.nome):"Sem cliente"}</div>
-<div class="mut">${okD?`<b>Retira</b> ${fd(D.retirada)}${D.retHora?" às "+fh(D.retHora):""} · <b>Evento</b> ${fd(D.evento)} · <b>Devolve</b> ${fd(D.devolucao)}`:"Sem datas"}</div>
+<div class="mut">${D.criada?`<b>Aluguel</b> ${fd(D.criada)}${D.criadaHora?" às "+fh(D.criadaHora):""}${okD?" · ":""}`:""}${okD?`<b>Retira</b> ${fd(D.retirada)}${D.retHora?" às "+fh(D.retHora):""} · <b>Evento</b> ${fd(D.evento)} · <b>Devolve</b> ${fd(D.devolucao)}${D.devHora?" às "+fh(D.devHora):""}`:(!D.criada?"Sem datas":"")}</div>
 <div style="margin:12px 0">${D.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(s=>`<div class="row"><span>${esc(s.nome)} <span class="mut">${esc(cr(s))}, ${esc(s.tam)}</span></span><span>${brl(s.preco)}</span></div>`).join("")||'<p class="mut">Nenhum item ainda.</p>'}</div>
 ${D.tm!==""?`<div class="row"><span class="mut">Soma das peças</span><span class="mut" style="text-decoration:line-through">${brl(soma(D.itens))}</span></div>`:""}
 <div class="row"><span>Total${D.tm!==""?' <span class="tag inf">promocional</span>':""}</span><span class="tot">${brl(t)}</span></div>
@@ -841,10 +850,10 @@ return `<div class="${isDup?"c2-copy c2-dup":"paper c2-copy"}${densCls}"${isDup?
     <div class="c2-cls">${(t.clausulas||[]).map((x,i)=>`<p>${i+1}. ${x[0]?`<b>${esc(x[0])}:</b> `:""}${esc(x[1])}</p>`).join("")}</div>
     <div class="c2-sec-h"><span>MATERIAL</span><i></i></div>
     <table class="c2-tbl">
-      <thead><tr><th>CÓD.</th><th>ITEM</th><th class="num">OBJ.</th><th class="num">VALOR</th></tr></thead>
+      <thead><tr><th>CÓD.</th><th>ITEM</th><th class="num">VALOR</th></tr></thead>
       <tbody>
-        ${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} · ${esc(s.tam)} · ${esc(cr(s).toUpperCase())}</td><td class="num">${brl(s.obj||0)}</td><td class="num">${brl(s.preco)}</td></tr>`).join("")||'<tr><td colspan="4">Nenhum item selecionado</td></tr>'}
-        <tr class="c2-tot"><td colspan="4" class="num"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` <span style="font-weight:400">(promocional; soma ${brl(baseOf(r))})</span>`:""}</td></tr>
+        ${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} · ${esc(s.tam)} · ${esc(cr(s).toUpperCase())}</td><td class="num">${brl(s.preco)}</td></tr>`).join("")||'<tr><td colspan="3">Nenhum item selecionado</td></tr>'}
+        <tr class="c2-tot"><td colspan="3" class="num"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` <span style="font-weight:400">(promocional; soma ${brl(baseOf(r))})</span>`:""}</td></tr>
       </tbody>
     </table>
     <div class="c2-cols2">
@@ -856,7 +865,7 @@ return `<div class="${isDup?"c2-copy c2-dup":"paper c2-copy"}${densCls}"${isDup?
       </div>
       <div>
         <div class="c2-sec-h"><span>DEVOLUÇÃO</span><i></i></div>
-        <div class="c2-kv"><b>Data:</b> ${fd(r.devolucao)}</div>
+        <div class="c2-kv"><b>Data:</b> ${fd(r.devolucao)} &nbsp; <b>Horário:</b> ${r.devHora?esc(fh(r.devHora)):"—"}<br><b>Aluguel:</b> ${fd(r.criada)}${r.criadaHora?" "+esc(fh(r.criadaHora)):""}</div>
         <div class="c2-note">Confira todas as peças na retirada e na devolução.</div>
       </div>
     </div>
@@ -875,8 +884,8 @@ return `<div class="c2-sheet">${contractSingleHtml(r,c,its,t,false)}<div class="
 
 function tplPreviewHtml(tpl){
 const exCli={nome:"João Carlos Silva",cpf:"123.456.789-00",rg:"2009012345-6 SSP/CE",nasc:"1994-05-18",tel:"(85) 99999-0000",email:"joao@email.com",cidade:"Fortaleza - CE",bairro:"Passaré",end:"Rua Exemplo",numero:"120",cep:"60744-290"};
-const exIts=[{cod:101,nome:"Terno Slim",tam:"50",cor:"Azul marinho",est:"Liso",obj:600,preco:180},{cod:203,nome:"Camisa social",tam:"M",cor:"Branca",est:"Liso",obj:120,preco:40}];
-const exR={id:430210,evento:TODAY,retirada:prevBiz(TODAY),retHora:"17:00",devolucao:nextBiz(TODAY),base:220,total:220,pago:110,pgs:[{m:"Pix",v:"110",d:TODAY,n:1}],atend:"Ana Paula",atendTs:new Date().toISOString()};
+const exIts=[{cod:101,nome:"Terno Slim",tam:"50",cor:"Azul marinho",est:"Liso",preco:180},{cod:203,nome:"Camisa social",tam:"M",cor:"Branca",est:"Liso",preco:40}];
+const exR={id:430210,criada:TODAY,criadaHora:"14:30",evento:TODAY,retirada:prevBiz(TODAY),retHora:"17:00",devolucao:nextBiz(TODAY),devHora:"17:00",base:220,total:220,pago:110,pgs:[{m:"Pix",v:"110",d:TODAY,n:1}],atend:"Ana Paula",atendTs:new Date().toISOString()};
 return contractPaperHtml(exR,exCli,exIts,tpl,false)}
 
 function contract(r){
@@ -889,8 +898,8 @@ ${ajSheet(r,its,c)}`}
 const CAT_COD={Terno:100,"Camisa social":200,Gravata:300,Sapato:400,Meia:500,Cinto:600,"Suspensório":700,Colete:800,Blazer:900,"Calça":1000};
 const suggestCod=c=>{const same=STOCK.filter(s=>s.cat===c).map(s=>s.cod);if(same.length)return Math.max(...same)+1;const base=(CAT_COD[c]||(Math.floor(Math.max(0,...STOCK.map(s=>s.cod))/100)+1)*100)+1;return STOCK.some(s=>s.cod===base)?Math.max(...STOCK.map(s=>s.cod))+1:base};
 function startS(id,auth=false){if(id&&!IS_ADMIN)return show("Apenas a administração pode editar peças do estoque.");const p=id?STOCK.find(s=>s.id===id):null;
-SF=p?{id:p.id,auth:true,linha:p.linha||"Adulto",cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),obj:p.obj!=null?String(p.obj):"",forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
-:{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",obj:"",forn:"",cod:"",err:""};
+SF=p?{id:p.id,auth:true,linha:p.linha||"Adulto",cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
+:{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",forn:"",cod:"",err:""};
 menu=null;view="sform";draw();window.scrollTo(0,0)}
 function delS(id){if(!IS_ADMIN)return show("Apenas a administração pode excluir peças do estoque.");const i=STOCK.findIndex(s=>s.id===id),p=STOCK[i],n=RENT.filter(r=>r.itens.includes(id)).length;
 if(!p)return;
@@ -900,13 +909,13 @@ confirmAdminDelete({
   sub:`${p.cod!=null?"Cód. "+p.cod+" · ":""}Tam. ${p.tam} · ${p.cor}. Essa ação não pode ser desfeita.`,
   onConfirm:async()=>{await API.deleteStock(id);STOCK.splice(i,1);show("Peça excluída")}
 })}
-function saveS(){return busyRun("#ssave",async()=>{const f=SF;if(f.id&&!IS_ADMIN)return show("Apenas a administração pode editar peças do estoque.");const cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),obj=f.obj===""?(DEF_OBJ[cat]||0):parseFloat(f.obj),qty=parseInt(f.qty);let err="";
+function saveS(){return busyRun("#ssave",async()=>{const f=SF;if(f.id&&!IS_ADMIN)return show("Apenas a administração pode editar peças do estoque.");const cat=f.cat==="__new"?f.newcat.trim():f.cat,preco=parseFloat(f.preco),qty=parseInt(f.qty);let err="";
 const codRaw=(f.cod||"").trim(),cod=codRaw===""?null:parseInt(codRaw,10);
 if(!cat)err="Informe o tipo da peça.";else if(!f.cor.trim())err="Informe a cor.";else if(!f.tam.trim())err="Informe o número ou tamanho.";
-else if(f.preco===""||!(preco>=0))err="Informe o valor do aluguel.";else if(!(obj>=0))err="Informe um valor do objeto válido.";else if(!(qty>=1))err="A quantidade precisa ser pelo menos 1.";
+else if(f.preco===""||!(preco>=0))err="Informe o valor do aluguel.";else if(!(qty>=1))err="A quantidade precisa ser pelo menos 1.";
 else if(cod!==null&&(!(cod>=1)||STOCK.some(s=>s.cod===cod&&s.id!==f.id)))err="O código "+cod+" já é de outra peça ou é inválido.";
 if(err){SF.err=err;return draw()}
-const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex:f.hex,est:f.est.trim()||"Liso",tam:f.tam.trim(),qty,preco,obj,forn:f.forn.trim(),cod};
+const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex:f.hex,est:f.est.trim()||"Liso",tam:f.tam.trim(),qty,preco,forn:f.forn.trim(),cod};
 const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created);await addNotif({tipo:"estoque",titulo:"Nova peça no estoque",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam} · Qtde ${created.qty}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:Number(created.id)})}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd);await addNotif({tipo:"estoque",titulo:"Peça editada no estoque",detalhe:`${upd.nome} (${upd.linha}) · Tam. ${upd.tam} · Qtde ${upd.qty}`,autor:"Administração",refId:Number(upd.id)})}
 SF=null;view="stock";show(nova?"Peça cadastrada":"Peça atualizada")})}
 let stSort="";
@@ -926,7 +935,7 @@ const lines=(stlF==="all"?["Adulto","Infantil"]:[stlF]).map(ln=>{
     const cRows=lRows.filter(s=>s.cat===cat);
     if(!cRows.length)return"";
     const uSum=cRows.reduce((a,x)=>a+x.qty,0);
-    return `<section class="card stk-sec"><div class="stk-sh"><h3>${esc(cat)} ${ln}</h3><span class="mut">${cRows.length} ${cRows.length===1?"modelo":"modelos"} · ${uSum} un.</span></div><div class="scroll"><table><tr><th>Nº</th><th>Peça</th><th>Cor / estampa</th><th><button type="button" class="th-sort${stSort?" on":""}" data-stsort title="${stSort==="asc"?"Menor para maior tamanho (clique para inverter)":stSort==="desc"?"Maior para menor tamanho (clique para padrão)":"Ordenar por tamanho"}">Tam. <span aria-hidden="true">${stSort==="asc"?"▲":stSort==="desc"?"▼":"⇅"}</span></button></th><th>Qtde</th><th>Aluguel</th><th>Valor obj.</th><th>Fornecedor</th><th></th></tr>${cRows.map(x=>`<tr><td>${x.cod!=null?x.cod:'<span class="mut">—</span>'}</td><td class="td-wrap"><b>${esc(x.nome)}</b></td><td class="td-wrap"><span class="dotc" style="background:${x.hex||"#999"};display:inline-block;vertical-align:-3px;margin-right:6px"></span>${esc(cr(x))}</td><td>${esc(x.tam)}</td><td>${x.qty}${uso(x.id)?` <span class="mut">(${uso(x.id)} uso)</span>`:""}</td><td>${brl(x.preco)}</td><td>${brl(x.obj||0)}</td><td class="td-wrap">${esc(x.forn||"—")}</td><td>${IS_ADMIN?`<button class="btn ghost act" data-a="${x.id}" data-k="s">Ações ▾</button>`:`<button class="btn ghost xs" data-sh="${x.id}" type="button">Ajustes</button>`}</td></tr>`).join("")}</table></div></section>`;
+    return `<section class="card stk-sec"><div class="stk-sh"><h3>${esc(cat)} ${ln}</h3><span class="mut">${cRows.length} ${cRows.length===1?"modelo":"modelos"} · ${uSum} un.</span></div><div class="scroll"><table><tr><th>Nº</th><th>Peça</th><th>Cor / estampa</th><th><button type="button" class="th-sort${stSort?" on":""}" data-stsort title="${stSort==="asc"?"Menor para maior tamanho (clique para inverter)":stSort==="desc"?"Maior para menor tamanho (clique para padrão)":"Ordenar por tamanho"}">Tam. <span aria-hidden="true">${stSort==="asc"?"▲":stSort==="desc"?"▼":"⇅"}</span></button></th><th>Qtde</th><th>Aluguel</th><th>Fornecedor</th><th></th></tr>${cRows.map(x=>`<tr><td>${x.cod!=null?x.cod:'<span class="mut">—</span>'}</td><td class="td-wrap"><b>${esc(x.nome)}</b></td><td class="td-wrap"><span class="dotc" style="background:${x.hex||"#999"};display:inline-block;vertical-align:-3px;margin-right:6px"></span>${esc(cr(x))}</td><td>${esc(x.tam)}</td><td>${x.qty}${uso(x.id)?` <span class="mut">(${uso(x.id)} uso)</span>`:""}</td><td>${brl(x.preco)}</td><td class="td-wrap">${esc(x.forn||"—")}</td><td>${IS_ADMIN?`<button class="btn ghost act" data-a="${x.id}" data-k="s">Ações ▾</button>`:`<button class="btn ghost xs" data-sh="${x.id}" type="button">Ajustes</button>`}</td></tr>`).join("")}</table></div></section>`;
   }).join("");
   return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lRows.length} ${lRows.length===1?"peça":"peças"} · ${lRows.reduce((a,x)=>a+x.qty,0)} unidades</span></div>${secs}</div>`;
 }).join("");
@@ -969,14 +978,14 @@ function getTbl(k){
 const itPlain=r=>r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(s=>`${s.nome} nº ${s.cod}`).join(" + ")||"—";
 const chkTxt=r=>["out","in"].map(x=>{const p=phs(r,x);return p?`${x==="out"?"Ret.":"Dev."} ${p.ok}/${p.it.length}`:""}).filter(Boolean).join(" · ")||"—";
 if(k==="list"){
-  const rows=listRows(),tot=sm(rows.map(r=>+r.total)),pg=sm(rows.map(r=>Math.min(+r.pago,+r.total))),byL={all:"Todas as datas",evento:"Evento",retirada:"Retirada",devolucao:"Devolução",criada:"Venda"}[LF.by];
-  return{title:"Relatório de Locações",file:"locacoes-filtradas",meta:[`Filtro de data (${byL}): ${fLbl(LF)}`,`Status: ${sf||"Todos"}`,`Busca: ${cq||"Nenhuma"}`],kpis:[{l:"Locações",v:rows.length},{l:"Valor total",v:brl(tot)},{l:"Recebido",v:brl(pg),cls:"ok"},{l:"A receber",v:brl(Math.max(0,tot-pg)),cls:tot>pg?"bad":""}],head:["Nº","Cliente","Atendente","Retirada","Horário","Evento","Devolução","Peças","Ajustes","Status","Conferência","Total","Pago","Falta"],body:rows.map(r=>["#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",fd(r.retirada),fh(r.retHora)||"—",fd(r.evento),fd(r.devolucao),itPlain(r),ajPlain(r.aj).join("; ")||"—",stl(r)[0],chkTxt(r),brl(r.total),brl(r.pago),brl(Math.max(0,r.total-r.pago))]),numCols:[11,12,13]};
+  const rows=listRows(),tot=sm(rows.map(r=>+r.total)),pg=sm(rows.map(r=>Math.min(+r.pago,+r.total))),byL={all:"Todas as datas",evento:"Evento",retirada:"Retirada",devolucao:"Devolução",criada:"Aluguel"}[LF.by];
+  return{title:"Relatório de Locações",file:"locacoes-filtradas",meta:[`Filtro de data (${byL}): ${fLbl(LF)}`,`Status: ${sf||"Todos"}`,`Busca: ${cq||"Nenhuma"}`],kpis:[{l:"Locações",v:rows.length},{l:"Valor total",v:brl(tot)},{l:"Recebido",v:brl(pg),cls:"ok"},{l:"A receber",v:brl(Math.max(0,tot-pg)),cls:tot>pg?"bad":""}],head:["Nº","Cliente","Atendente","Aluguel","Retirada","Horário Ret.","Evento","Devolução","Horário Dev.","Peças","Ajustes","Status","Conferência","Total","Pago","Falta"],body:rows.map(r=>["#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",fd(r.criada)+(r.criadaHora?" "+fh(r.criadaHora):""),fd(r.retirada),fh(r.retHora)||"—",fd(r.evento),fd(r.devolucao),fh(r.devHora)||"—",itPlain(r),ajPlain(r.aj).join("; ")||"—",stl(r)[0],chkTxt(r),brl(r.total),brl(r.pago),brl(Math.max(0,r.total-r.pago))]),numCols:[13,14,15]};
 }
 if(k==="sales"){
   const q0=SVP.q.trim().toLowerCase();let rows=RENT.filter(r=>saleIn(r,SVP));
   if(q0)rows=rows.filter(r=>(r.id+" "+(r.atend||"")+" "+(C(r.cid)?C(r.cid).nome+" "+C(r.cid).tel:"")).toLowerCase().includes(q0));
   rows.sort((a,b)=>b.criada.localeCompare(a.criada)||b.id-a.id);const S=svSum(rows);
-  return{title:"Relatório de Vendas Realizadas",file:"vendas-realizadas",meta:[`Período: ${fLbl(SVP)}`,`Busca: ${SVP.q||"Nenhuma"}`],kpis:[{l:"Vendas",v:S.n},{l:"Total vendido",v:brl(S.t)},{l:"Recebido",v:brl(S.p),cls:"ok"},{l:"A receber",v:brl(Math.max(0,S.t-S.p)),cls:S.t>S.p?"bad":""}],head:["Data venda","Nº","Cliente","Atendente","Peças","Total","Pago","Falta pagar","Pagamento"],body:rows.map(r=>[fd(r.criada),"#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",itPlain(r),brl(r.total),brl(r.pago),r.total-r.pago>0?brl(r.total-r.pago):"Quitado",r.pagto||"—"]),numCols:[5,6,7]};
+  return{title:"Relatório de Vendas Realizadas",file:"vendas-realizadas",meta:[`Período: ${fLbl(SVP)}`,`Busca: ${SVP.q||"Nenhuma"}`],kpis:[{l:"Vendas",v:S.n},{l:"Total vendido",v:brl(S.t)},{l:"Recebido",v:brl(S.p),cls:"ok"},{l:"A receber",v:brl(Math.max(0,S.t-S.p)),cls:S.t>S.p?"bad":""}],head:["Data do aluguel","Nº","Cliente","Atendente","Peças","Total","Pago","Falta pagar","Pagamento"],body:rows.map(r=>[fd(r.criada)+(r.criadaHora?" "+fh(r.criadaHora):""),"#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",itPlain(r),brl(r.total),brl(r.pago),r.total-r.pago>0?brl(r.total-r.pago):"Quitado",r.pagto||"—"]),numCols:[5,6,7]};
 } if(k==="sched"){
   const {ret,dev,all}=schedBase(),rows=SCP.tipo==="ret"?ret:SCP.tipo==="dev"?dev:all;
   const ttl=SCP.tipo==="ret"?"Retiradas Programadas":SCP.tipo==="dev"?"Devoluções Programadas":"Retiradas e Devoluções Programadas";
@@ -998,7 +1007,7 @@ if(k==="ponto"){
 }
 if(k==="stock"){
   const rows=stockRows(),uso=id=>RENT.filter(r=>r.itens.includes(id)&&r.st!=="devolvido").length;
-  return{title:"Relatório de Estoque",file:"estoque-pecas",meta:[`Linha: ${stlF==="all"?"Adulto e Infantil":stlF}`,`Categoria: ${stc||"Todas"}`,`Tamanho: ${stsz||"Todos"}`,`Busca: ${stq||"Nenhuma"}`],kpis:[{l:"Peças/modelos",v:rows.length},{l:"Total de unidades",v:sm(rows.map(x=>x.qty))},{l:"Em uso",v:sm(rows.map(x=>uso(x.id)))}],head:["Código","Linha","Peça","Cor / estampa","Tamanho","Qtde","Em uso","Aluguel","Valor objeto","Fornecedor"],body:rows.map(x=>[x.cod??"—",x.linha||"Adulto",x.nome,cr(x),x.tam,x.qty,uso(x.id),brl(x.preco),brl(x.obj||0),x.forn||"—"]),numCols:[0,5,6,7,8]};
+  return{title:"Relatório de Estoque",file:"estoque-pecas",meta:[`Linha: ${stlF==="all"?"Adulto e Infantil":stlF}`,`Categoria: ${stc||"Todas"}`,`Tamanho: ${stsz||"Todos"}`,`Busca: ${stq||"Nenhuma"}`],kpis:[{l:"Peças/modelos",v:rows.length},{l:"Total de unidades",v:sm(rows.map(x=>x.qty))},{l:"Em uso",v:sm(rows.map(x=>uso(x.id)))}],head:["Código","Linha","Peça","Cor / estampa","Tamanho","Qtde","Em uso","Aluguel","Fornecedor"],body:rows.map(x=>[x.cod??"—",x.linha||"Adulto",x.nome,cr(x),x.tam,x.qty,uso(x.id),brl(x.preco),x.forn||"—"]),numCols:[0,5,6,7]};
 }
 const rows=reqRows();
 return{title:"Relatório de Solicitações e Avisos",file:"solicitacoes-e-avisos",meta:[`Exibição: ${reqScope==="solicitacao"?"Somente Solicitações":reqScope==="aviso"?"Somente Avisos":"Solicitações e avisos"}`,`Status: ${rqs||"Todos"}`,`Busca: ${rq||"Nenhuma"}`],kpis:[{l:"Registros",v:rows.length},{l:"Urgentes",v:rows.filter(x=>x.urgente).length,cls:rows.some(x=>x.urgente)?"bad":""},{l:"Solicitações",v:rows.filter(x=>x.kind!=="aviso").length},{l:"Avisos",v:rows.filter(x=>x.kind==="aviso").length}],head:["Nº","Registro","Prioridade","Emissão","Origem","Cliente","Telefone","Contrato","Tipo / Ação","Descrição","Qtde","Prazo","Status","Observações"],body:rows.map(x=>{const c=x.quem?C(x.quem):null,r=reqRent(x);return["#"+x.id,x.kind==="aviso"?"Aviso":"Solicitação",x.urgente?"URGENTE":"Normal",fd(x.em),x.quem?"Cliente":"Loja (uso interno)",c?c.nome:(x.quem?"Cliente removido":"—"),c?(c.tel||"—"):"—",r?"#"+r.id:"—",x.cat,x.desc,x.kind==="aviso"?"—":x.qtd,fd(x.prazo),x.st,x.obs||"—"]}),numCols:[10]};
@@ -1167,7 +1176,7 @@ document.querySelectorAll("[data-x]").forEach(b=>b.onclick=e=>{
   if(!r||!row)return draw();
   const old=document.querySelector(`tr[data-exrow="${id}"]`);if(old)old.remove();
   const tr=document.createElement("tr");tr.className="exp-row";tr.dataset.exrow=String(id);
-  tr.innerHTML=`<td colspan="12" style="padding:0;white-space:normal"><div class="exp-anim"><div class="exp-in">${panel(r)}</div></div></td>`;
+  tr.innerHTML=`<td colspan="11" style="padding:0;white-space:normal"><div class="exp-anim"><div class="exp-in">${panel(r)}</div></div></td>`;
   row.after(tr);
   bind();
   requestAnimationFrame(()=>requestAnimationFrame(()=>{const a=tr.querySelector(".exp-anim");if(a)a.classList.add("open")}));
@@ -1455,10 +1464,12 @@ if(dup){
 const created=await API.createClient({nome:n,cpf,rg,nasc,tel,email,cep,end,numero,bairro,cidade});
 D.cli={...created};D.cliOk=true;CLIENTS.push({...created});D.novo=false;D.nc={};D.ncDup=null;D.ncErr="";wcq="";
 show("Cliente cadastrado — siga com a locação",null,"ok")}));
-const setDt=(who,val)=>{if(who==="ev"){D.evento=val;if(val){D.retirada=prevBiz(val);D.devolucao=nextBiz(val)}}else if(who==="rt"){D.retirada=val}else{D.devolucao=val}const k=rv();const lbl={ev:"evento",rt:"retirada",dv:"devolução"}[who];if(val&&isSun(val))show("Atenção: "+lbl+" marcada para um domingo (a loja pode não funcionar)"+(k?" · "+k+" item(ns) com conflito de data":""));else k?show("Atenção: "+k+" item(ns) com conflito de data"):draw()};
-[["ev","evento"],["rt","retirada"],["dv","devolucao"]].forEach(([id,prop])=>{const el=$("#"+id);if(!el)return;el.oninput=()=>{el.value=maskDT(el.value);const iso=brToIso(el.value);if(iso)setDt(id,iso);else if(el.value===""){D[prop]="";if(id==="ev"){D.retirada="";D.devolucao=""}draw()}};el.onblur=()=>{if(el.value&&!brToIso(el.value)){show("Data inválida: use o formato dd/mm/aaaa");el.value=D[prop]?fd(D[prop]):""}}});
+const setDt=(who,val)=>{if(who==="cr"){D.criada=val||TODAY;return draw()}if(who==="ev"){D.evento=val;if(val){D.retirada=prevBiz(val);D.devolucao=nextBiz(val)}}else if(who==="rt"){D.retirada=val}else{D.devolucao=val}const k=rv();const lbl={ev:"evento",rt:"retirada",dv:"devolução"}[who];if(val&&isSun(val))show("Atenção: "+lbl+" marcada para um domingo (a loja pode não funcionar)"+(k?" · "+k+" item(ns) com conflito de data":""));else k?show("Atenção: "+k+" item(ns) com conflito de data"):draw()};
+[["cr","criada"],["ev","evento"],["rt","retirada"],["dv","devolucao"]].forEach(([id,prop])=>{const el=$("#"+id);if(!el)return;el.oninput=()=>{el.value=maskDT(el.value);const iso=brToIso(el.value);if(iso)setDt(id,iso);else if(el.value===""){D[prop]="";if(id==="ev"){D.retirada="";D.devolucao=""}draw()}};el.onblur=()=>{if(el.value&&!brToIso(el.value)){show("Data inválida: use o formato dd/mm/aaaa");el.value=D[prop]?fd(D[prop]):""}}});
 document.querySelectorAll("[data-dtp]").forEach(p=>{p.onclick=()=>{try{p.showPicker&&p.showPicker()}catch(_){}};p.onchange=()=>{setDt(p.dataset.dtp,p.value)}});
+const crh=$("#crh");if(crh){crh.oninput=()=>{D.criadaHora=crh.value};crh.onchange=()=>{D.criadaHora=crh.value;draw()}}
 const rth=$("#rth");if(rth){rth.oninput=()=>{D.retHora=rth.value};rth.onchange=()=>{D.retHora=rth.value;draw()}}
+const dvh=$("#dvh");if(dvh){dvh.oninput=()=>{D.devHora=dvh.value};dvh.onchange=()=>{D.devHora=dvh.value;draw()}}
 const itlI=$("#itlinha");if(itlI)itlI.onchange=()=>{itLinha=itlI.value;sz="";draw()};
 on("[data-t]",e=>{tab=e.dataset.t;gtab="all";sz="";q="";draw()});
 on("[data-gt]",e=>{gtab=e.dataset.gt;sz="";draw()});
@@ -1468,11 +1479,11 @@ on("[data-i]",e=>{const id=e.dataset.i;D.itens=D.itens.includes(id)?D.itens.filt
 on("#qatog",()=>{QADD.open=!QADD.open;if(QADD.open){QADD.cat=tab;QADD.modelo=(tab==="Gravata"&&gtab==="borb")?"Borboleta":"";QADD.hex="#c9a24d";QADD.err=""}draw()});
 on("#qacan",()=>{QADD.open=false;QADD.err="";draw()});
 document.querySelectorAll("[data-qa]").forEach(i=>{const k=i.dataset.qa;if(k==="cat")i.onchange=()=>{QADD.cat=i.value;draw()};else{i.oninput=()=>{QADD[k]=i.value;if(k==="cor"&&COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}};if(k==="cor")i.onchange=()=>{if(COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}}}});
-on("#qasave",()=>busyRun("#qasave",async()=>{const cat=QADD.cat||tab,linha=QADD.linha||"Adulto",mod=QADD.modelo.trim(),cor=QADD.cor.trim(),tam=QADD.tam.trim(),preco=parseFloat(QADD.preco),obj=DEF_OBJ[cat]||0;
+on("#qasave",()=>busyRun("#qasave",async()=>{const cat=QADD.cat||tab,linha=QADD.linha||"Adulto",mod=QADD.modelo.trim(),cor=QADD.cor.trim(),tam=QADD.tam.trim(),preco=parseFloat(QADD.preco);
 if(!cor){QADD.err="Informe a cor da peça.";return draw()}
 if(!tam){QADD.err="Informe o tamanho (ex.: Único, M, 50).";return draw()}
 if(QADD.preco===""||!(preco>=0)){QADD.err="Informe o valor do aluguel.";return draw()}
-const created=await API.createStock({linha,cat,modelo:mod,tam,preco,obj,cor,qty:1,forn:"Cadastro rápido",est:"Liso",hex:QADD.hex||COLORS[cor]||"#c9a24d",cod:null});
+const created=await API.createStock({linha,cat,modelo:mod,tam,preco,cor,qty:1,forn:"Cadastro rápido",est:"Liso",hex:QADD.hex||COLORS[cor]||"#c9a24d",cod:null});
 STOCK.push(created);D.itens=[...D.itens,created.id];tab=cat;if(cat==="Gravata")gtab=isBorb(created)?"borb":"norm";
 await addNotif({tipo:"estoque",titulo:"Peça inserida na locação",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:Number(created.id)});
 QADD={open:false,auth:false,linha:"Adulto",cat,modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
@@ -1487,7 +1498,7 @@ document.querySelectorAll("[data-aj]").forEach(i=>i.oninput=()=>{const k=i.datas
 on("[data-ajs]",e=>{D.aj[e.dataset.ajs]=e.dataset.v;draw()});
 const tmi=$("#tm");if(tmi)tmi.onchange=()=>{D.tm=tmi.value;draw()};
 on("#tmr",()=>{D.tm="";draw()});
-on("#fin",()=>busyRun("#fin",async()=>{if([D.evento,D.retirada,D.devolucao].some(d=>!d||+d.slice(0,4)<1900)){show("Confira as datas: o ano parece incorreto");return}
+on("#fin",()=>busyRun("#fin",async()=>{if([D.criada,D.evento,D.retirada,D.devolucao].some(d=>!d||+d.slice(0,4)<1900)){show("Confira as datas: o ano parece incorreto");return}
 const n=(D.cli.nome||"").trim();if(!n||n.split(/\s+/).length<2){show("Nome completo obrigatório (nome e sobrenome)");return}
 const cpfd=(D.cli.cpf||"").replace(/\D/g,"");if(cpfd.length!==11){show("CPF do cliente obrigatório: informe os 11 números");return}
 const teld=(D.cli.tel||"").replace(/\D/g,"");if(teld.length<10){show("Telefone do cliente obrigatório: informe DDD + número");return}
@@ -1501,10 +1512,10 @@ if(dupCli){show(`Já existe outro cliente cadastrado no sistema com esses dados 
 const savedCli=await API.updateClient(D.cli.id,{...D.cli,nome:n,cpf:D.cli.cpf.trim(),tel:D.cli.tel.trim(),email,end,numero:(D.cli.numero||"").trim()});
 const cc=C(D.cli.id);if(cc)Object.assign(cc,savedCli);
 const t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),L=D.pgs.map((p,i)=>({m:p.m,v:+ef[i].toFixed(2),d:p.d||TODAY,n:p.m==="Crédito"?(+p.n||1):1})).filter(p=>p.v>0);
-const curR=D.edit?RENT.find(x=>x.id===D.edit):null,tempR={aj:D.aj,ajHist:curR&&curR.ajHist?[...curR.ajHist]:[],criada:curR?curR.criada:TODAY};
+const curR=D.edit?RENT.find(x=>x.id===D.edit):null,tempR={aj:D.aj,ajHist:curR&&curR.ajHist?[...curR.ajHist]:[],criada:D.criada||TODAY};
 recAjHist(tempR,D.atdNome||"Atendente");
 const adjDesc=ajPlain(D.aj).join(" · "),its=D.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),adjStock=its.find(s=>s.cat==="Terno")||its[0];
-const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,criada:tempR.criada,itens:D.itens,base:soma(D.itens),total:t,pago:pg,aj:D.aj,ajHist:tempR.ajHist,atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
+const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,devHora:D.devHora||"",criada:tempR.criada,criadaHora:D.criadaHora||"",itens:D.itens,base:soma(D.itens),total:t,pago:pg,aj:D.aj,ajHist:tempR.ajHist,atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
 const res=await API.saveRental(D.edit,dados,L,adjDesc,adjStock?adjStock.id:null,prevBiz(D.retirada));
 applyAllAdjs(res.allAdjs);
 if(D.edit){await addNotif({tipo:"edicao",titulo:`Locação editada #${res.rental.id}`,detalhe:`${D.cli.nome} · Evento ${fd(D.evento)} · ${brl(t)}`,autor:D.atdNome||(IS_ADMIN?"Administração":"Atendimento"),refId:res.rental.id});const idx=RENT.findIndex(x=>x.id===D.edit);if(idx>=0)RENT[idx]=res.rental;view=back||"list";D=blank();show("Locação atualizada")}
@@ -1716,7 +1727,7 @@ const fmtKB=n=>n<1024?n+" B":n<1048576?(n/1024).toFixed(1).replace(".",",")+" KB
 function exportCSV(k){
 const nmC=id=>{const c=CLIENTS.find(x=>x.id===id);return c?c.nome:""},it=r=>(r.itens||[]).map(i=>{const p=STOCK.find(x=>x.id===i);return p?`${p.nome} nº ${p.cod} ${p.cor} ${p.tam}`:i}).join(" + ");
 let cab,lin,nome;
-if(k==="loc"){nome="locacoes";cab=["Nº","Cliente","Atendente","Evento","Retirada","Horário Retirada","Devolução","Itens","Total","Pago","Falta","Status","Contrato assinado"];lin=RENT.map(r=>[r.id,nmC(r.cid),r.atend||"",r.evento,r.retirada,r.retHora||"",r.devolucao,it(r),r.total,r.pago,Math.max(0,(r.total||0)-(r.pago||0)),r.st,r.assin?"Sim":"Não"])}
+if(k==="loc"){nome="locacoes";cab=["Nº","Cliente","Atendente","Data do aluguel","Horário do aluguel","Evento","Retirada","Horário Retirada","Devolução","Horário Devolução","Itens","Total","Pago","Falta","Status","Contrato assinado"];lin=RENT.map(r=>[r.id,nmC(r.cid),r.atend||"",r.criada||"",r.criadaHora||"",r.evento,r.retirada,r.retHora||"",r.devolucao,r.devHora||"",it(r),r.total,r.pago,Math.max(0,(r.total||0)-(r.pago||0)),r.st,r.assin?"Sim":"Não"])}
 else if(k==="pag"){nome="pagamentos";cab=["Locação","Cliente","Forma","Valor","Data","Parcelas"];lin=RENT.flatMap(r=>pgsOf(r).map(p=>[r.id,nmC(r.cid),p.m,p.v,p.d||"",p.n||1]))}
 else{const arr=k==="cli"?CLIENTS:STOCK;nome=k==="cli"?"clientes":"estoque";cab=[...new Set(arr.flatMap(o=>Object.keys(o).filter(x=>o[x]===null||typeof o[x]!=="object")))];lin=arr.map(o=>cab.map(x=>o[x]))}
 const cel=v=>{v=v==null?"":String(v);if(/^[=+@]/.test(v)||/^-[^0-9]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
