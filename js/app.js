@@ -982,7 +982,7 @@ return `<div class="${isDup?"c2-copy c2-dup":"paper c2-copy"}${densCls}"${isDup?
       <thead><tr><th>CÓD.</th><th>ITEM</th><th class="num">VALOR</th></tr></thead>
       <tbody>
         ${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} · ${esc(s.tam)} · ${esc(cr(s).toUpperCase())}</td><td class="num">${brl(s.preco)}</td></tr>`).join("")||'<tr><td colspan="3">Nenhum item selecionado</td></tr>'}
-        <tr class="c2-tot"><td colspan="3"><div class="c2-tot-in"><span class="c2-tot-note">${r.total!==baseOf(r)?(r.total<baseOf(r)?`(promocional · desconto de ${brl(baseOf(r)-r.total)})`:`(acréscimo de ${brl(r.total-baseOf(r))})`):"Valor total do contrato"}</span><span class="c2-tot-val"><small>TOTAL</small><b>${brl(r.total)}</b></span></div></td></tr>
+       <tr class="c2-tot"><td colspan="3" class="num"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` <span class="c2-tot-note">(valor promocional)</span>`:""}</td></tr>
       </tbody>
     </table>
     <div class="c2-cols2">
