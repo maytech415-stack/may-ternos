@@ -106,7 +106,7 @@
     obs: r.obs || "",
     prazo: r.prazo || "",
     urgente: !!r.urgente,
-    st: r.st,
+    st: r.st === "Solicitado" ? "Encomendado" : r.st === "Chegou" ? "Solicitação concluída" : r.st,
     em: r.em
   });
 

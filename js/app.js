@@ -551,6 +551,50 @@ return `<div class="tbl-screen"><div class="top"><h1>${ttl}</h1><div class="top-
 <div class="stats"><div class="stat"><span>Retiradas no período</span><b>${ret.length}</b></div><div class="stat"><span>Devoluções no período</span><b>${dev.length}</b></div><div class="stat"><span>Total listado</span><b>${rows.length}</b></div><div class="stat ${pend>0?"bad":""}"><span>A receber (listadas)</span><b>${brl(pend)}</b></div></div>
 <div class="card scroll"><table><thead><tr><th>Tipo</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${rows.map(({tipo,data,hora,r})=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td><span class="pill ${tipo==="ret"?"k-r":"k-d"}">${tipo==="ret"?"Retirada":"Devolução"}</span></td><td>${fd(data)}${hora?`<div class="mut">${esc(fh(hora))}</div>`:""}</td><td>#${r.id}</td><td class="td-wrap"><b>${esc(c.nome||"Cliente removido")}</b><div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${itx(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`}).join("")||'<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada ou devolução programada para este filtro.</td></tr>'}</tbody></table></div></div>${tblReport(getTbl("sched"))}`}
 
+let HDT={kind:"dev_atraso",q:""};
+const daysLate=d=>Math.max(0,Math.round((new Date(TODAY+"T12:00:00")-new Date(d+"T12:00:00"))/86400000));
+function hdetData(k=HDT.kind,qStr=HDT.q){
+  const devAt=RENT.filter(late).sort((a,b)=>a.devolucao.localeCompare(b.devolucao)||a.id-b.id);
+  const retAt=RENT.filter(lateR).sort((a,b)=>a.retirada.localeCompare(b.retirada)||a.id-b.id);
+  const rec=RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001).sort((a,b)=>a.retirada.localeCompare(b.retirada)||a.id-b.id);
+  const base=k==="dev_atraso"?devAt:k==="ret_atraso"?retAt:rec;
+  const q0=normTxt(qStr).trim(),dig=q0.replace(/\D/g,"");
+  const rows=!q0?base:base.filter(r=>{
+    const c=C(r.cid)||{},its=r.itens.map(i=>(STOCK.find(s=>s.id===i)||{}).nome||"").join(" ");
+    const txt=normTxt(r.id+" "+(r.atend||"")+" "+(c.nome||"")+" "+(c.cpf||"")+" "+(c.tel||"")+" "+its);
+    if(txt.includes(q0))return true;
+    return !!(dig&&!/[a-z]/.test(q0)&&((c.cpf||"")+" "+(c.tel||"")+" "+r.id).replace(/\D/g,"").includes(dig));
+  });
+  return{devAt,retAt,rec,rows};
+}
+function hdet(){
+  const{devAt,retAt,rec,rows}=hdetData(),k=HDT.kind;
+  const isDev=k==="dev_atraso",isRet=k==="ret_atraso",isRec=k==="areceber";
+  const ttl=isDev?"Devoluções em atraso":isRet?"Retiradas em atraso":"Valores a receber";
+  const tot=sm(rows.map(r=>+r.total)),pg=sm(rows.map(r=>Math.min(+r.pago,+r.total))),pend=sm(rows.map(r=>Math.max(0,r.total-r.pago)));
+  const maxD=rows.length?Math.max(...rows.map(r=>daysLate(isDev?r.devolucao:r.retirada))):0;
+  const kpis=isRec
+    ?`<div class="stats"><div class="stat"><span>Locações a receber</span><b>${rows.length}</b></div><div class="stat"><span>Total contratado</span><b>${brl(tot)}</b></div><div class="stat"><span>Total já pago</span><b>${brl(pg)}</b></div><div class="stat ${pend>0?"bad":""}"><span>Saldo a receber</span><b>${brl(pend)}</b></div></div>`
+    :`<div class="stats"><div class="stat ${rows.length?"bad":""}"><span>${ttl}</span><b>${rows.length}</b></div><div class="stat ${maxD?"bad":""}"><span>Maior atraso</span><b>${maxD} ${maxD===1?"dia":"dias"}</b></div><div class="stat"><span>Total das locações</span><b>${brl(tot)}</b></div><div class="stat ${pend>0?"bad":""}"><span>A receber (listadas)</span><b>${brl(pend)}</b></div></div>`;
+  const thead=isRec
+    ?`<tr><th>Nº</th><th>Cliente</th><th>Peças</th><th>Retirada</th><th>Evento</th><th>Total</th><th>Pago</th><th>Falta pagar</th><th>Status</th><th></th></tr>`
+    :`<tr><th>Nº</th><th>Cliente</th><th>Peças</th><th>${isDev?"Devolução prevista":"Retirada prevista"}</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th>WhatsApp</th><th></th></tr>`;
+  const tbody=rows.map(r=>{
+    const c=C(r.cid)||{},f=Math.max(0,r.total-r.pago),dt=isDev?r.devolucao:r.retirada,hr=isDev?r.devHora:r.retHora,dAt=daysLate(dt);
+    const cliCell=`<td class="td-wrap">${C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}">${esc(c.nome||"Cliente removido")}</button>`:esc(c.nome||"Cliente removido")}<div class="mut">${esc(c.tel||"—")}</div></td>`;
+    const payCell=`<td>${f>0?`<span class="tag warn">${brl(f)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td>`;
+    if(isRec){
+      return `<tr class="tr" data-id="${r.id}"><td><button class="btn ghost xs" data-id-open="${r.id}" type="button">#${r.id}</button></td>${cliCell}<td class="td-wrap">${itx(r)}</td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.evento)}</td><td>${brl(r.total)}</td><td>${brl(Math.min(r.pago,r.total))}</td>${payCell}<td>${stag(r)}</td><td>${act(r.id)}</td></tr>`;
+    }
+    return `<tr class="tr" data-id="${r.id}"><td><button class="btn ghost xs" data-id-open="${r.id}" type="button">#${r.id}</button></td>${cliCell}<td class="td-wrap">${itx(r)}</td><td>${fd(dt)}${hr?" · "+esc(fh(hr)):""}<div class="mut" style="color:var(--warn)">${dAt} ${dAt===1?"dia":"dias"} de atraso</div></td><td>${fd(r.evento)}</td><td>${stag(r)}</td>${payCell}<td><a class="wa" target="_blank" rel="noopener" href="${wa(c,wmsg(r))}">WhatsApp</a></td><td>${act(r.id)}</td></tr>`;
+  }).join("")||`<tr><td colspan="${isRec?10:9}" class="mut" style="padding:24px">Nenhum registro encontrado.</td></tr>`;
+  return `<div class="tbl-screen"><div class="top"><h1>${ttl}</h1><div class="top-act">${tblBtns("hdet")}<button class="btn ghost" data-go="home">← Hoje</button></div></div>
+<div class="tabs" style="margin:0 0 14px"><button data-hdt="dev_atraso" class="${isDev?"on":""}">Devoluções em atraso (${devAt.length})</button><button data-hdt="ret_atraso" class="${isRet?"on":""}">Retiradas em atraso (${retAt.length})</button><button data-hdt="areceber" class="${isRec?"on":""}">A receber (${rec.length})</button></div>
+<div class="flt" style="margin-bottom:16px"><input id="hdq" placeholder="Buscar por cliente, CPF, telefone, peça, atendente ou nº" value="${esc(HDT.q)}" style="max-width:380px"></div>
+${kpis}
+<div class="card scroll"><table><thead>${thead}</thead><tbody>${tbody}</tbody></table></div></div>${tblReport(getTbl("hdet"))}`;
+}
+
 function home(){
 const tm=add(TODAY,1),w=d=>fd(d)+(d<TODAY?" (atrasada)":d===TODAY?" (hoje)":d===tm?" (amanhã)":"");
 const pre=["prep","ajuste","lavagem","passagem","pronto","externo"],by=(a,b)=>a.localeCompare(b);
@@ -558,7 +602,7 @@ const ret=RENT.filter(r=>pre.includes(r.st)&&r.retirada<=tm).sort((a,b)=>by(a.re
 const dev=RENT.filter(r=>["retirado"].includes(r.st)&&r.devolucao<=tm).sort((a,b)=>by(a.devolucao,b.devolucao));
 const prep=k=>RENT.filter(r=>r.st===k).sort((a,b)=>by(a.retirada,b.retirada));
 const retProg=RENT.filter(r=>r.retirada===TODAY).length,devProg=RENT.filter(r=>r.devolucao===TODAY).length;
-const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><b>${retProg}</b></div><div class="vrow"><span class="mut">${retProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><b>${devProg}</b></div><div class="vrow"><span class="mut">${devProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div><div class="stat ${RENT.some(late)?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${RENT.filter(late).length}</b></div></div><div class="stat ${RENT.some(lateR)?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${RENT.filter(lateR).length}</b></div></div><div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(RENT.reduce((a,r)=>a+(r.st==="cancelado"?0:Math.max(0,r.total-r.pago)),0))}</b></div></div>${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${brl(S.t)}</b></div><div class="vrow"><span class="mut">${S.n} ${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs adm-only" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
+const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><b>${retProg}</b></div><div class="vrow"><span class="mut">${retProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><b>${devProg}</b></div><div class="vrow"><span class="mut">${devProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div>${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="dev_atraso">Ver mais</button></div></div>`)(RENT.filter(late).length)}${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="ret_atraso">Ver mais</button></div></div>`)(RENT.filter(lateR).length)}${(l=>`<div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(sm(l.map(r=>Math.max(0,r.total-r.pago))))}</b></div><div class="vrow"><span class="mut">${l.length} ${l.length===1?"locação":"locações"}</span><button class="btn ghost xs" data-hdgo="areceber">Ver mais</button></div></div>`)(RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001))}${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${brl(S.t)}</b></div><div class="vrow"><span class="mut">${S.n} ${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs adm-only" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
 const tabs=[["prep","Locado"],["ajuste","Ajustes"],["lavagem","Lavagem"],["passagem","Passagem"],["pronto","Prontos"],["externo","Manutenção externa"]];
 return `<div class="top"><h1>Hoje, ${fd(TODAY)}</h1><button class="btn" data-new>Nova locação</button></div>
 ${statsH}<div class="cols"><div class="card"><h2>Retiradas</h2><div class="hs">${ret.map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`)).join("")||'<p class="mut">Nenhuma retirada hoje ou amanhã.</p>'}</div></div>
@@ -1063,6 +1107,16 @@ ${f.err?`<p class="err" role="alert">${f.err}</p>`:""}
 function getTbl(k){
 const itPlain=r=>r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(s=>`${s.nome} nº ${s.cod}`).join(" + ")||"—";
 const chkTxt=r=>["out","in"].map(x=>{const p=phs(r,x);return p?`${x==="out"?"Ret.":"Dev."} ${p.ok}/${p.it.length}`:""}).filter(Boolean).join(" · ")||"—";
+if(k==="hdet"){
+  const{rows}=hdetData(),isDev=HDT.kind==="dev_atraso",isRet=HDT.kind==="ret_atraso",isRec=HDT.kind==="areceber";
+  const ttl=isDev?"Relatório de Devoluções em Atraso":isRet?"Relatório de Retiradas em Atraso":"Relatório de Valores a Receber";
+  const file=isDev?"devolucoes-em-atraso":isRet?"retiradas-em-atraso":"valores-a-receber";
+  const tot=sm(rows.map(r=>+r.total)),pg=sm(rows.map(r=>Math.min(+r.pago,+r.total))),pend=sm(rows.map(r=>Math.max(0,r.total-r.pago)));
+  if(isRec){
+    return{title:ttl,file,meta:[`Data base: ${fd(TODAY)}`,`Busca: ${HDT.q||"Nenhuma"}`],kpis:[{l:"Locações a receber",v:rows.length},{l:"Total contratado",v:brl(tot)},{l:"Pago",v:brl(pg),cls:"ok"},{l:"Saldo a receber",v:brl(pend),cls:pend>0?"bad":""}],head:["Nº","Cliente","Telefone","Peças","Retirada","Evento","Total","Pago","Falta pagar","Status"],body:rows.map(r=>{const c=C(r.cid)||{};return["#"+r.id,c.nome||"—",c.tel||"—",itPlain(r),fd(r.retirada),fd(r.evento),brl(r.total),brl(Math.min(r.pago,r.total)),brl(Math.max(0,r.total-r.pago)),stl(r)[0]]}),numCols:[6,7,8]};
+  }
+  return{title:ttl,file,meta:[`Data base: ${fd(TODAY)}`,`Busca: ${HDT.q||"Nenhuma"}`],kpis:[{l:isDev?"Devoluções em atraso":"Retiradas em atraso",v:rows.length,cls:rows.length?"bad":""},{l:"Total das locações",v:brl(tot)},{l:"A receber",v:brl(pend),cls:pend>0?"bad":""}],head:["Nº","Cliente","Telefone","Peças",isDev?"Devolução prevista":"Retirada prevista","Atraso","Evento","Status","Falta pagar"],body:rows.map(r=>{const c=C(r.cid)||{},dt=isDev?r.devolucao:r.retirada,dAt=daysLate(dt);return["#"+r.id,c.nome||"—",c.tel||"—",itPlain(r),fd(dt),`${dAt} ${dAt===1?"dia":"dias"}`,fd(r.evento),stl(r)[0],r.total-r.pago>0?brl(r.total-r.pago):"Quitado"]}),numCols:[]};
+}
 if(k==="list"){
   const rows=listRows(),tot=sm(rows.map(r=>+r.total)),pg=sm(rows.map(r=>Math.min(+r.pago,+r.total))),byL={all:"Todas as datas",evento:"Evento",retirada:"Retirada",devolucao:"Devolução",criada:"Aluguel"}[LF.by];
   return{title:"Relatório de Locações",file:"locacoes-filtradas",meta:[`Filtro de data (${byL}): ${fLbl(LF)}`,`Status: ${sf||"Todos"}`,`Busca: ${cq||"Nenhuma"}`],kpis:[{l:"Locações",v:rows.length},{l:"Valor total",v:brl(tot)},{l:"Recebido",v:brl(pg),cls:"ok"},{l:"A receber",v:brl(Math.max(0,tot-pg)),cls:tot>pg?"bad":""}],head:["Nº","Cliente","Atendente","Aluguel","Retirada","Horário Ret.","Evento","Devolução","Horário Dev.","Peças","Ajustes","Status","Conferência","Total","Pago","Falta"],body:rows.map(r=>["#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",fd(r.criada)+(r.criadaHora?" "+fh(r.criadaHora):""),fd(r.retirada),fh(r.retHora)||"—",fd(r.evento),fd(r.devolucao),fh(r.devHora)||"—",itPlain(r),ajPlain(r.aj).join("; ")||"—",stl(r)[0],chkTxt(r),brl(r.total),brl(r.pago),brl(Math.max(0,r.total-r.pago))]),numCols:[13,14,15]};
@@ -1146,10 +1200,10 @@ if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sales"||(
 if(ADMV&&view!==ADMV){ADM.until=0;ADMV=null}
 if(view==="dash"||view==="cfg"||view==="pontoadm"){if(!admOK()){const t=view;view=VPREV;adminGate(t)}else{ADM.until=Date.now()+9e5;ADMV=view}}
 if(view!=="dash"&&view!=="cfg"&&view!=="pontoadm")VPREV=view;
-const nv={ponto:"ponto",pontoadm:"ponto",sched:"home",sales:"home",shist:"stock",dash:"dash",home:"home",agenda:"agenda",list:"list",new:"list",contract:"list",clients:"clients",hist:"clients",stock:"stock",sform:"stock",req:"req",cfg:"cfg"}[view];
+const nv={ponto:"ponto",pontoadm:"ponto",sched:"home",hdet:"home",sales:"home",shist:"stock",dash:"dash",home:"home",agenda:"agenda",list:"list",new:"list",contract:"list",clients:"clients",hist:"clients",stock:"stock",sform:"stock",req:"req",cfg:"cfg"}[view];
 document.querySelectorAll("nav [data-v]").forEach(b=>{const on=b.dataset.v===nv;b.classList.toggle("on",on);on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")});
 const m=$("#m");
-const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sales():view==="sched"?sched():view==="dash"?dash():view==="home"?home():view==="agenda"?agenda():view==="list"?list():view==="clients"?clients():view==="hist"?hist():view==="new"?wiz():view==="stock"?stock():view==="shist"?shist():view==="sform"?sform():view==="req"?reqs():view==="cfg"?cfg():contract(RENT.find(r=>r.id===D.open));
+const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sales():view==="sched"?sched():view==="hdet"?hdet():view==="dash"?dash():view==="home"?home():view==="agenda"?agenda():view==="list"?list():view==="clients"?clients():view==="hist"?hist():view==="new"?wiz():view==="stock"?stock():view==="shist"?shist():view==="sform"?sform():view==="req"?reqs():view==="cfg"?cfg():contract(RENT.find(r=>r.id===D.open));
 const curTabK=view==="new"?`${tab}|${gtab}|${itLinha}|${sz}|${corF}|${q}`:"";
 const itBox=$(".items"),itScr=(itBox&&curTabK&&curTabK===itTabK)?itBox.scrollTop:0;
 itTabK=curTabK;
@@ -1472,6 +1526,9 @@ on("[data-svgo]",()=>{if(!IS_ADMIN)return show("Acesso restrito à administraç�
 on("[data-sale]",e=>{back="sales";D={open:+e.dataset.sale};view="contract";draw();window.scrollTo(0,0)});
 const svq=$("#svq");if(svq)svq.oninput=()=>{SVP.q=svq.value;draw()};
 on("[data-scgo]",e=>{SCP={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:TODAY.slice(8,10),tipo:e.dataset.scgo,q:""};view="sched";draw();window.scrollTo(0,0)});
+on("[data-hdgo]",e=>{HDT={kind:e.dataset.hdgo,q:""};view="hdet";draw();window.scrollTo(0,0)});
+on("[data-hdt]",e=>{HDT.kind=e.dataset.hdt;draw()});
+const hdq=$("#hdq");if(hdq)hdq.oninput=()=>{HDT.q=hdq.value;draw()};
 on("[data-sct]",e=>{SCP.tipo=e.dataset.sct;draw()});
 on("#sctoday",()=>{SCP.y=TODAY.slice(0,4);SCP.m=TODAY.slice(5,7);SCP.d=TODAY.slice(8,10);draw()});
 document.querySelectorAll("[data-scf]").forEach(x=>x.onchange=()=>{const p=x.dataset.scf;SCP[p]=x.value;if(p==="m"&&x.value==="00")SCP.d="00";const dim=SCP.m==="00"?31:new Date(+SCP.y,+SCP.m,0).getDate();if(SCP.d!=="00"&&+SCP.d>dim)SCP.d=pad(dim);draw()});
@@ -1901,16 +1958,16 @@ if(view==="contract"){
   on("#praj",()=>doPrint("ajonly","ajustes-"+nmFile));
 }}
 
-const RS=["Pendente","Encomendado","Chegou","Cancelado"];
+const RS=["Pendente","Encomendado","Solicitação concluída","Cancelado"];
 const AS=["A fazer","Em andamento","Em revisão","Concluído"];
 const ACOES=["Ajuste / Costura","Lavagem / Lavanderia","Passagem","Contato com cliente","Conferência de peça","Reposição / Compra","Organização / Estoque","Lembrete interno","Outra ação"];
 let REQ=[],RF=false,rq="",rqs="",rwho=0,rrid=0,reqView="table",reqScope="all",rkind="solicitacao";
 const rwl=()=>rwho?(C(rwho)?C(rwho).nome:""):"Loja (uso interno)";
 const qwho=x=>x.quem?esc(C(x.quem)?C(x.quem).nome:"Cliente removido"):"Loja (uso interno)";
 const reqStatuses=x=>(x&&x.kind==="aviso")?AS:RS;
-const reqStCls=st=>({Chegou:"ok","Concluído":"ok",Encomendado:"inf","Em andamento":"inf","Em revisão":"inf",Cancelado:"warn"}[st]||"");
+const reqStCls=st=>({"Solicitação concluída":"ok","Concluído":"ok",Encomendado:"inf","Em andamento":"inf","Em revisão":"inf",Cancelado:"warn"}[st]||"");
 const reqRentOpts=cid=>{const rs=(cid?RENT.filter(r=>r.cid===cid):RENT).slice().sort((a,b)=>b.id-a.id);const emp=cid?"Nenhuma locação deste cliente":"Nenhuma locação cadastrada";return `<option value="0">${rs.length?(cid?"Nenhuma / automática (mais recente)":"Nenhuma (sem vínculo)"):emp}</option>`+rs.map(r=>`<option value="${r.id}" ${rrid===r.id?"selected":""}>#${r.id}${!cid&&C(r.cid)?" · "+esc(C(r.cid).nome):""} · Evento ${fd(r.evento)}</option>`).join("")};
-const reqMsg=x=>{const c=x.quem?C(x.quem):null,n=c?c.nome.split(" ")[0]:"";if(x.kind==="aviso")return`Olá, ${n}! Sobre: ${x.cat}${x.desc&&x.desc!==x.cat?" — "+x.desc:""}.`;if(x.st==="Chegou")return`Olá, ${n}! A peça solicitada (${x.cat} — ${x.desc}) chegou na loja!`;if(x.st==="Encomendado")return`Olá, ${n}! Sua solicitação (${x.cat} — ${x.desc}) já foi encomendada.`;return`Olá, ${n}! Sobre a sua solicitação (${x.cat} — ${x.desc}).`};
+const reqMsg=x=>{const c=x.quem?C(x.quem):null,n=c?c.nome.split(" ")[0]:"";if(x.kind==="aviso")return`Olá, ${n}! Sobre: ${x.cat}${x.desc&&x.desc!==x.cat?" — "+x.desc:""}.`;if(x.st==="Solicitação concluída")return`Olá, ${n}! A peça solicitada (${x.cat} — ${x.desc}) chegou e sua solicitação foi concluída!`;if(x.st==="Encomendado")return`Olá, ${n}! Sua solicitação (${x.cat} — ${x.desc}) já foi encomendada.`;return`Olá, ${n}! Sobre a sua solicitação (${x.cat} — ${x.desc}).`};
 const reqRent=x=>x.rid?RENT.find(r=>r.id===x.rid):(x.quem?RENT.filter(r=>r.cid===x.quem).sort((a,b)=>b.evento.localeCompare(a.evento)||b.id-a.id)[0]:null);
 const reqActiveRent=x=>{if(!x||!x.rid)return null;const r=RENT.find(z=>z.id===x.rid);return r&&!["cancelado","devolvido"].includes(r.st)?r:null};
 const urgIco=`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>`;
@@ -1946,10 +2003,11 @@ const qaReqModal=()=>`<div class="ov"><div class="mod" role="dialog" aria-modal=
 ${qaReq.err?`<p class="err" role="alert">${esc(qaReq.err)}</p>`:""}
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:18px"><button type="button" class="btn ghost" id="qr-no">Cancelar</button><button type="button" class="btn" id="qr-ok">Salvar solicitação</button></div>
 </div></div>`;
-const reqIsHot=x=>x.urgente&&!["Chegou","Cancelado","Concluído"].includes(x.st);
+const reqIsHot=x=>x.urgente&&!["Solicitação concluída","Cancelado","Concluído"].includes(x.st);
+const reqIsDone=x=>x.st==="Solicitação concluída";
 const reqRows=()=>REQ.filter(x=>(reqScope==="all"||(x.kind||"solicitacao")===reqScope)&&(!rqs||x.st===rqs)&&(!rq||normTxt(qwho(x)+" "+(x.quem&&C(x.quem)?C(x.quem).tel:"")+" "+x.cat+" "+x.desc+" "+x.obs+" #"+x.id).includes(normTxt(rq)))).slice().sort((a,b)=>(reqIsHot(b)?1:0)-(reqIsHot(a)?1:0)||b.id-a.id);
-const reqKanban=(rows,colsList,kKind)=>`<div class="kanban">${colsList.map(st=>{const cols=rows.filter(x=>x.st===st);return`<section class="kcol" data-kdrop="${st}" data-kkind="${kKind}"><div class="kcol-h"><b>${st}</b><span class="tag">${cols.length}</span></div><div class="kcol-body">${cols.map(x=>{const c=x.quem?C(x.quem):null,av=kKind==="aviso",sts=reqStatuses(x);return`<article class="kcard ${av?"kav":""} ${x.urgente?"urg":""}" ${IS_ADMIN?`draggable="true" data-kdrag="${x.id}"`:""}>
-<div class="kcard-top"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${x.id}</b>${urgBadge(x)}</div><button class="btn ghost act" data-a="${x.id}" data-k="r">Ações ▾</button></div>
+const reqKanban=(rows,colsList,kKind)=>`<div class="kanban">${colsList.map(st=>{const cols=rows.filter(x=>x.st===st);return`<section class="kcol" data-kdrop="${st}" data-kkind="${kKind}"><div class="kcol-h"><b>${st}</b><span class="tag">${cols.length}</span></div><div class="kcol-body">${cols.map(x=>{const c=x.quem?C(x.quem):null,av=kKind==="aviso",sts=reqStatuses(x),done=reqIsDone(x);return`<article class="kcard ${av?"kav":""} ${done?"done":x.urgente?"urg":""}" ${IS_ADMIN?`draggable="true" data-kdrag="${x.id}"`:""}>
+<div class="kcard-top"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${x.id}</b>${done?'<span class="done-pill">✓ Finalizada</span>':urgBadge(x)}</div><button class="btn ghost act" data-a="${x.id}" data-k="r">Ações ▾</button></div>
 <div class="kcard-tit">${esc(x.cat)}${x.desc&&x.desc!==x.cat?" — "+esc(x.desc):""}</div>
 <div class="kcard-meta">
   <div><b>${x.quem?"Cliente:":"Origem:"}</b> ${c?`<button type="button" class="cli-link" data-h="${c.id}">${esc(c.nome)}</button>${c.tel?" · "+esc(c.tel):""}`:x.quem?"Cliente removido":"Loja (uso interno)"}${x.rid?` · Contrato #${x.rid}`:""}</div>
@@ -1959,16 +2017,20 @@ const reqKanban=(rows,colsList,kKind)=>`<div class="kanban">${colsList.map(st=>{
 <div class="kcard-foot">${IS_ADMIN?`<select data-rs="${x.id}" aria-label="Status">${sts.map(s=>`<option ${x.st===s?"selected":""}>${s}</option>`).join("")}</select>`:`<span class="tag ${reqStCls(x.st)}">${esc(x.st)}</span>`}${c?`<a class="wa sm" target="_blank" rel="noopener" href="${wa(c,reqMsg(x))}">WhatsApp</a>`:""}</div>
 </article>`}).join("")||'<p class="mut" style="margin:6px 2px">Nenhum item.</p>'}</div></section>`}).join("")}</div>`;
 const reqTable=(rows,av)=>`<div class="card scroll"><table><tr><th>Nº</th><th>Origem</th><th>Cliente</th><th>${av?"Ação / Tarefa":"Peça solicitada"}</th>${av?"":"<th>Qtde</th>"}<th>Prazo</th><th>Status</th><th></th></tr>
-${rows.map(x=>{const c=x.quem?C(x.quem):null,sts=reqStatuses(x);return`<tr class="${x.urgente?"req-urg":""}"><td><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>#${x.id}</span>${urgBadge(x)}</div></td><td><b>${x.quem?"Cliente":"Loja"}</b><div class="mut">${fd(x.em)}${x.rid?` · #${x.rid}`:""}</div></td><td class="td-wrap">${c?`<button type="button" class="cli-link" data-h="${c.id}">${esc(c.nome)}</button><div class="mut">${esc(c.tel||"—")}</div>`:x.quem?`<span class="mut">Cliente removido</span>`:`<span class="mut">—</span>`}</td><td class="td-wrap"><b>${esc(x.cat)}</b>${x.desc&&x.desc!==x.cat?" — "+esc(x.desc):""}${x.obs?`<div class="mut">${esc(x.obs)}</div>`:""}</td>${av?"":`<td>${x.qtd}</td>`}<td>${fd(x.prazo)}</td><td>${IS_ADMIN?`<select data-rs="${x.id}" aria-label="Status" style="min-height:32px;font-size:12.5px">${sts.map(s=>`<option ${x.st===s?"selected":""}>${s}</option>`).join("")}</select>`:`<span class="tag ${reqStCls(x.st)}">${esc(x.st)}</span>`}</td><td><button class="btn ghost act" data-a="${x.id}" data-k="r">Ações ▾</button></td></tr>`}).join("")||`<tr><td colspan="${av?7:8}" class="mut">Nenhum registro encontrado.</td></tr>`}</table></div>`;
+${rows.map(x=>{const c=x.quem?C(x.quem):null,sts=reqStatuses(x),done=reqIsDone(x);return`<tr class="${done?"req-done":x.urgente?"req-urg":""}"><td><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>#${x.id}</span>${done?'<span class="done-pill">✓ Finalizada</span>':urgBadge(x)}</div></td><td><b>${x.quem?"Cliente":"Loja"}</b><div class="mut">${fd(x.em)}${x.rid?` · #${x.rid}`:""}</div></td><td class="td-wrap">${c?`<button type="button" class="cli-link" data-h="${c.id}">${esc(c.nome)}</button><div class="mut">${esc(c.tel||"—")}</div>`:x.quem?`<span class="mut">Cliente removido</span>`:`<span class="mut">—</span>`}</td><td class="td-wrap"><b>${esc(x.cat)}</b>${x.desc&&x.desc!==x.cat?" — "+esc(x.desc):""}${x.obs?`<div class="mut">${esc(x.obs)}</div>`:""}</td>${av?"":`<td>${x.qtd}</td>`}<td>${fd(x.prazo)}</td><td>${IS_ADMIN?`<select data-rs="${x.id}" aria-label="Status" style="min-height:32px;font-size:12.5px">${sts.map(s=>`<option ${x.st===s?"selected":""}>${s}</option>`).join("")}</select>`:`<span class="tag ${reqStCls(x.st)}">${esc(x.st)}</span>`}</td><td><button class="btn ghost act" data-a="${x.id}" data-k="r">Ações ▾</button></td></tr>`}).join("")||`<tr><td colspan="${av?7:8}" class="mut">Nenhum registro encontrado.</td></tr>`}</table></div>`;
 function reqs(){
 const rows=reqRows(),solRows=rows.filter(x=>(x.kind||"solicitacao")!=="aviso"),avRows=rows.filter(x=>x.kind==="aviso");
-const nUrg=REQ.filter(reqIsHot).length,stOpts=reqScope==="aviso"?AS:reqScope==="solicitacao"?RS:[...RS,...AS];
+const solAll=REQ.filter(x=>(x.kind||"solicitacao")!=="aviso"),avAll=REQ.filter(x=>x.kind==="aviso");
+const scopeAll=reqScope==="aviso"?avAll:reqScope==="solicitacao"?solAll:REQ;
+const optL=(arr,list)=>arr.map(s=>`<option value="${esc(s)}" ${rqs===s?"selected":""}>${esc(s)} (${list.filter(x=>x.st===s).length})</option>`).join("");
+const stMenu=reqScope==="aviso"?optL(AS,avAll):reqScope==="solicitacao"?optL(RS,solAll):`<optgroup label="Solicitações">${optL(RS,solAll)}</optgroup><optgroup label="Avisos">${optL(AS,avAll)}</optgroup>`;
+const nUrg=REQ.filter(reqIsHot).length;
 const nPend=REQ.filter(x=>["Pendente","A fazer"].includes(x.st)).length;
 return `<div class="tbl-screen"><div class="top"><h1>Solicitações e avisos</h1><div class="top-act">${tblBtns("req")}<button class="btn" data-rn>+ Novo cadastro</button></div></div>
 <p class="mut" style="margin:-12px 0 16px">Pedidos de peças e avisos/tarefas internas · ${nPend} em aberto${nUrg?` · <span class="urg-pill">${urgIco} ${nUrg} ${nUrg===1?"urgente":"urgentes"}</span>`:""}</p>
 ${RF?rform():""}
 <div class="req-bar">
-  <div class="req-flt"><input id="rq" placeholder="Buscar por cliente, peça, tarefa ou nº" value="${esc(rq)}"><select id="rqscope" aria-label="Tipo de visualização"><option value="all" ${reqScope==="all"?"selected":""}>Solicitações e avisos</option><option value="solicitacao" ${reqScope==="solicitacao"?"selected":""}>Somente Solicitações</option><option value="aviso" ${reqScope==="aviso"?"selected":""}>Somente Avisos</option></select><select id="rqs" aria-label="Filtrar por status"><option value="">Todos os status (${REQ.length})</option>${stOpts.map(s=>`<option ${rqs===s?"selected":""}>${s}</option>`).join("")}</select></div>
+  <div class="req-flt"><input id="rq" placeholder="Buscar por cliente, peça, tarefa ou nº" value="${esc(rq)}"><select id="rqscope" aria-label="Tipo de visualização"><option value="all" ${reqScope==="all"?"selected":""}>Solicitações e avisos</option><option value="solicitacao" ${reqScope==="solicitacao"?"selected":""}>Somente Solicitações</option><option value="aviso" ${reqScope==="aviso"?"selected":""}>Somente Avisos</option></select><select id="rqs" aria-label="Filtrar por status"><option value="">Todos os status (${scopeAll.length})</option>${stMenu}</select></div>
   <div class="view-sw" role="group" aria-label="Modo de visualização">
     <button type="button" data-rqv="table" class="${reqView==="table"?"on":""}" title="Visualizar em tabela" aria-pressed="${reqView==="table"}">${tblIco}<span>Tabela</span></button>
     <button type="button" data-rqv="kanban" class="${reqView==="kanban"?"on":""}" title="Visualizar em Kanban" aria-pressed="${reqView==="kanban"}">${kbnIco}<span>Kanban</span></button>

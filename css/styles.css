@@ -676,8 +676,16 @@ tr.req-urg td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
 .kcol-h{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;border-bottom:3px solid var(--line);background:var(--sf)}
 .kcol[data-kdrop="Encomendado"] .kcol-h,.kcol[data-kdrop="Em andamento"] .kcol-h{border-bottom-color:var(--gold)}
 .kcol[data-kdrop="Em revisão"] .kcol-h{border-bottom-color:#5fc3d6}
-.kcol[data-kdrop="Chegou"] .kcol-h,.kcol[data-kdrop="Concluído"] .kcol-h{border-bottom-color:var(--ok)}
+.kcol[data-kdrop="Solicitação concluída"] .kcol-h,.kcol[data-kdrop="Concluído"] .kcol-h{border-bottom-color:var(--ok)}
 .kcol[data-kdrop="Cancelado"] .kcol-h{border-bottom-color:var(--warn)}
+.kcol[data-kdrop="Solicitação concluída"] .kcol-h{opacity:.75}
+.kcard.done{opacity:.56;filter:grayscale(.45);background:color-mix(in srgb,var(--sf2) 72%,var(--sf));border-style:dashed;box-shadow:none}
+.kcard.done:hover{opacity:.88;filter:none}
+.kcard.done .kcard-tit{color:var(--mut);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--mut) 55%,transparent)}
+.done-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--sf2);color:var(--mut);border:1px solid var(--line);white-space:nowrap}
+tr.req-done td{opacity:.58;background:color-mix(in srgb,var(--sf2) 55%,var(--sf))}
+tr.req-done:hover td{opacity:.88}
+tr.req-done td b{color:var(--mut)}
 .kcol-h b{font-size:13.5px}
 .kcol-body{display:flex;flex-direction:column;gap:10px}
 .kcard{background:var(--sf);border:1px solid var(--line);border-radius:11px;padding:12px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px;transition:border-color .15s,opacity .15s}
