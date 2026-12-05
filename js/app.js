@@ -842,9 +842,6 @@ ${sug.length?`<div class="sug">${sug.map((x,i)=>`<button data-c="${i}"><span>${e
 ${(()=>{const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';return`<section class="card sec"><h2>${dt(2,okD)}Datas</h2>
 <div class="g2" style="margin-bottom:14px">
 <div><label for="cr">Data do aluguel</label><div class="dtbox"><input type="text" id="cr" value="${D.criada?esc(fd(D.criada)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="cr" value="${D.criada||TODAY}" aria-label="Escolher data do aluguel no calendário" tabindex="-1"></div></div>
-<div><label for="crh">Horário do aluguel</label><input type="time" id="crh" value="${esc(D.criadaHora||"")}"></div>
-</div>
-<div class="g2" style="margin-bottom:14px">
 <div><label for="ev">Data do evento</label><div class="dtbox"><input type="text" id="ev" class="${sunEv?"sun-in":""}" value="${D.evento?esc(fd(D.evento)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="ev" value="${D.evento}" aria-label="Escolher data do evento no calendário" tabindex="-1"></div>${sunEv?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
 </div>
 <div class="g2" style="margin-bottom:14px">
@@ -1641,7 +1638,6 @@ show("Cliente cadastrado — siga com a locação",null,"ok")}));
 const setDt=(who,val)=>{if(who==="cr"){D.criada=val||TODAY;return draw()}if(who==="ev"){D.evento=val;if(val){D.retirada=prevBiz(val);D.devolucao=nextBiz(val)}}else if(who==="rt"){D.retirada=val}else{D.devolucao=val}const k=rv();const lbl={ev:"evento",rt:"retirada",dv:"devolução"}[who];if(val&&isSun(val))show("Atenção: "+lbl+" marcada para um domingo (a loja pode não funcionar)"+(k?" · "+k+" item(ns) com conflito de data":""));else k?show("Atenção: "+k+" item(ns) com conflito de data"):draw()};
 [["cr","criada"],["ev","evento"],["rt","retirada"],["dv","devolucao"]].forEach(([id,prop])=>{const el=$("#"+id);if(!el)return;el.oninput=()=>{el.value=maskDT(el.value);const iso=brToIso(el.value);if(iso)setDt(id,iso);else if(el.value===""){D[prop]="";if(id==="ev"){D.retirada="";D.devolucao=""}draw()}};el.onblur=()=>{if(el.value&&!brToIso(el.value)){show("Data inválida: use o formato dd/mm/aaaa");el.value=D[prop]?fd(D[prop]):""}}});
 document.querySelectorAll("[data-dtp]").forEach(p=>{p.onclick=()=>{try{p.showPicker&&p.showPicker()}catch(_){}};p.onchange=()=>{setDt(p.dataset.dtp,p.value)}});
-const crh=$("#crh");if(crh){crh.oninput=()=>{D.criadaHora=crh.value};crh.onchange=()=>{D.criadaHora=crh.value;draw()}}
 const rth=$("#rth");if(rth){rth.oninput=()=>{D.retHora=rth.value};rth.onchange=()=>{D.retHora=rth.value;draw()}}
 const dvh=$("#dvh");if(dvh){dvh.oninput=()=>{D.devHora=dvh.value};dvh.onchange=()=>{D.devHora=dvh.value;draw()}}
 const itlI=$("#itlinha");if(itlI)itlI.onchange=()=>{itLinha=itlI.value;sz="";corF="";draw()};
