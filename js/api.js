@@ -513,6 +513,20 @@
     async deletePonto(id){
       await must(sb.from("time_entries").delete().eq("id", Number(id)));
     },
+    async saveSign(sign){
+      await must(sb.from("app_settings").upsert({
+        chave: "contract_sign",
+        valor: sign,
+        updated_at: new Date().toISOString()
+      }));
+    },
+    async saveContractTpl(tpl){
+      await must(sb.from("app_settings").upsert({
+        chave: "contract_template",
+        valor: tpl,
+        updated_at: new Date().toISOString()
+      }));
+    },
     async saveMsgTpl(tpl){
       await must(sb.from("app_settings").upsert({
         chave: "whatsapp_templates",

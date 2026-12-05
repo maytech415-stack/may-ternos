@@ -982,7 +982,7 @@ return `<div class="${isDup?"c2-copy c2-dup":"paper c2-copy"}${densCls}"${isDup?
       <thead><tr><th>CÓD.</th><th>ITEM</th><th class="num">VALOR</th></tr></thead>
       <tbody>
         ${its.map(s=>`<tr><td>${s.cod!=null?s.cod:"—"}</td><td>${esc(s.nome.toUpperCase())} · ${esc(s.tam)} · ${esc(cr(s).toUpperCase())}</td><td class="num">${brl(s.preco)}</td></tr>`).join("")||'<tr><td colspan="3">Nenhum item selecionado</td></tr>'}
-        <tr class="c2-tot"><td colspan="3" class="num"><b>Total: ${brl(r.total)}</b>${r.total!==baseOf(r)?` <span style="font-weight:400">(promocional; soma ${brl(baseOf(r))})</span>`:""}</td></tr>
+        <tr class="c2-tot"><td colspan="3"><div class="c2-tot-in"><span class="c2-tot-note">${r.total!==baseOf(r)?(r.total<baseOf(r)?`(promocional · desconto de ${brl(baseOf(r)-r.total)})`:`(acréscimo de ${brl(r.total-baseOf(r))})`):"Valor total do contrato"}</span><span class="c2-tot-val"><small>TOTAL</small><b>${brl(r.total)}</b></span></div></td></tr>
       </tbody>
     </table>
     <div class="c2-cols2">
@@ -1014,7 +1014,7 @@ return `<div class="c2-sheet">${contractSingleHtml(r,c,its,t,false)}<div class="
 function tplPreviewHtml(tpl){
 const exCli={nome:"João Carlos Silva",cpf:"123.456.789-00",rg:"2009012345-6 SSP/CE",nasc:"1994-05-18",tel:"(85) 99999-0000",email:"joao@email.com",cidade:"Fortaleza - CE",bairro:"Passaré",end:"Rua Exemplo",numero:"120",cep:"60744-290"};
 const exIts=[{cod:101,nome:"Terno Slim",tam:"50",cor:"Azul marinho",est:"Liso",preco:180},{cod:203,nome:"Camisa social",tam:"M",cor:"Branca",est:"Liso",preco:40}];
-const exR={id:430210,criada:TODAY,criadaHora:"14:30",evento:TODAY,retirada:prevBiz(TODAY),retHora:"17:00",devolucao:nextBiz(TODAY),devHora:"17:00",base:220,total:220,pago:110,pgs:[{m:"Pix",v:"110",d:TODAY,n:1}],atend:"Ana Paula",atendTs:new Date().toISOString()};
+const exR={id:430210,criada:TODAY,criadaHora:"14:30",evento:TODAY,retirada:prevBiz(TODAY),retHora:"17:00",devolucao:nextBiz(TODAY),devHora:"17:00",base:220,total:190,pago:110,pgs:[{m:"Pix",v:"110",d:TODAY,n:1}],atend:"Ana Paula",atendTs:new Date().toISOString()};
 return contractPaperHtml(exR,exCli,exIts,tpl,false)}
 
 function contract(r){
@@ -1540,6 +1540,8 @@ numOnly("#atp");numOnly("#ap0");numOnly("#ap1");numOnly("#ap2");
 on("#atadd",()=>busyRun("#atadd",async()=>{const n=$("#atn").value.trim(),p=$("#atp").value.trim(),er=$("#aterr");if(!n){er.textContent="Informe o nome da atendente.";return}if(!/^\d{4}$/.test(p)){er.textContent="O PIN precisa ter exatamente 4 números.";return}if(ATD.some(a=>a.nome.toLowerCase()===n.toLowerCase())){er.textContent="Já existe uma atendente com esse nome.";return}const created=await API.createAttendant(n,p);ATD.push(created);ATD.sort((a,b)=>a.nome.localeCompare(b.nome));draw();show("Atendente cadastrada")}));
 on("[data-atpin]",async e=>{const a=ATD.find(x=>x.id===e.dataset.atpin),p=await askPin({title:"Editar PIN de "+a.nome,sub:"Digite o novo PIN (4 números)."});if(p){if(p.length!==4){show("O PIN da atendente precisa ter 4 números");return}try{await API.setAttendantPin(a.id,p);show("PIN de "+a.nome+" atualizado")}catch(err){show(err.message)}}});
 on("[data-atdel]",e=>{const a=ATD.find(x=>x.id===e.dataset.atdel);if(!a)return;confirmAdminDelete({title:`Tem certeza que deseja remover a atendente ${a.nome}?`,sub:"Ela não poderá mais bater ponto nem assinar novas locações.",onConfirm:async()=>{await API.deleteAttendant(a.id);const idx=ATD.findIndex(x=>x.id===a.id);if(idx>=0)ATD.splice(idx,1);show("Atendente removida")}})});
+on("[data-cfgtab]",e=>{cfgTab=e.dataset.cfgtab;draw();window.scrollTo(0,0)});
+on("#sgsave",()=>busyRun("#sgsave",async()=>{const rot=(($("#sgl")&&$("#sgl").value)||"").trim()||"MAY TERNOS · Atendente";await API.saveSign({rotulo:rot});SIGN={rotulo:rot};draw();show("Assinatura salva")}));
 on("#admsave",()=>busyRun("#admsave",async()=>{const p0=$("#ap0").value,p1=$("#ap1").value,p2=$("#ap2").value,er=$("#aperr");if(!p0){er.textContent="Informe o PIN atual.";return}if(!/^\d{4,6}$/.test(p1)){er.textContent="O novo PIN precisa ter de 4 a 6 números.";return}if(p1!==p2){er.textContent="A repetição não confere.";return}try{await API.setAdminPin(p0,p1);ADM_DEFAULT=false;draw();show("PIN administração atualizado")}catch(err){er.textContent=err.message||"Erro ao atualizar PIN"}}));
 on("#bkdl",()=>{dlf("backup-may-ternos-"+TODAY+".json",JSON.stringify(bkData(),null,1),"application/json");stor("lastbk",TODAY);show("Backup baixado")});
 on("[data-csv]",e=>exportCSV(e.dataset.csv));
@@ -2186,26 +2188,43 @@ return `<section class="card sec cfg-full"><h2>Armazenamento e backup</h2>
 <div style="display:flex;gap:8px;flex-wrap:wrap">${[["loc","Locações"],["pag","Pagamentos"],["cli","Clientes"],["est","Estoque"]].map(([k,l])=>`<button class="btn ghost" data-csv="${k}">${l}</button>`).join("")}</div>
 <div class="hint" style="margin-top:14px">Restauração de emergência é feita diretamente pelo painel do Supabase para manter a integridade do banco.</div>
 </div></div></section>`}
-function cfg(){return `<div class="top"><h1>Configurações e armazenamento</h1><button class="btn ghost" id="logout">Sair do sistema</button></div>
-<div class="cfg-grid">
-<section class="card sec"><h2>Acesso e administração</h2><p class="mut" style="margin:6px 0 16px">Login atual: <b>${esc(USER_EMAIL)}</b></p>
+let cfgTab="acesso";
+function cfg(){
+const ci=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const tabs=[
+  ["acesso","Acesso e administração",ci('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')],
+  ["atendentes","Atendentes e contrato",ci('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.9.7 3.2 2.5 3.5 5.2"/>')],
+  ["pin","PIN administração"+(ADM_DEFAULT?" ⚠":""),ci('<path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/>')],
+  ["assinatura","Assinatura no contrato",ci('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')],
+  ["contrato","Modelo do contrato (A4)",ci('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>')],
+  ["mensagens","Mensagens automáticas do WhatsApp",ci('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>')],
+  ["backup","Armazenamento e backup",ci('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/>')]
+];
+const curTitle=(tabs.find(t=>t[0]===cfgTab)||tabs[0])[1].replace(" ⚠","");
+const secAcesso=`<section class="card sec"><h2>Acesso e administração</h2><p class="mut" style="margin:6px 0 16px">Login atual: <b>${esc(USER_EMAIL)}</b></p>
 <div class="g2"><div><label for="ce">E-mail de login</label><input id="ce" type="email" value="${esc(USER_EMAIL)}" autocomplete="off"></div>
 <div><label for="cp0">Senha atual (obrigatória)</label><input id="cp0" type="password" autocomplete="current-password"></div>
 <div><label for="cp1">Nova senha</label><input id="cp1" type="password" autocomplete="new-password" placeholder="Em branco = manter"></div>
 <div><label for="cp2">Repetir nova senha</label><input id="cp2" type="password" autocomplete="new-password"></div></div>
 <p class="err" id="cerr" role="alert"></p>
-<div style="margin-top:16px"><button class="btn" id="csave">Salvar alterações</button></div>
-<hr class="cdiv">
-<h3 class="cfg-sub">PIN administração</h3>${ADM_DEFAULT?'<p class="err" style="margin:4px 0 14px">O PIN padrão (0000) ainda está em uso. Troque agora.</p>':'<p class="mut" style="margin:4px 0 14px">Protege o Dashboard, Relatório de Ponto e Configurações. Bloqueia automaticamente ao sair dessas telas.</p>'}
+<div style="margin-top:16px"><button class="btn" id="csave">Salvar alterações</button></div></section>`;
+const secPin=`<section class="card sec"><h2>PIN administração</h2>${ADM_DEFAULT?'<p class="err" style="margin:6px 0 14px">O PIN padrão (0000) ainda está em uso. Troque agora.</p>':'<p class="mut" style="margin:6px 0 14px">Protege o Dashboard, Relatório de Ponto, exclusões e Configurações. Bloqueia automaticamente ao sair dessas telas.</p>'}
 <div class="g2"><div><label for="ap0">PIN atual</label><input id="ap0" type="password" inputmode="numeric" maxlength="6"></div><div></div><div><label for="ap1">Novo PIN (4 a 6 números)</label><input id="ap1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div><div><label for="ap2">Repetir novo PIN</label><input id="ap2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></div></div>
-<p class="err" id="aperr" role="alert"></p><button class="btn" id="admsave" style="margin-top:8px">Salvar PIN</button></section>
-${cfgExtra()}${cfgContract()}${cfgMsgs()}${cfgBackup()}</div>`}
-function cfgExtra(){return `
-<section class="card sec"><h2>Atendentes e contrato</h2><p class="mut" style="margin:6px 0 14px">Cada atendente usa um PIN de 4 números para confirmar o atendimento e bater o ponto.</p>
+<p class="err" id="aperr" role="alert"></p><button class="btn" id="admsave" style="margin-top:8px">Salvar PIN</button></section>`;
+const secAtd=`<section class="card sec"><h2>Atendentes e contrato</h2><p class="mut" style="margin:6px 0 14px">Cada atendente usa um PIN de 4 números para confirmar o atendimento, conferências e bater o ponto.</p>
 ${ATD.map(a=>`<div class="row" style="align-items:center"><b>${esc(a.nome)}</b><span><button class="btn ghost xs" data-atpin="${a.id}">Editar PIN</button> <button class="btn ghost xs" data-atdel="${a.id}">Remover</button></span></div>`).join("")||'<p class="mut">Nenhuma atendente cadastrada.</p>'}
-<div class="g2" style="margin-top:14px"><div><label for="atn">Nome da atendente</label><input id="atn" autocomplete="off"></div><div><label for="atp">PIN (4 números)</label><input id="atp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div></div><p class="err" id="aterr" role="alert"></p><button class="btn" id="atadd" style="margin-top:8px">Cadastrar atendente</button>
-<hr class="cdiv">
-<h3 class="cfg-sub">Assinatura no contrato</h3><p class="mut" style="margin:4px 0 14px">O nome da atendente aparece no contrato como assinado digitalmente. O cliente assina presencialmente.</p><label for="sgl">Texto sob a assinatura da loja</label><input id="sgl" value="${esc(SIGN.rotulo)}" maxlength="60"><div class="sigs" style="grid-template-columns:1fr;gap:0;margin:22px 0 0;max-width:280px"><div style="color:#111;background:#fff;border-radius:6px;padding:8px"><span class="dsg">Ana Paula</span><small class="dsm">Assinado digitalmente em 22/11/2026 às 14:32</small>${esc(SIGN.rotulo)}</div></div><button class="btn" id="sgsave" style="margin-top:14px">Salvar</button></section>`}
+<div class="g2" style="margin-top:14px"><div><label for="atn">Nome da atendente</label><input id="atn" autocomplete="off"></div><div><label for="atp">PIN (4 números)</label><input id="atp" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></div></div><p class="err" id="aterr" role="alert"></p><button class="btn" id="atadd" style="margin-top:8px">Cadastrar atendente</button></section>`;
+const secSign=`<section class="card sec"><h2>Assinatura no contrato</h2><p class="mut" style="margin:6px 0 14px">O nome da atendente aparece no contrato como assinado digitalmente. O cliente assina presencialmente.</p><label for="sgl">Texto sob a assinatura da loja</label><input id="sgl" value="${esc(SIGN.rotulo)}" maxlength="60"><div class="sigs" style="grid-template-columns:1fr;gap:0;margin:22px 0 0;max-width:280px"><div style="color:#111;background:#fff;border-radius:6px;padding:8px"><span class="dsg">Ana Paula</span><small class="dsm">Assinado digitalmente em 22/11/2026 às 14:32</small>${esc(SIGN.rotulo)}</div></div><button class="btn" id="sgsave" style="margin-top:14px">Salvar</button></section>`;
+const body=cfgTab==="atendentes"?secAtd:cfgTab==="pin"?secPin:cfgTab==="assinatura"?secSign:cfgTab==="contrato"?cfgContract():cfgTab==="mensagens"?cfgMsgs():cfgTab==="backup"?cfgBackup():secAcesso;
+return `<div class="cfg-shell">
+<aside class="cfg-side" aria-label="Menu de configurações">
+  <div class="cfg-side-h"><b>Configurações</b><small>Painel administrativo</small></div>
+  <div class="cfg-nav">${tabs.map(([k,l,ic])=>`<button type="button" data-cfgtab="${k}" class="${cfgTab===k?"on":""}">${ic}<span>${esc(l)}</span></button>`).join("")}</div>
+</aside>
+<div class="cfg-main">
+  <div class="top"><div><h1>${esc(curTitle)}</h1><p class="mut" style="margin:4px 0 0">Configurações e armazenamento</p></div><button class="btn ghost" id="logout">Sair do sistema</button></div>
+  ${body}
+</div></div>`}
 function cfgContract(){
 if(!TPL_ED)TPL_ED=cloneTpl(TPL);
 const t=TPL_ED;
