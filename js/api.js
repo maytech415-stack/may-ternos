@@ -335,6 +335,7 @@
         aj_hist: dados.ajHist || [],
         edit_hist: dados.editHist || [],
         attendant_id: dados.atendId ? Number(dados.atendId) : null,
+        attendant_nome: dados.atend || "",
         attended_at: dados.atendTs || null
       };
       let rRow;
