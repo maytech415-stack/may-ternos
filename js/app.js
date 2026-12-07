@@ -15,6 +15,7 @@ const maskTel=v=>{v=v.replace(/\D/g,"").slice(0,11);if(!v)return"";if(v.length<=
 const maskCEP=v=>{v=v.replace(/\D/g,"").slice(0,8);return v.replace(/^(\d{5})(\d)/,"$1-$2")};
 const maskRG=v=>v.replace(/[^0-9A-Za-z\s./-]/g,"").toUpperCase();
 const maskDT=v=>{v=v.replace(/\D/g,"").slice(0,8);return v.replace(/(\d{2})(\d)/,"$1/$2").replace(/(\d{2}\/\d{2})(\d)/,"$1/$2")};
+const brToIso=v=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v||"").trim());if(!m)return"";const d=+m[1],mo=+m[2],y=+m[3];if(y<1900||y>2100||mo<1||mo>12||d<1||d>31)return"";const dt=new Date(y,mo-1,d);return(dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d)?`${y}-${pad(mo)}-${pad(d)}`:""};
 const fullEnd=c=>[c&&c.end,c&&c.numero?"nº "+c.numero:""].filter(Boolean).join(", ");
 let lastCep="";
 async function buscaCEP(cepVal,onFill,focusEl){const d=(cepVal||"").replace(/\D/g,"");if(d.length!==8){lastCep="";return}if(d===lastCep)return;lastCep=d;try{const r=await fetch("https://viacep.com.br/ws/"+d+"/json/");const j=await r.json();if(j.erro)return show("CEP não encontrado");const cid=j.localidade?(j.uf?j.localidade+" - "+j.uf:j.localidade):"";onFill({end:j.logradouro||"",bairro:j.bairro||"",cidade:cid});if(focusEl)setTimeout(()=>focusEl.focus(),40)}catch(_){}}
@@ -820,9 +821,8 @@ function wiz(){
 const c=D.cli,okC=!!c,okD=!!D.evento,okI=D.itens.length>0,okA=D.edit?!!D.atdNome:!!(D.atd&&D.atdNome),t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),over=D.pgs.reduce((s,p)=>s+(p.v!==""?+p.v:0),0)>t+.001;
 const sug=wcq&&!c?CLIENTS.filter(x=>normTxt(x.nome+" "+x.cpf+" "+x.tel).includes(normTxt(wcq))||(wcq.replace(/\D/g,"").length>=3&&((x.cpf||"")+" "+(x.tel||"")).replace(/\D/g,"").includes(wcq.replace(/\D/g,"")))):[];
 const catIts=STOCK.filter(s=>s.cat===tab&&(itLinha==="all"||(s.linha||"Adulto")===itLinha)&&(tab!=="Gravata"||gtab==="all"||(gtab==="borb"?isBorb(s):!isBorb(s))));
-const sizes=sortSizes([...new Set(catIts.map(s=>s.tam))]);
-const colors=[...new Map(catIts.filter(s=>s.cor).map(s=>[normTxt(s.cor),s.cor.trim()])).values()].sort((a,b)=>a.localeCompare(b,"pt-BR"));
-const its=catIts.filter(s=>(!sz||s.tam===sz)&&(!corF||normTxt(s.cor)===normTxt(corF))&&(!q||normTxt(s.nome+" "+s.cor+" "+(s.est||"")+" "+(s.cod!=null?s.cod:"")).includes(normTxt(q))));
+const corQ=normTxt(corF).trim(),szQ=normTxt(sz).trim();
+const its=catIts.filter(s=>(!corQ||normTxt(s.cor+" "+(s.est||"")).includes(corQ))&&(!szQ||normTxt(s.tam).includes(szQ)));
 const dt=(n,ok)=>`<span class="dot ${ok?"done":""}">${ok?"✓":n}</span>`;
 const prevAj=c?lastCliAj(c.id):null;
 const sunEv=!!D.evento&&isSun(D.evento),sunRt=!!D.retirada&&isSun(D.retirada),sunDv=!!D.devolucao&&isSun(D.devolucao);
@@ -841,7 +841,7 @@ ${sug.length?`<div class="sug">${sug.map((x,i)=>`<button data-c="${i}"><span>${e
 
 ${(()=>{const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';return`<section class="card sec"><h2>${dt(2,okD)}Datas</h2>
 <div class="g2" style="margin-bottom:14px">
-<div><label for="cr">Data do aluguel</label><div class="dtbox"><input type="text" id="cr" value="${D.criada?esc(fd(D.criada)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="cr" value="${D.criada||TODAY}" aria-label="Escolher data do aluguel no calendário" tabindex="-1"></div></div>
+<div><label for="cr">Data do aluguel</label><div class="dtbox"><input type="text" id="cr" value="${D.criada?esc(fd(D.criada)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="cr" value="${D.criada||""}" aria-label="Escolher data do aluguel no calendário" tabindex="-1"></div></div>
 <div><label for="ev">Data do evento</label><div class="dtbox"><input type="text" id="ev" class="${sunEv?"sun-in":""}" value="${D.evento?esc(fd(D.evento)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="ev" value="${D.evento}" aria-label="Escolher data do evento no calendário" tabindex="-1"></div>${sunEv?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
 </div>
 <div class="g2" style="margin-bottom:14px">
@@ -857,12 +857,11 @@ ${sunList.length?`<div class="hint warn">⚠ <b>Atenção (${esc(sunList.join(",
 
 <section class="card sec"><h2>${dt(3,okI)}Itens</h2>
 ${!okD?'<p class="mut">Escolha a data do evento para ver o que está disponível.</p>':`
-<div class="flt4">
+${(()=>{const clrSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';return`<div class="flt4">
   <select id="itlinha" aria-label="Linha do traje"><option value="Adulto" ${itLinha==="Adulto"?"selected":""}>Adulto</option><option value="Infantil" ${itLinha==="Infantil"?"selected":""}>Infantil</option><option value="all" ${itLinha==="all"?"selected":""}>Adulto e infantil</option></select>
-  <select id="sz" aria-label="Filtrar por tamanho"><option value="">Todos os tamanhos</option>${sizes.map(s=>`<option ${s===sz?"selected":""}>${esc(s)}</option>`).join("")}</select>
-  <select id="corf" aria-label="Filtrar por cor"><option value="">Todas as cores</option>${colors.map(c=>`<option value="${esc(c)}" ${normTxt(c)===normTxt(corF)?"selected":""}>${esc(c)}</option>`).join("")}</select>
-  <input id="q" placeholder="Buscar por modelo ou cor" value="${esc(q)}">
-</div>
+  <div class="in-box"><input id="corf" type="text" placeholder="Buscar por cor" aria-label="Buscar por cor" value="${esc(corF)}"><button type="button" class="in-clr${corF?" on":""}" id="corclr" aria-label="Limpar busca por cor" title="Limpar">${clrSvg}</button></div>
+  <div class="in-box"><input id="sz" type="text" placeholder="Buscar por tamanho" aria-label="Buscar por tamanho" value="${esc(sz)}"><button type="button" class="in-clr${sz?" on":""}" id="szclr" aria-label="Limpar busca por tamanho" title="Limpar">${clrSvg}</button></div>
+</div>`})()}
 <div class="cat-grid">${CATS().map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${esc(k)}${D.itens.filter(i=>(STOCK.find(s=>s.id===i)||{}).cat===k).length?" ✓":""}</button>`).join("")}</div>
 ${tab==="Gravata"?`<div class="subtabs" role="tablist" aria-label="Tipo de gravata"><button type="button" data-gt="all" class="${gtab==="all"?"on":""}">Todas</button><button type="button" data-gt="norm" class="${gtab==="norm"?"on":""}">Gravatas normais</button><button type="button" data-gt="borb" class="${gtab==="borb"?"on":""}">Gravata borboleta</button></div>`:""}
 <div class="items">${its.map(s=>{const b=busy(s.id),sel=D.itens.includes(s.id),u=usedN(s.id);return `<button class="it ${sel?"sel":""}" data-i="${s.id}"><div class="sw" style="background:${s.hex||"#999"}"></div><b>${esc(s.nome)}</b>${s.linha==="Infantil"?' <span class="tag ok">Infantil</span>':""}<div class="mut">${s.cod!=null?"Nº "+s.cod+" · ":""}${esc(cr(s))} · Tam. ${esc(s.tam)}</div><div>${brl(s.preco)}${b?'<div><span class="tag warn">conflito de data</span></div>':""}${s.qty>1?`<div class="mut">${Math.max(0,s.qty-u)} de ${s.qty} disponíveis</div>`:""}</div></button>`}).join("")||'<p class="mut">Nenhum item com esse filtro.</p>'}</div>
@@ -1635,7 +1634,7 @@ if(dup){
 const created=await API.createClient({nome:n,cpf,rg,nasc,tel,email,cep,end,numero,bairro,cidade});
 D.cli={...created};D.cliOk=true;CLIENTS.push({...created});D.novo=false;D.nc={};D.ncDup=null;D.ncErr="";wcq="";
 show("Cliente cadastrado — siga com a locação",null,"ok")}));
-const setDt=(who,val)=>{if(who==="cr"){D.criada=val||TODAY;return draw()}if(who==="ev"){D.evento=val;if(val){D.retirada=prevBiz(val);D.devolucao=nextBiz(val)}}else if(who==="rt"){D.retirada=val}else{D.devolucao=val}const k=rv();const lbl={ev:"evento",rt:"retirada",dv:"devolução"}[who];if(val&&isSun(val))show("Atenção: "+lbl+" marcada para um domingo (a loja pode não funcionar)"+(k?" · "+k+" item(ns) com conflito de data":""));else k?show("Atenção: "+k+" item(ns) com conflito de data"):draw()};
+const setDt=(who,val)=>{if(who==="cr"){D.criada=val||TODAY;return draw()}if(who==="ev"){D.evento=val;if(val){D.retirada=prevBiz(val);D.devolucao=nextBiz(val)}else{D.retirada="";D.devolucao=""}}else if(who==="rt"){D.retirada=val}else{D.devolucao=val}const k=rv();const lbl={ev:"evento",rt:"retirada",dv:"devolução"}[who];if(val&&isSun(val))show("Atenção: "+lbl+" marcada para um domingo (a loja pode não funcionar)"+(k?" · "+k+" item(ns) com conflito de data":""));else k?show("Atenção: "+k+" item(ns) com conflito de data"):draw()};
 [["cr","criada"],["ev","evento"],["rt","retirada"],["dv","devolucao"]].forEach(([id,prop])=>{const el=$("#"+id);if(!el)return;el.oninput=()=>{el.value=maskDT(el.value);const iso=brToIso(el.value);if(iso)setDt(id,iso);else if(el.value===""){D[prop]="";if(id==="ev"){D.retirada="";D.devolucao=""}draw()}};el.onblur=()=>{if(el.value&&!brToIso(el.value)){show("Data inválida: use o formato dd/mm/aaaa");el.value=D[prop]?fd(D[prop]):""}}});
 document.querySelectorAll("[data-dtp]").forEach(p=>{p.onclick=()=>{try{p.showPicker&&p.showPicker()}catch(_){}};p.onchange=()=>{setDt(p.dataset.dtp,p.value)}});
 const rth=$("#rth");if(rth){rth.oninput=()=>{D.retHora=rth.value};rth.onchange=()=>{D.retHora=rth.value;draw()}}
@@ -1643,9 +1642,10 @@ const dvh=$("#dvh");if(dvh){dvh.oninput=()=>{D.devHora=dvh.value};dvh.onchange=(
 const itlI=$("#itlinha");if(itlI)itlI.onchange=()=>{itLinha=itlI.value;sz="";corF="";draw()};
 on("[data-t]",e=>{tab=e.dataset.t;gtab="all";sz="";corF="";q="";draw()});
 on("[data-gt]",e=>{gtab=e.dataset.gt;sz="";corF="";draw()});
-const qi=$("#q");if(qi)qi.oninput=()=>{q=qi.value;draw()};
-const sel=$("#sz");if(sel)sel.onchange=()=>{sz=sel.value;draw()};
-const corI=$("#corf");if(corI)corI.onchange=()=>{corF=corI.value;draw()};
+const corI=$("#corf");if(corI)corI.oninput=()=>{corF=corI.value;draw()};
+const sel=$("#sz");if(sel)sel.oninput=()=>{sz=sel.value;draw()};
+on("#corclr",()=>{if(corF){corF="";draw()}const el=$("#corf");if(el)el.focus()});
+on("#szclr",()=>{if(sz){sz="";draw()}const el=$("#sz");if(el)el.focus()});
 on("[data-i]",e=>{const id=e.dataset.i;D.itens=D.itens.includes(id)?D.itens.filter(x=>x!==id):[...D.itens,id];draw()});
 on("#qatog",()=>{QADD.open=!QADD.open;if(QADD.open){QADD.cat=tab;QADD.modelo=(tab==="Gravata"&&gtab==="borb")?"Borboleta":"";QADD.hex="#c9a24d";QADD.err=""}draw()});
 on("#qareq",()=>{
