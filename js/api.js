@@ -89,6 +89,7 @@
     aj: r.aj || {},
     ajHist: Array.isArray(r.aj_hist) ? r.aj_hist : [],
     editHist: Array.isArray(r.edit_hist) ? r.edit_hist : [],
+    suitLinks: Array.isArray(r.suit_links) ? r.suit_links : [],
     chk: r.chk && Object.keys(r.chk).length ? r.chk : undefined,
     atend: r.attendant_nome || "",
     atendId: r.attendant_id ? String(r.attendant_id) : "",
@@ -334,6 +335,7 @@
         aj: dados.aj || {},
         aj_hist: dados.ajHist || [],
         edit_hist: dados.editHist || [],
+        suit_links: Array.isArray(dados.suitLinks) ? dados.suitLinks : [],
         attendant_id: dados.atendId ? Number(dados.atendId) : null,
         attendant_nome: dados.atend || "",
         attended_at: dados.atendTs || null

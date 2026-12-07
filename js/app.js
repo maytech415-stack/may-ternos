@@ -16,6 +16,8 @@ const maskCEP=v=>{v=v.replace(/\D/g,"").slice(0,8);return v.replace(/^(\d{5})(\d
 const maskRG=v=>v.replace(/[^0-9A-Za-z\s./-]/g,"").toUpperCase();
 const maskDT=v=>{v=v.replace(/\D/g,"").slice(0,8);return v.replace(/(\d{2})(\d)/,"$1/$2").replace(/(\d{2}\/\d{2})(\d)/,"$1/$2")};
 const brToIso=v=>{const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(v||"").trim());if(!m)return"";const d=+m[1],mo=+m[2],y=+m[3];if(y<1900||y>2100||mo<1||mo>12||d<1||d>31)return"";const dt=new Date(y,mo-1,d);return(dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d)?`${y}-${pad(mo)}-${pad(d)}`:""};
+const maskHM=v=>{v=v.replace(/\D/g,"").slice(0,4);return v.replace(/(\d{2})(\d)/,"$1:$2")};
+const validHM=v=>{const m=/^(\d{2}):(\d{2})$/.exec(String(v||"").trim());if(!m)return"";const h=+m[1],mi=+m[2];return(h>=0&&h<=23&&mi>=0&&mi<=59)?`${pad(h)}:${pad(mi)}`:""};
 const fullEnd=c=>[c&&c.end,c&&c.numero?"nº "+c.numero:""].filter(Boolean).join(", ");
 let lastCep="";
 async function buscaCEP(cepVal,onFill,focusEl){const d=(cepVal||"").replace(/\D/g,"");if(d.length!==8){lastCep="";return}if(d===lastCep)return;lastCep=d;try{const r=await fetch("https://viacep.com.br/ws/"+d+"/json/");const j=await r.json();if(j.erro)return show("CEP não encontrado");const cid=j.localidade?(j.uf?j.localidade+" - "+j.uf:j.localidade):"";onFill({end:j.logradouro||"",bairro:j.bairro||"",cidade:cid});if(focusEl)setTimeout(()=>focusEl.focus(),40)}catch(_){}}
@@ -28,14 +30,14 @@ const FORN=["Confecções Aurora","Moda Fortaleza Atacado","Casa do Alfaiate"];
 let STOCK=[];
 let RENT=[];
 async function busyRun(el,fn){const b=typeof el==="string"?$(el):el;if(b&&b.disabled)return;const old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="Salvando…"}try{return await fn()}catch(e){show(e&&e.message?(window.API&&API.ptErr?API.ptErr(e).message:e.message):"Erro ao comunicar com o servidor")}finally{if(b){b.disabled=false;b.textContent=old}}}
-let toastU=null,toastCls="",tt,pay=null,ajView=null,editView=null,qaReq=null,cEdit=null,hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",corF="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
+let toastU=null,toastCls="",tt,pay=null,ajView=null,editView=null,qaReq=null,cEdit=null,rentView=null,rentTab="cli",rentExp=new Set(),rentScrId=null,rentScrTab="",hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",corF="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
 let LF={by:"all",d:"00",m:"00",y:"00"};
 const normTxt=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const hasCliReq=x=>!!(x&&(x.nome||"").trim().split(/\s+/).length>=2&&(x.cpf||"").replace(/\D/g,"").length===11&&(x.tel||"").replace(/\D/g,"").length>=10&&(x.end||"").trim());
 const findDupCli=(nome,cpfd,teld,exId)=>CLIENTS.find(x=>{if(exId!=null&&x.id===exId)return false;const xCpf=(x.cpf||"").replace(/\D/g,"");if(cpfd&&xCpf&&xCpf===cpfd)return true;const xTel=(x.tel||"").replace(/\D/g,"");return !!(nome&&teld&&xTel===teld&&normTxt(x.nome).trim()===normTxt(nome).trim())});
 const C=id=>CLIENTS.find(x=>x.id===id),nm=r=>esc((C(r.cid)||{}).nome||"Cliente removido"),fn=r=>esc(((C(r.cid)||{}).nome||"—").split(" ")[0]);
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
-const blank=()=>({edit:null,cli:null,cliOk:false,novo:false,nc:{},ncDup:null,ncErr:"",criada:TODAY,criadaHora:nowHM(),evento:"",retirada:"",retHora:"17:00",devolucao:"",devHora:"17:00",itens:[],pgs:[{m:"Pix",v:"",d:TODAY}],tm:"",aj:{},atd:"",atdNome:"",atdTs:"",reqIds:[]});
+const blank=()=>({edit:null,cli:null,cliOk:false,novo:false,nc:{},ncDup:null,ncErr:"",criada:TODAY,criadaHora:nowHM(),evento:"",retirada:"",retHora:"17:00",devolucao:"",devHora:"17:00",itens:[],pgs:[{m:"Pix",v:"",d:TODAY}],tm:"",aj:{},atd:"",atdNome:"",atdTs:"",reqIds:[],suitLinks:[],lkOpen:false,lkQ:"",lkCid:0,lkRid:0,lkSwap:null});
 D=blank();
 const usedN=id=>D.retirada?RENT.filter(r=>r.id!==D.edit&&r.st!=="devolvido"&&r.st!=="cancelado"&&r.itens.includes(id)&&r.retirada<=D.devolucao&&r.devolucao>=D.retirada).length:0;
 const busy=id=>usedN(id)>=STOCK.find(x=>x.id===id).qty;
@@ -133,17 +135,17 @@ if(["retirado"].includes(r.st))return TODAY>r.devolucao?`Olá, ${n}! A devoluç�
 return r.st==="pronto"?`Olá, ${n}! Seu terno está pronto para retirada em ${fd(r.retirada)}${hr}.`:`Olá, ${n}! Sobre a retirada do seu terno em ${fd(r.retirada)}${hr}.`};
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}<b>${nm(r)}</b><div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
-function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}view=v;menu=null;draw();window.scrollTo(0,0)}
-function newR(cli){back=view;D=blank();if(cli)D.cli={...cli};view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
-function goCli(cid){if(!C(cid))return show("Cliente não encontrado");if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
-function openC(id){if(view!=="new")back=view;D={open:id};view="contract";draw();window.scrollTo(0,0)}
-function startEdit(id){const r=RENT.find(x=>x.id===id),aCur=ATD.find(x=>x.id===(r.atendId||""));if(view!=="contract")back=view;
-D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",criada:r.criada||TODAY,criadaHora:r.criadaHora||"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,devHora:r.devHora||"",itens:[...r.itens],pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||(aCur?aCur.nome:""),atdTs:r.atendTs||"",reqIds:[]};
+function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}rentView=null;view=v;menu=null;draw();window.scrollTo(0,0)}
+function newR(cli,preset){back=view;rentView=null;D=blank();if(cli)D.cli={...cli};if(preset){if(Array.isArray(preset.itens))D.itens=[...preset.itens];if(Array.isArray(preset.suitLinks))D.suitLinks=preset.suitLinks.map(l=>({...l}));if(preset.lkOpen)D.lkOpen=true}view="new";tab=(preset&&preset.tab)||"Terno";gtab="all";itLinha=(preset&&preset.linha)||"all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
+function goCli(cid){if(!C(cid))return show("Cliente não encontrado");rentView=null;if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
+function openC(id){if(view!=="new")back=view;rentView=null;D={open:id};view="contract";draw();window.scrollTo(0,0)}
+function startEdit(id){const r=RENT.find(x=>x.id===id),aCur=ATD.find(x=>x.id===(r.atendId||""));rentView=null;if(view!=="contract")back=view;
+D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",criada:r.criada||TODAY,criadaHora:r.criadaHora||"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,devHora:r.devHora||"",itens:[...r.itens],pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||(aCur?aCur.nome:""),atdTs:r.atendTs||"",reqIds:[],suitLinks:Array.isArray(r.suitLinks)?r.suitLinks.map(l=>({...l})):[],lkOpen:!!(r.suitLinks&&r.suitLinks.length),lkQ:"",lkCid:0,lkRid:0,lkSwap:null};
 view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu||del||pay||ajView||editView||qaReq||cEdit||ptEdit||notifModalOpen){menu=null;del=null;pay=null;ajView=null;editView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||ajView||editView||qaReq||cEdit||ptEdit||notifModalOpen){del=null;pay=null;cancelM=null;postModal=null;ajView=null;editView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
 
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -236,7 +238,7 @@ function delRental(id){
   confirmAdminDelete({
     title:`Tem certeza que deseja excluir a locação #${r.id}?`,
     sub:`${(C(r.cid)||{}).nome||"Cliente"} · evento em ${fd(r.evento)}. Essa ação não pode ser desfeita.`,
-    onConfirm:async()=>{await API.deleteRental(r.id);RENT.splice(i,1);REQ.forEach(x=>{if(x.rid===r.id)x.rid=null});purgeAj(r.id);if(view==="contract")view=back||"list";show("Locação excluída")}
+    onConfirm:async()=>{await API.deleteRental(r.id);RENT.splice(i,1);REQ.forEach(x=>{if(x.rid===r.id)x.rid=null});purgeAj(r.id);if(rentView===r.id)rentView=null;if(view==="contract")view=back||"list";show("Locação excluída")}
   });
 }
 function openCancelModal(id){
@@ -672,6 +674,8 @@ const diffRental=(oldR,newD,newL)=>{
   if(Math.abs(Number(oldR.pago)-Number(newD.pago))>0.001||oldPgs!==newPgs)ch.push(`Pagamentos: ${oldPgs} → ${newPgs}`);
   const oAj=ajPlain(oldR.aj).join(" · "),nAj=ajPlain(newD.aj).join(" · ");
   if(oAj!==nAj)ch.push(`Ajustes: ${oAj||"Nenhum"} → ${nAj||"Nenhum"}`);
+  const oLk=(oldR.suitLinks||[]).map(l=>"#"+l.rid).join(", "),nLk=(newD.suitLinks||[]).map(l=>"#"+l.rid).join(", ");
+  if(oLk!==nLk)ch.push(`Vínculos de terno: ${oLk||"Nenhum"} → ${nLk||"Nenhum"}`);
   if((oldR.atend||"")!==(newD.atend||""))ch.push(`Atendente: ${oldR.atend||"—"} → ${newD.atend||"—"}`);
   return ch.length?ch:["Dados revisados e salvos (sem alteração nos campos)"];
 };
@@ -712,12 +716,165 @@ return `<div class="ov"><div class="mod" role="dialog" aria-modal="true" aria-la
 <div><label for="pd">Data</label><input type="date" id="pd" value="${pay.d}"></div></div>
 ${pay.err?`<p class="err">${pay.err}</p>`:""}
 <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:20px"><button class="btn ghost" id="pcan">Cancelar</button><button class="btn" id="pok">Registrar</button></div></div></div>`};
+const mainPieces=r=>{
+  const its=(r.itens||[]).map(i=>STOCK.find(s=>s.id===i)).filter(Boolean);
+  const ternos=its.filter(s=>s.cat==="Terno");
+  if(ternos.length)return{kind:"terno",label:"",items:ternos};
+  const parts=its.filter(s=>s.cat==="Blazer"||s.cat==="Calça");
+  if(parts.length){
+    const cats=[...new Set(parts.map(p=>p.cat))];
+    return{kind:"parcial",label:cats.length===1?`Apenas ${cats[0]}`:"Apenas Blazer e Calça",items:parts};
+  }
+  return{kind:"none",label:"",items:[]};
+};
+const linkSummaryBox=r=>{
+  const fwd=(r.suitLinks||[]).map(l=>RENT.find(z=>z.id===Number(l.rid))).filter(Boolean);
+  const rev=RENT.filter(x=>x.id!==r.id&&(x.suitLinks||[]).some(l=>Number(l.rid)===r.id));
+  const all=[...new Map([...fwd,...rev].map(x=>[x.id,x])).values()];
+  if(!all.length)return"";
+  return `<div class="itl"><b>Vínculo de terno</b>${all.map(x=>{const c=C(x.cid);return`<span class="tag inf">${esc(c?c.nome:"Cliente")} · #${x.id} (${fd(x.retirada)} a ${fd(x.devolucao)})</span>`}).join(" ")}</div>`;
+};
 const cancelBox=r=>r.st==="cancelado"&&r.cancel?`<div class="itl"><span class="tag warn">Cancelada em ${fd(r.cancel.data)}</span><span class="tag">${r.cancel.estorno?`Estorno de ${brl(r.cancel.valorEstorno)} (${esc(r.cancel.metodoEstorno||"Pix")})`:"Sem estorno (valor retido)"}</span>${r.cancel.motivo?`<span class="mut">Motivo: ${esc(r.cancel.motivo)}</span>`:""}${r.cancel.por?`<span class="mut" style="margin-left:auto">Por: <b>${esc(r.cancel.por)}</b></span>`:""}</div>`:"";
-const panel=r=>`<div class="its"><div class="itl" style="border:0"><span class="mut">Status</span><select data-ss="${r.id}" style="max-width:230px">${r.st==="cancelado"?'<option value="cancelado" selected>Cancelado</option>':""}${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<option value="${k}" ${r.st===k?"selected":""}>${l}</option>`).join("")}</select>${stag(r)}<span class="tag">#${r.id}</span><span class="mut" style="margin-left:auto">Atendente: <b>${esc(r.atend||"—")}</b></span></div>${r.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(p=>`<div class="itl"><span class="dotc" style="background:${p.hex||"#999"}"></span><b>${esc(p.nome)}</b>${num(p.id)!==""?" nº "+num(p.id):""}<span class="mut"> · ${esc(cr(p))} · Tam. ${esc(p.tam)}</span><span class="mut" style="margin-left:auto">${brl(p.preco)}</span></div>`).join("")}${ajBox(r)}<div class="itl"><b>Histórico de ajustes</b><span class="mut">${r.ajHist&&r.ajHist.length?`Último registro por ${esc(r.ajHist[0].by)} (${fdt(r.ajHist[0].ts)||fd(r.criada)})`:"Sem registros"}</span><button class="btn ghost xs" data-ajm="${r.id}" style="margin-left:auto">Ver histórico de ajustes</button></div><div class="itl"><b>Histórico de edição</b><span class="mut">${r.editHist&&r.editHist.length?`${esc(r.editHist[0].acao||"Edição")} por ${esc(r.editHist[0].by)} (${fdt(r.editHist[0].ts)})`:"Sem alterações registradas"}</span><button class="btn ghost xs" data-ehm="${r.id}" style="margin-left:auto">Ver histórico de edição</button></div>${pgBox(r)}${cancelBox(r)}${r.chk?chkPanel(r):""}</div>`;
+const panel=r=>`<div class="its"><div class="itl" style="border:0"><span class="mut">Status</span><select data-ss="${r.id}" style="max-width:230px">${r.st==="cancelado"?'<option value="cancelado" selected>Cancelado</option>':""}${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<option value="${k}" ${r.st===k?"selected":""}>${l}</option>`).join("")}</select>${stag(r)}<span class="tag">#${r.id}</span><span class="mut" style="margin-left:auto">Atendente: <b>${esc(r.atend||"—")}</b></span></div>${r.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(p=>`<div class="itl"><span class="dotc" style="background:${p.hex||"#999"}"></span><b>${esc(p.nome)}</b>${num(p.id)!==""?" nº "+num(p.id):""}<span class="mut"> · ${esc(cr(p))} · Tam. ${esc(p.tam)}</span><span class="mut" style="margin-left:auto">${brl(p.preco)}</span></div>`).join("")}${ajBox(r)}${linkSummaryBox(r)}<div class="itl"><b>Histórico de ajustes</b><span class="mut">${r.ajHist&&r.ajHist.length?`Último registro por ${esc(r.ajHist[0].by)} (${fdt(r.ajHist[0].ts)||fd(r.criada)})`:"Sem registros"}</span><button class="btn ghost xs" data-ajm="${r.id}" style="margin-left:auto">Ver histórico de ajustes</button></div><div class="itl"><b>Histórico de edição</b><span class="mut">${r.editHist&&r.editHist.length?`${esc(r.editHist[0].acao||"Edição")} por ${esc(r.editHist[0].by)} (${fdt(r.editHist[0].ts)})`:"Sem alterações registradas"}</span><button class="btn ghost xs" data-ehm="${r.id}" style="margin-left:auto">Ver histórico de edição</button></div>${pgBox(r)}${cancelBox(r)}${r.chk?chkPanel(r):""}</div>`;
+
+function rentModal(){
+  const r=RENT.find(x=>x.id===rentView);if(!r)return"";
+  const c=C(r.cid)||{nome:"Cliente removido",tel:"—"};
+  const sortNearest=(a,b)=>{
+    const grp=x=>x.st==="cancelado"?2:(x.devolucao>=TODAY||x.retirada>=TODAY||!["devolvido","cancelado"].includes(x.st))?0:1;
+    const ga=grp(a),gb=grp(b);
+    if(ga!==gb)return ga-gb;
+    const da=a.retirada||a.evento||"",db=b.retirada||b.evento||"";
+    if(ga===0)return da.localeCompare(db)||(a.evento||"").localeCompare(b.evento||"")||a.id-b.id;
+    return db.localeCompare(da)||(b.evento||"").localeCompare(a.evento||"")||b.id-a.id;
+  };
+  const cliRentals=RENT.filter(x=>x.cid===r.cid).slice().sort(sortNearest);
+  const mp=mainPieces(r);
+  const abaCli=cliRentals.map((x,idx)=>{
+    const isCur=x.id===r.id,isOpen=rentExp.has(x.id);
+    return `<section class="rm-rcard${isCur?" cur":""}">
+      <div class="rm-rhead${isOpen?" open":""}">
+        <button type="button" class="rm-rtog" data-rmexp="${x.id}" aria-expanded="${isOpen}">
+          <span class="xb${isOpen?" on":""}" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+          <div style="min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="rm-num${isCur?" cur":""}" title="Ordem da data mais próxima à mais distante">${idx+1}</span>
+              <b>#${x.id}</b>
+              ${stag(x)}
+              ${isCur&&cliRentals.length>1?'<span class="tag inf">Aberta</span>':""}
+              <span class="mut">${fd(x.evento)} · ${brl(x.total)}</span>
+            </div>
+            <div class="mut" style="margin-top:3px">Aluguel: ${fd(x.criada)}${x.criadaHora?" ("+esc(fh(x.criadaHora))+")":""} · Retirada: ${fd(x.retirada)}${x.retHora?" ("+esc(fh(x.retHora))+")":""} · Devolução: ${fd(x.devolucao)}${x.devHora?" ("+esc(fh(x.devHora))+")":""}</div>
+            ${!isOpen?`<div class="mut" style="margin-top:2px">${itx(x)} · Atendente: <b>${esc(x.atend||"—")}</b></div>`:""}
+          </div>
+        </button>
+        <div class="ra">${act(x.id)}</div>
+      </div>
+      ${isOpen?`<div class="rm-rbody">${panel(x)}</div>`:""}
+    </section>`;
+  }).join("");
+
+  const eyeSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  const abaSuit=(()=>{
+    const parcialBanner=mp.kind==="parcial"?`<div class="hint" style="margin:0">Esta locação não inclui terno completo — histórico exibido pela peça principal (<b>${esc(mp.label)}</b>).</div>`:"";
+    if(!mp.items.length){
+      return `<div class="card"><p class="mut" style="margin:0">Esta locação não possui terno, blazer ou calça cadastrados para exibir o histórico.</p></div>`;
+    }
+    const cards=mp.items.map(s=>{
+      const fwdIds=new Set((r.suitLinks||[]).filter(l=>!l.stockId||String(l.stockId)===String(s.id)).map(l=>Number(l.rid)));
+      const backIds=new Set(RENT.filter(x=>(x.suitLinks||[]).some(l=>Number(l.rid)===r.id&&(!l.stockId||String(l.stockId)===String(s.id)))).map(x=>x.id));
+      const rel=RENT.filter(x=>x.itens.includes(s.id)||fwdIds.has(x.id)||backIds.has(x.id)).slice().sort(sortNearest);
+      return `<section class="rm-suit">
+        <div class="rm-sh">
+          <div class="rm-sh-id">
+            <span class="dotc" style="background:${s.hex||"#999"}"></span>
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <b>${esc(s.nome)}</b>${s.cod!=null?" · nº "+s.cod:""}
+                ${mp.kind==="parcial"?`<span class="tag inf">Apenas ${esc(s.cat)}</span>`:""}
+              </div>
+              <div class="mut">${esc(cr(s))} · Tam. ${esc(s.tam)} · ${esc(s.linha||"Adulto")} · ${s.qty} ${s.qty===1?"unidade":"unidades"} no estoque</div>
+            </div>
+          </div>
+          <button type="button" class="btn ghost xs" data-resnext="${r.id}:${s.id}">+ Reservar para próximo cliente</button>
+        </div>
+        <div class="rm-tl">
+          ${rel.map((x,idx)=>{
+            const isCur=x.id===r.id,xc=C(x.cid)||{},xmp=mainPieces(x),isLinked=fwdIds.has(x.id)||backIds.has(x.id);
+            const overlaps=r.st!=="cancelado"&&x.st!=="cancelado"&&x.st!=="devolvido"&&!isCur&&x.retirada<=r.devolucao&&x.devolucao>=r.retirada;
+            const ovCount=overlaps?rel.filter(z=>z.st!=="cancelado"&&z.st!=="devolvido"&&z.retirada<=r.devolucao&&z.devolucao>=r.retirada).length:0;
+            const isConflict=overlaps&&ovCount>s.qty;
+            const extraTag=isCur?'<span class="tag inf">Esta locação</span>':isConflict?'<span class="tag warn">⚠ Conflito de datas</span>':overlaps?'<span class="tag inf">Mesmo período</span>':"";
+            const lkTag=isLinked?'<span class="tag inf">Vinculado</span>':"";
+            const ajList=ajTxt(x.aj);
+            return `<div class="rm-tl-it${isCur?" cur":isConflict?" hot":""}">
+              <div class="rm-tl-main">
+                <div class="rm-tl-top">
+                  <span class="rm-num${isCur?" cur":""}" title="Ordem da data mais próxima à mais distante">${idx+1}</span>
+                  ${C(x.cid)?`<button type="button" class="cli-link" data-h="${x.cid}">${esc(xc.nome||"Cliente removido")}</button>`:`<b>Cliente removido</b>`}
+                  <span class="mut">#${x.id}</span>
+                  ${stag(x)}
+                  ${extraTag}
+                  ${lkTag}
+                  ${xmp.kind==="parcial"&&x.itens.includes(s.id)?`<span class="tag inf">${esc(xmp.label)}</span>`:""}
+                </div>
+                <div class="mut">Retirada: <b>${fd(x.retirada)}</b>${x.retHora?" ("+esc(fh(x.retHora))+")":""} · Evento: <b>${fd(x.evento)}</b> · Devolução: <b>${fd(x.devolucao)}</b>${x.devHora?" ("+esc(fh(x.devHora))+")":""}</div>
+                <div class="mut">Atendente: <b>${esc(x.atend||"—")}</b>${xc.tel?` · <span style="white-space:nowrap">${esc(xc.tel)}</span>`:""}</div>
+                ${ajList.length?`<div class="mut">✂ ${ajList.join(" · ")}</div>`:""}
+              </div>
+              <div class="rm-tl-act">
+                ${!isCur?`<button type="button" class="btn ghost xs" data-eye="${x.id}" title="Abrir detalhes desta locação">${eyeSvg}<span>Ver</span></button>`:""}
+                ${act(x.id)}
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      </section>`;
+    }).join("");
+    return `${parcialBanner}${cards}`;
+  })();
+
+  return `<div class="ov"><div class="rm-box" role="dialog" aria-modal="true" aria-label="Detalhes da locação #${r.id}">
+    <div class="rm-head">
+      <div class="rm-top">
+        <div style="min-width:0">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <h2>${C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}" style="font-size:inherit">${esc(c.nome)}</button>`:esc(c.nome)}</h2>
+            <span class="mut">#${r.id}</span>
+            ${stag(r)}
+          </div>
+          <div class="mut" style="margin-top:4px">${esc(c.tel||"—")} · ${cliRentals.length} ${cliRentals.length===1?"locação":"locações"}</div>
+        </div>
+        <div class="ra">
+          ${act(r.id)}
+          <button class="xb" id="rmclosex" type="button" title="Fechar" aria-label="Fechar detalhes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+      </div>
+      <div class="tabs" role="tablist">
+        <button type="button" data-rmt="cli" class="${rentTab==="cli"?"on":""}" role="tab" aria-selected="${rentTab==="cli"}">Aluguéis do cliente (${cliRentals.length})</button>
+        <button type="button" data-rmt="suit" class="${rentTab==="suit"?"on":""}" role="tab" aria-selected="${rentTab==="suit"}">${mp.kind==="parcial"?`Histórico (${mp.label})`:`Histórico do terno (${mp.items.length})`}</button>
+      </div>
+    </div>
+    <div class="rm-body">${rentTab==="cli"?abaCli:abaSuit}</div>
+  </div></div>`;
+}
 
 const hitRent=(r,k)=>!k||(k==="atraso"?late(r):k==="atrasor"?lateR(r):k==="inc_r"?incR(r):k==="inc_d"?incD(r):r.st===k);
 const hitLF=(r,f)=>{if(f.y==="00"&&f.m==="00"&&f.d==="00")return true;return f.by==="all"?[r.evento,r.retirada,r.devolucao,r.criada].some(d=>inLF(d,f)):inLF(r[f.by],f)};
-const hitLQ=(r,q0)=>{const t=normTxt(q0).trim();if(!t)return true;const c=C(r.cid),dig=t.replace(/\D/g,""),txt=normTxt((c?c.nome+" "+c.cpf+" "+c.tel:"")+" "+(r.atend||"")+" #"+r.id);if(txt.includes(t))return true;if(dig&&!/[a-z]/.test(t)){const dAll=((c?(c.cpf||"")+" "+(c.tel||""):"")+" "+r.id).replace(/\D/g,"");if(dAll.includes(dig))return true}return false};
+const hitLQ=(r,q0)=>{
+  const t=normTxt(q0).trim();
+  if(!t)return true;
+  const c=C(r.cid),its=(r.itens||[]).map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(s=>`${s.nome} ${s.cor} ${s.tam} ${s.cod??""}`).join(" ");
+  const txt=normTxt((c?c.nome+" "+c.cpf+" "+c.tel:"")+" "+(r.atend||"")+" #"+r.id+" "+r.id+" "+its);
+  const words=t.split(/\s+/).filter(Boolean);
+  if(words.length&&words.every(w=>txt.includes(w)))return true;
+  const dig=t.replace(/\D/g,"");
+  if(dig&&!/[a-z]/.test(t)){
+    const dAll=((c?(c.cpf||"")+" "+(c.tel||""):"")+" "+r.id).replace(/\D/g,"");
+    if(dAll.includes(dig))return true;
+  }
+  return false;
+};
 const baseListRows=()=>RENT.filter(r=>hitLF(r,LF)&&hitLQ(r,cq));
 const listRows=()=>baseListRows().filter(r=>hitRent(r,sf));
 function list(){
@@ -725,8 +882,11 @@ const so=[...ST,["cancelado","Cancelado"],["atraso","Atraso na devolução"],["a
 const yrs=[...new Set([TODAY.slice(0,4),...RENT.flatMap(r=>[r.evento,r.retirada,r.devolucao,r.criada].filter(Boolean).map(d=>d.slice(0,4)))])].sort();
 const dim=LF.m==="00"?31:new Date(+(LF.y==="00"?TODAY.slice(0,4):LF.y),+LF.m,0).getDate();
 const baseRows=baseListRows(),rows=baseRows.filter(r=>hitRent(r,sf)),hasF=!!(cq||sf||LF.by!=="all"||LF.d!=="00"||LF.m!=="00"||LF.y!=="00");
+const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
+const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const emptyRow=`<tr><td colspan="11"><div class="tbl-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg><div><b>Sem resultados para a busca</b><div class="mut">${cq.trim()?`Nenhuma locação encontrada para "${esc(cq.trim())}".`:"Tente ajustar os filtros ou a busca acima."}</div></div>${hasF?'<button type="button" class="btn ghost xs" id="lfclr2">Limpar busca e filtros</button>':""}</div></td></tr>`;
 return `<div class="tbl-screen"><div class="top"><h1>Locações</h1><div class="top-act">${tblBtns("list")}<button class="btn" data-new>Nova locação</button></div></div>
-<div class="flt"><input id="cq" placeholder="Buscar por cliente, CPF, telefone, atendente ou nº" value="${esc(cq)}">
+<div class="flt"><div class="in-box srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="cq" type="text" placeholder="Buscar cliente, CPF, telefone, peça, atendente ou nº" aria-label="Buscar locações" value="${esc(cq)}"><button type="button" class="in-clr${cq?" on":""}" id="cqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
 <select id="lfby" aria-label="Filtrar por tipo de data"><option value="all" ${LF.by==="all"?"selected":""}>Data: Todos</option><option value="evento" ${LF.by==="evento"?"selected":""}>Data: Evento</option><option value="retirada" ${LF.by==="retirada"?"selected":""}>Data: Retirada</option><option value="devolucao" ${LF.by==="devolucao"?"selected":""}>Data: Devolução</option><option value="criada" ${LF.by==="criada"?"selected":""}>Data: Aluguel</option></select>
 <select id="lfd" aria-label="Dia"><option value="00" ${LF.d==="00"?"selected":""}>Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===LF.d?"selected":""}>${d}</option>`).join("")}</select>
 <select id="lfm" aria-label="Mês"><option value="00" ${LF.m==="00"?"selected":""}>Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===LF.m?"selected":""}>${m}</option>`).join("")}</select>
@@ -735,7 +895,7 @@ return `<div class="tbl-screen"><div class="top"><h1>Locações</h1><div class="
 ${hasF?'<button type="button" class="btn ghost xs" id="lfclr">Limpar filtros</button>':""}</div>
 <div class="tabs" style="margin:0 0 14px"><button data-sfq="inc_r" class="${sf==="inc_r"?"on":baseRows.some(incR)?"hot":""}">Retirada incompleta (${baseRows.filter(incR).length})</button><button data-sfq="inc_d" class="${sf==="inc_d"?"on":baseRows.some(incD)?"hot":""}">Devolução incompleta (${baseRows.filter(incD).length})</button></div>
 <div class="card scroll"><table><tr><th></th><th>Cliente</th><th>Aluguel</th><th>Ajuste</th><th>Retirada</th><th>Evento</th><th>Devolução</th><th>Status</th><th>Conferência</th><th>Falta pagar</th><th></th></tr>
-${rows.map(r=>`<tr class="tr" data-id="${r.id}"><td><button type="button" class="xb ${ex.has(r.id)?"on":""}"data-x="${r.id}" title="${ex.has(r.id)?"Fechar detalhes":"Ver detalhes"}" aria-label="${ex.has(r.id)?"Fechar detalhes":"Ver detalhes"}" aria-expanded="${ex.has(r.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></td><td class="td-wrap">${nm(r)}</td><td>${fd(r.criada)}${r.criadaHora?`<div class="mut">${esc(fh(r.criadaHora))}</div>`:""}</td><td>${ajPlain(r.aj).length?fd(ajDate(r))+(ajDate(r)===TODAY?`<div class="mut">(hoje)</div>`:""):`<span class="mut">—</span>`}</td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.evento)}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${stag(r)}</td><td><div class="ctg">${chkTags(r)}</div></td><td>${r.st==="cancelado"?`<span class="tag">${r.cancel&&r.cancel.estorno?"Estorno "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}" title="Registrar um pagamento desta locação">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>${ex.has(r.id)?`<tr class="exp-row" data-exrow="${r.id}"><td colspan="11" style="padding:0;white-space:normal"><div class="exp-anim open"><div class="exp-in">${panel(r)}</div></div></td></tr>`:""}`).join("")||'<tr><td colspan="11" class="mut">Nenhuma locação encontrada.</td></tr>'}</table></div></div>${tblReport(getTbl("list"))}`}
+${rows.map(r=>`<tr class="tr" data-id="${r.id}"><td><button type="button" class="xb ${rentView===r.id?"on":""}" data-eye="${r.id}" title="Ver detalhes da locação e histórico do terno" aria-label="Ver detalhes da locação #${r.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></td><td class="td-wrap">${nm(r)}</td><td>${fd(r.criada)}${r.criadaHora?`<div class="mut">${esc(fh(r.criadaHora))}</div>`:""}</td><td>${ajPlain(r.aj).length?fd(ajDate(r))+(ajDate(r)===TODAY?`<div class="mut">(hoje)</div>`:""):`<span class="mut">—</span>`}</td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.evento)}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${stag(r)}</td><td><div class="ctg">${chkTags(r)}</div></td><td>${r.st==="cancelado"?`<span class="tag">${r.cancel&&r.cancel.estorno?"Estorno "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}" title="Registrar um pagamento desta locação">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`).join("")||emptyRow}</table></div></div>${tblReport(getTbl("list"))}`}
 
 const clientRows=()=>{const pe=r=>["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st),pd=r=>["retirado"].includes(r.st);
 let rows=CLIENTS.map(c=>{const rs=RENT.filter(r=>r.cid===c.id&&(kf==="entrega"?pe(r):kf==="dev"?pd(r):true));
@@ -846,11 +1006,11 @@ ${(()=>{const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 2
 </div>
 <div class="g2" style="margin-bottom:14px">
 <div><label for="rt">Retirada na loja</label><div class="dtbox"><input type="text" id="rt" class="${sunRt?"sun-in":""}" value="${D.retirada?esc(fd(D.retirada)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="rt" value="${D.retirada}" aria-label="Escolher data de retirada no calendário" tabindex="-1"></div>${sunRt?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
-<div><label for="rth">Horário da retirada</label><input type="time" id="rth" value="${esc(D.retHora||"")}"></div>
+<div><label for="rth">Horário da retirada</label><input type="text" id="rth" value="${esc((D.retHora||"").slice(0,5))}" placeholder="00:00" maxlength="5" inputmode="numeric"></div>
 </div>
 <div class="g2">
 <div><label for="dv">Devolução</label><div class="dtbox"><input type="text" id="dv" class="${sunDv?"sun-in":""}" value="${D.devolucao?esc(fd(D.devolucao)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" data-dtp="dv" value="${D.devolucao}" aria-label="Escolher data de devolução no calendário" tabindex="-1"></div>${sunDv?'<div class="sun-msg">⚠ Domingo — a loja pode não funcionar, atentar-se.</div>':""}</div>
-<div><label for="dvh">Horário da devolução</label><input type="time" id="dvh" value="${esc(D.devHora||"")}"></div>
+<div><label for="dvh">Horário da devolução</label><input type="text" id="dvh" value="${esc((D.devHora||"").slice(0,5))}" placeholder="00:00" maxlength="5" inputmode="numeric"></div>
 </div>`})()}
 ${sunList.length?`<div class="hint warn">⚠ <b>Atenção (${esc(sunList.join(", "))}):</b> a data selecionada cai em um <b>domingo</b> e a loja pode não funcionar neste dia. Atentar-se antes de confirmar.</div>`:""}
 <div class="hint">${okD?"Retirada e devolução são sugeridas automaticamente em dias úteis. Você pode ajustar as datas (inclusive manter um domingo, se necessário) e o horário.":"Informe a data do evento. Retirada e devolução são sugeridas automaticamente."}</div></section>
@@ -878,7 +1038,29 @@ ${QADD.open?`<div class="qadd"><div class="sub" style="margin-top:0">Adicionar p
 <datalist id="dl-qacor">${[...new Set([...Object.keys(COLORS),...STOCK.map(s=>s.cor)])].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>
 ${D.reqIds&&D.reqIds.length?`<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px"><span class="mut" style="color:var(--ok)">✓ Solicitações vinculadas:</span>${D.reqIds.map(id=>`<span class="tag ok" style="gap:6px">#${id} <button type="button" data-qardel="${id}" title="Excluir solicitação #${id}" aria-label="Excluir solicitação #${id}" style="background:none;border:0;padding:0 2px;cursor:pointer;color:inherit;font-weight:700">×</button></span>`).join("")}</div>`:""}
 ${QADD.err?`<p class="err" role="alert">${esc(QADD.err)}</p>`:""}
-<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn ghost" id="qareq">+ Vincular a uma solicitação</button><button type="button" class="btn ghost" id="qacan">Cancelar</button><button type="button" class="btn" id="qasave">Adicionar à locação</button></div></div>`:""}`}</section>
+<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px"><button type="button" class="btn ghost" id="qareq">+ Vincular a uma solicitação</button><button type="button" class="btn ghost" id="qacan">Cancelar</button><button type="button" class="btn" id="qasave">Adicionar à locação</button></div></div>`:""}`}
+${(()=>{const lks=D.suitLinks||[],refClients=CLIENTS.filter(cli=>RENT.some(x=>x.cid===cli.id&&x.id!==D.edit&&x.st!=="cancelado")),refRentals=D.lkCid?RENT.filter(x=>x.cid===D.lkCid&&x.id!==D.edit&&x.st!=="cancelado").slice().sort((a,b)=>(b.criada||"").localeCompare(a.criada||"")||b.id-a.id):[];return`<div class="lk-box${lks.length?" has":""}">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+    <div><b style="font-size:14px">Vincular terno de outro cliente</b>${lks.length?` <span class="tag inf">${lks.length}</span>`:""}<div class="mut">Opcional: ligue este aluguel a uma locação já cadastrada para usar o mesmo terno e acompanhar as datas.</div></div>
+    <button type="button" class="btn ghost xs" id="lktog">${D.lkOpen?"− Fechar":"+ Vincular cliente"}</button>
+  </div>
+  ${D.lkOpen?`<div class="g2" style="margin-top:12px">
+    <div><label for="lkws">Cliente com o terno</label><input id="lkws" autocomplete="off" value="${esc(D.lkQ||"")}" placeholder="Buscar por nome, CPF ou celular">${refClients.length?"":'<div class="mut" style="margin-top:4px">Nenhuma locação ativa para vincular.</div>'}<div id="lksug"></div></div>
+    <div><label for="lkrid">Locação do cliente</label><select id="lkrid" ${D.lkCid?"":"disabled"}>${D.lkCid?(`<option value="">Selecione a locação…</option>`+refRentals.map(x=>{const mp=mainPieces(x),pTxt=mp.items.length?mp.items.map(s=>s.nome+(s.cod!=null?" nº "+s.cod:"")+" · "+s.cor+" · "+s.tam).join(", "):itx(x).replace(/<[^>]+>/g,"");return`<option value="${x.id}" ${D.lkRid===x.id?"selected":""}>#${x.id} · ${esc(mp.label?mp.label+": ":"")}${esc(pTxt)} · ${fd(x.retirada)} a ${fd(x.devolucao)}</option>`}).join("")):'<option value="">Selecione o cliente ao lado</option>'}</select></div>
+  </div>`:""}
+  ${lks.length?`<div class="lk-list">${lks.map((l,idx)=>{const rx=RENT.find(z=>z.id===Number(l.rid)),cx=rx?C(rx.cid):C(l.cid),sx=l.stockId?STOCK.find(s=>s.id===String(l.stockId)):null,mp=rx?mainPieces(rx):{label:"",items:sx?[sx]:[]},rxIts=rx?(rx.itens||[]).map(i=>STOCK.find(s=>s.id===i)).filter(Boolean):(sx?[sx]:[]),conf=!!(rx&&D.retirada&&D.devolucao&&rx.st!=="cancelado"&&rx.st!=="devolvido"&&D.retirada<=rx.devolucao&&D.devolucao>=rx.retirada);
+  const itsH=rxIts.map(s=>{const curId=(l.swaps&&l.swaps[s.id])||s.id,curP=STOCK.find(z=>z.id===String(curId))||s,inSel=D.itens.includes(curP.id),swapped=curP.id!==s.id,isSw=D.lkSwap&&D.lkSwap.idx===idx&&D.lkSwap.sid===s.id;
+    let swSel="";
+    if(isSw){
+      const sameCat=STOCK.filter(z=>z.cat===s.cat).slice().sort((a,b)=>tamCmp(a,b,"asc"));
+      const parts=s.cat==="Terno"?STOCK.filter(z=>z.cat==="Blazer"||z.cat==="Calça").slice().sort((a,b)=>a.cat.localeCompare(b.cat)||tamCmp(a,b,"asc")):[];
+      const opt=(z)=>`<option value="${z.id}" ${z.id===curP.id?"selected":""}>${esc(z.nome)}${z.cod!=null?" nº "+z.cod:""} · ${esc(cr(z))} · Tam. ${esc(z.tam)} (${brl(z.preco)})${D.retirada&&busy(z.id)?" ⚠ conflito":""}</option>`;
+      swSel=`<select class="lk-sw-sel" data-lkswsel="${idx}:${s.id}" aria-label="Trocar ${esc(s.nome)}"><option value="">Escolha a nova peça ou tamanho…</option><optgroup label="${esc(s.cat)} (tamanhos/modelos)">${sameCat.map(opt).join("")}</optgroup>${parts.length?`<optgroup label="Levar só uma parte (Blazer ou Calça)">${parts.map(opt).join("")}</optgroup>`:""}</select>`;
+    }
+    return `<div class="lk-it"><label class="lk-it-l"><input type="checkbox" data-lkit="${idx}:${curP.id}" ${inSel?"checked":""}><span>${swapped?`<span class="mut" style="text-decoration:line-through">${esc(s.nome)} Tam. ${esc(s.tam)}</span> → `:""}<b>${esc(curP.nome)}</b>${curP.cod!=null?" nº "+curP.cod:""} · ${esc(cr(curP))} · Tam. ${esc(curP.tam)}</span></label><button type="button" class="btn ghost xs" data-lksw="${idx}:${s.id}">${isSw?"Fechar":"Trocar"}</button>${swSel}</div>`;
+  }).join("");
+  return `<div class="lk-card"><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>${esc(cx?cx.nome:"Cliente")}</b>${rx?`<span class="mut">#${rx.id}</span> ${stag(rx)}`:""}${mp.label?` <span class="tag inf">${esc(mp.label)}</span>`:""}</div>${rx?`<div class="mut" style="margin-top:2px">Período do cliente: ${fd(rx.retirada)} a ${fd(rx.devolucao)} · <b>Livre após ${fd(nextBiz(rx.devolucao))}</b></div>`:'<div class="mut">Locação removida</div>'}${rx?`<div style="margin-top:4px">${!D.evento?'<span class="tag">Informe a data do evento acima para checar conflito</span>':conf?'<span class="tag warn">⚠ Conflito de datas com este cliente</span>':'<span class="tag ok">✓ Datas livres em relação a este cliente</span>'}</div>`:""}</div><button type="button" class="btn ghost xs" data-lkdel="${idx}" style="color:var(--warn)">Desvincular ×</button>${itsH?`<div class="lk-its"><div class="mut" style="font-size:12px">Peças da locação vinculada (marque, desmarque ou troque tamanho/peça):</div>${itsH}</div>`:""}</div>`}).join("")}</div>`:""}
+</div>`})()}</section>
 
 <section class="card sec"><h2>${dt("✂",ajTxt(D.aj).length>0)}Ajustes <span class="mut" style="font-weight:400;font-size:13px">opcional, preencha só o que precisar</span></h2>${ajForm()}</section>
 
@@ -893,7 +1075,8 @@ ${urgH()}<div class="hint">Soma das peças: <b>${brl(soma(D.itens))}</b>. ${D.tm
 <aside class="card sum"><h2 style="margin-bottom:10px">Resumo</h2>
 <div class="mut">${c?esc(c.nome):"Sem cliente"}</div>
 <div class="mut">${D.criada?`<b>Aluguel</b> ${fd(D.criada)}${D.criadaHora?" às "+fh(D.criadaHora):""}${okD?" · ":""}`:""}${okD?`<b>Retira</b> ${fd(D.retirada)}${D.retHora?" às "+fh(D.retHora):""} · <b>Evento</b> ${fd(D.evento)} · <b>Devolve</b> ${fd(D.devolucao)}${D.devHora?" às "+fh(D.devHora):""}`:(!D.criada?"Sem datas":"")}</div>
-<div style="margin:12px 0">${D.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(s=>`<div class="row"><span>${esc(s.nome)} <span class="mut">${esc(cr(s))}, ${esc(s.tam)}</span></span><span>${brl(s.preco)}</span></div>`).join("")||'<p class="mut">Nenhum item ainda.</p>'}</div>
+${D.suitLinks&&D.suitLinks.length?`<div class="mut" style="margin-top:4px"><b>Vínculo:</b> ${D.suitLinks.map(l=>{const rx=RENT.find(z=>z.id===Number(l.rid)),cx=rx?C(rx.cid):C(l.cid);return esc(cx?cx.nome.split(" ")[0]:"Cliente")+" (#"+l.rid+")"}).join(", ")}</div>`:""}
+<div style="margin:12px 0">${D.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean).map(s=>`<div class="row"><span>${esc(s.nome)} <span class="mut">${esc(cr(s))}, ${esc(s.tam)}</span></span><span style="display:flex;align-items:center;gap:6px;white-space:nowrap"><span>${brl(s.preco)}</span><button type="button" class="xb" data-remit="${s.id}" title="Remover ${esc(s.nome)}" aria-label="Remover ${esc(s.nome)}" style="width:24px;height:24px;min-width:24px;min-height:24px">×</button></span></div>`).join("")||'<p class="mut">Nenhum item ainda.</p>'}</div>
 ${D.tm!==""?`<div class="row"><span class="mut">Soma das peças</span><span class="mut" style="text-decoration:line-through">${brl(soma(D.itens))}</span></div>`:""}
 <div class="row"><span>Total${D.tm!==""?' <span class="tag inf">promocional</span>':""}</span><span class="tot">${brl(t)}</span></div>
 <div class="row"><span class="mut">Falta pagar</span><span>${brl(Math.max(0,t-pg))}</span></div>
@@ -1203,6 +1386,7 @@ const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sal
 const curTabK=view==="new"?`${tab}|${gtab}|${itLinha}|${sz}|${corF}|${q}`:"";
 const itBox=$(".items"),itScr=(itBox&&curTabK&&curTabK===itTabK)?itBox.scrollTop:0;
 itTabK=curTabK;
+const rmBox=$(".rm-body"),rmScr=(rmBox&&rentView&&rentView===rentScrId&&rentTab===rentScrTab)?rmBox.scrollTop:0;
 const ae=document.activeElement,keep=ae&&ae.id,pos=ae&&ae.selectionStart;
 const mi=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const MI={
@@ -1226,7 +1410,9 @@ const MI={
 const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-mc="cli">${MI.cli}<span>Ver perfil</span></button>${IS_ADMIN?`<hr><button data-mc="del" class="dng">${MI.del}<span>Excluir cliente</span></button>`:""}</div>`:menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">${MI.aj}<span>Histórico de ajustes</span></button>${IS_ADMIN?`<button data-ms="edit">${MI.edit}<span>Editar peça</span></button><button data-ms="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">${MI.ver}<span>Ver contrato</span></button><button data-mr="wa" class="m-wa">${MI.wa}<span>WhatsApp</span></button>${c?`<button data-mr="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}${IS_ADMIN&&x?`<hr>${x.st!=="Cancelado"?`<button data-mr="cancel" class="dng">${MI.cancel}<span>Cancelar</span></button>`:""}<button data-mr="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=(ST.find(z=>z[0]===q.st)||["","Cancelado"])[1];return `<button data-wasub class="m-wa" aria-expanded="${menu.waSub?"true":"false"}">${MI.wa}<span>WhatsApp</span>${MI.chev}</button>${menu.waSub?`<div class="m-sub"><button data-mwa="chat">${MI.send}<span>Enviar mensagem</span></button><button data-mwa="pronto">${MI.ready}<span>Pronto para retirada</span></button><button data-mwa="dev">${MI.rec}<span>Comprovante de devolução</span></button></div>`:""}${view!=="hist"?`<button data-m="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}<button data-m="ver">${MI.ver}<span>Ver contrato</span></button><button data-m="ajh">${MI.aj}<span>Histórico de ajustes</span></button><button data-m="edith">${MI.hist}<span>Histórico de edição</span></button><button data-m="edit">${MI.edit}<span>Editar</span></button>${q.total-q.pago>0?`<button data-m="pay">${MI.pay}<span>Registrar pagamento</span></button>`:""}<hr><button data-sub aria-expanded="${menu.sub?"true":"false"}">${MI.st}<span>Status: ${cur}</span>${MI.chev}</button>${menu.sub?`<div class="m-sub">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<button data-s="${k}" class="${q.st===k?"on":""}">${q.st===k?MI.chk:MI.dot}<span>${l}</span></button>`).join("")}</div>`:""}${IS_ADMIN?`<hr>${q.st!=="cancelado"?`<button data-m="cancel" class="dng">${MI.cancel}<span>Cancelar / Estornar</span></button>`:""}<button data-m="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
-m.innerHTML=cur+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
+m.innerHTML=cur+(rentView?rentModal():"")+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
+rentScrId=rentView;rentScrTab=rentTab;
+if(rmScr){const rb=$(".rm-body");if(rb)rb.scrollTop=rmScr}
 if(itScr){const b=$(".items");if(b)b.scrollTop=itScr}
 const mn=$(".menu");if(mn&&menu){const h=mn.offsetHeight,w=mn.offsetWidth;let y=menu.y;if(y+h>innerHeight-8)y=menu.t-h-4>=8?menu.t-h-4:Math.max(8,innerHeight-h-8);mn.style.top=y+"px";if(menu.x+w>innerWidth-8)mn.style.left=Math.max(8,innerWidth-w-8)+"px"}
 if(pay&&!(document.activeElement&&document.activeElement.closest&&document.activeElement.closest(".mod"))){const pi=$("#pv");if(pi)pi.focus()}
@@ -1298,32 +1484,19 @@ if(postModal){
   });
 }
 on("[data-s]",e=>{const r=RENT.find(x=>x.id===menu.id),k=e.dataset.s;menu=null;setSt(r,k)});
-document.querySelectorAll("[data-x]").forEach(b=>b.onclick=e=>{
-  e.stopPropagation();
-  const id=+b.dataset.x,wasOpen=ex.has(id);
-  document.querySelectorAll("tr[data-exrow]").forEach(tr=>{
-    const oid=+tr.dataset.exrow;
-    if(wasOpen||oid!==id){
-      const ob=document.querySelector(`.xb[data-x="${oid}"]`);
-      if(ob){ob.classList.remove("on");ob.setAttribute("aria-expanded","false");ob.title="Ver detalhes"}
-      const anim=tr.querySelector(".exp-anim");
-      if(anim)anim.classList.remove("open");
-      setTimeout(()=>{if(!ex.has(oid)&&tr.parentNode)tr.remove()},240);
-    }
+on("[data-eye]",e=>{const id=+e.dataset.eye;if(!RENT.find(x=>x.id===id))return;rentView=id;rentTab="cli";rentExp=new Set([id]);menu=null;draw()});
+if(rentView){
+  on("#rmclosex",()=>{rentView=null;draw()});
+  on("[data-rmt]",e=>{rentTab=e.dataset.rmt;draw()});
+  on("[data-rmexp]",e=>{const id=+e.dataset.rmexp;rentExp.has(id)?rentExp.delete(id):rentExp.add(id);draw()});
+  on("[data-resnext]",e=>{
+    const[ridS,sid]=e.dataset.resnext.split(":");
+    const rx=RENT.find(z=>z.id===+ridS),sx=STOCK.find(s=>s.id===sid);
+    if(!rx||!sx)return;
+    newR(null,{itens:[sx.id],suitLinks:[{rid:rx.id,cid:rx.cid,stockId:sx.id}],lkOpen:true,tab:sx.cat,linha:sx.linha||"Adulto"});
+    show(`${sx.nome} pré-selecionado e vinculado à locação #${rx.id}`);
   });
-  ex.clear();
-  if(wasOpen)return;
-  ex.add(id);
-  b.classList.add("on");b.setAttribute("aria-expanded","true");b.title="Fechar detalhes";
-  const r=RENT.find(x=>x.id===id),row=b.closest("tr");
-  if(!r||!row)return draw();
-  const old=document.querySelector(`tr[data-exrow="${id}"]`);if(old)old.remove();
-  const tr=document.createElement("tr");tr.className="exp-row";tr.dataset.exrow=String(id);
-  tr.innerHTML=`<td colspan="11" style="padding:0;white-space:normal"><div class="exp-anim"><div class="exp-in">${panel(r)}</div></div></td>`;
-  row.after(tr);
-  bind();
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{const a=tr.querySelector(".exp-anim");if(a)a.classList.add("open")}));
-});
+}
 document.querySelectorAll("[data-ss]").forEach(x=>x.onchange=()=>{const r=RENT.find(z=>z.id===+x.dataset.ss);setSt(r,x.value)});
 on("[data-pt]",e=>{pt=e.dataset.pt;draw()});
 document.querySelectorAll(".wa").forEach(a=>a.onclick=e=>{e.stopPropagation();if(a.getAttribute("href")==="#semtel"){e.preventDefault();show("Cliente sem telefone cadastrado")}});
@@ -1498,8 +1671,9 @@ on("#ssave",saveS);
 on("#nao",()=>{del=null;draw()});
 on("#sim",()=>busyRun("#sim",async()=>{const i=RENT.findIndex(r=>r.id===del),x=RENT[i];await API.deleteRental(x.id);RENT.splice(i,1);purgeAj(x.id);del=null;if(view==="contract")view=back;show("Locação excluída")}));
 const lq=$("#cq");if(lq)lq.oninput=()=>{cq=lq.value;draw()};
+on("#cqclr",()=>{if(cq){cq="";draw()}const el=$("#cq");if(el)el.focus()});
 const sfi=$("#sf");if(sfi)sfi.onchange=()=>{sf=sfi.value;draw()};
-on("#lfclr",()=>{cq="";sf="";LF={by:"all",d:"00",m:"00",y:"00"};draw()});
+on("#lfclr,#lfclr2",()=>{cq="";sf="";LF={by:"all",d:"00",m:"00",y:"00"};draw()});
 const lfby=$("#lfby"),lfd=$("#lfd"),lfm=$("#lfm"),lfy=$("#lfy");
 if(lfby){const updLF=()=>{LF.by=lfby.value;LF.d=lfd.value;LF.m=lfm.value;LF.y=lfy.value;const dim=LF.m==="00"?31:new Date(+(LF.y==="00"?TODAY.slice(0,4):LF.y),+LF.m,0).getDate();if(LF.d!=="00"&&+LF.d>dim)LF.d=pad(dim);draw()};lfby.onchange=lfd.onchange=lfm.onchange=lfy.onchange=updLF}
 const kqi=$("#kq");if(kqi)kqi.oninput=()=>{kq=kqi.value;draw()};
@@ -1637,8 +1811,7 @@ show("Cliente cadastrado — siga com a locação",null,"ok")}));
 const setDt=(who,val)=>{if(who==="cr"){D.criada=val||TODAY;return draw()}if(who==="ev"){D.evento=val;if(val){D.retirada=prevBiz(val);D.devolucao=nextBiz(val)}else{D.retirada="";D.devolucao=""}}else if(who==="rt"){D.retirada=val}else{D.devolucao=val}const k=rv();const lbl={ev:"evento",rt:"retirada",dv:"devolução"}[who];if(val&&isSun(val))show("Atenção: "+lbl+" marcada para um domingo (a loja pode não funcionar)"+(k?" · "+k+" item(ns) com conflito de data":""));else k?show("Atenção: "+k+" item(ns) com conflito de data"):draw()};
 [["cr","criada"],["ev","evento"],["rt","retirada"],["dv","devolucao"]].forEach(([id,prop])=>{const el=$("#"+id);if(!el)return;el.oninput=()=>{el.value=maskDT(el.value);const iso=brToIso(el.value);if(iso)setDt(id,iso);else if(el.value===""){D[prop]="";if(id==="ev"){D.retirada="";D.devolucao=""}draw()}};el.onblur=()=>{if(el.value&&!brToIso(el.value)){show("Data inválida: use o formato dd/mm/aaaa");el.value=D[prop]?fd(D[prop]):""}}});
 document.querySelectorAll("[data-dtp]").forEach(p=>{p.onclick=()=>{try{p.showPicker&&p.showPicker()}catch(_){}};p.onchange=()=>{setDt(p.dataset.dtp,p.value)}});
-const rth=$("#rth");if(rth){rth.oninput=()=>{D.retHora=rth.value};rth.onchange=()=>{D.retHora=rth.value;draw()}}
-const dvh=$("#dvh");if(dvh){dvh.oninput=()=>{D.devHora=dvh.value};dvh.onchange=()=>{D.devHora=dvh.value;draw()}}
+[["rth","retHora"],["dvh","devHora"]].forEach(([id,prop])=>{const el=$("#"+id);if(!el)return;el.oninput=()=>{el.value=maskHM(el.value);const hm=validHM(el.value);if(hm){D[prop]=hm;draw()}else if(el.value===""){D[prop]="";draw()}};el.onblur=()=>{if(el.value&&!validHM(el.value)){show("Horário inválido: use o formato 00:00");el.value=D[prop]||""}}});
 const itlI=$("#itlinha");if(itlI)itlI.onchange=()=>{itLinha=itlI.value;sz="";corF="";draw()};
 on("[data-t]",e=>{tab=e.dataset.t;gtab="all";sz="";corF="";q="";draw()});
 on("[data-gt]",e=>{gtab=e.dataset.gt;sz="";corF="";draw()});
@@ -1688,6 +1861,60 @@ on("[data-qardel]",e=>{
   }
 });
 on("#qacan",()=>{QADD.open=false;QADD.err="";draw()});
+on("[data-remit]",e=>{const id=e.dataset.remit;D.itens=D.itens.filter(x=>x!==id);draw()});
+on("#lktog",()=>{D.lkOpen=!D.lkOpen;draw()});
+on("[data-lkdel]",e=>{D.suitLinks.splice(+e.dataset.lkdel,1);D.lkSwap=null;draw();show("Vínculo removido")});
+document.querySelectorAll("[data-lkit]").forEach(c=>c.onchange=()=>{const[,pid]=c.dataset.lkit.split(":");if(c.checked){if(!D.itens.includes(pid))D.itens=[...D.itens,pid]}else{D.itens=D.itens.filter(x=>x!==pid)}draw()});
+on("[data-lksw]",e=>{const[idxS,sid]=e.dataset.lksw.split(":"),idx=+idxS;D.lkSwap=(D.lkSwap&&D.lkSwap.idx===idx&&D.lkSwap.sid===sid)?null:{idx,sid};draw()});
+document.querySelectorAll("[data-lkswsel]").forEach(s=>s.onchange=()=>{
+  const[idxS,origId]=s.dataset.lkswsel.split(":"),idx=+idxS,newId=s.value;
+  if(!newId)return;
+  const l=D.suitLinks[idx];if(!l)return;
+  const prevId=(l.swaps&&l.swaps[origId])||origId;
+  D.itens=D.itens.filter(x=>x!==prevId);
+  if(!D.itens.includes(newId))D.itens=[...D.itens,newId];
+  l.swaps={...(l.swaps||{}),[origId]:newId};
+  if(String(l.stockId)===String(origId)||String(l.stockId)===String(prevId))l.stockId=newId;
+  D.lkSwap=null;
+  const np=STOCK.find(z=>z.id===newId);
+  show(np?`Peça atualizada: ${np.nome} · Tam. ${np.tam}`:"Peça atualizada");
+});
+const lkws=$("#lkws");
+if(lkws){
+  const sg=$("#lksug");
+  const refClis=CLIENTS.filter(cli=>RENT.some(x=>x.cid===cli.id&&x.id!==D.edit&&x.st!=="cancelado"));
+  const lst=all=>{
+    const t=all?"":normTxt(lkws.value).trim(),dig=t.replace(/\D/g,"");
+    const hits=refClis.filter(x=>!t||normTxt(x.nome+" "+x.cpf+" "+x.tel).includes(t)||(dig&&((x.cpf||"")+" "+(x.tel||"")).replace(/\D/g,"").includes(dig)));
+    sg.innerHTML=hits.length?`<div class="sug">${hits.slice(0,8).map(x=>{const nR=RENT.filter(r=>r.cid===x.id&&r.id!==D.edit&&r.st!=="cancelado").length;return`<button type="button" data-lkw="${x.id}"><span>${esc(x.nome)}</span><span class="mut">${nR} ${nR===1?"locação":"locações"}</span></button>`}).join("")}${hits.length>8?`<div class="mut" style="padding:8px 14px;border-top:1px solid var(--line)">+${hits.length-8} clientes: continue digitando</div>`:""}</div>`:'<p class="mut" style="margin:6px 0 0">Nenhum cliente com locação encontrado.</p>';
+    sg.querySelectorAll("[data-lkw]").forEach(b=>b.onclick=()=>{D.lkCid=+b.dataset.lkw;D.lkRid=0;const cli=C(D.lkCid);D.lkQ=cli?cli.nome:"";draw()});
+  };
+  lkws.onfocus=()=>{lkws.select();lst(true)};
+  lkws.oninput=()=>{D.lkQ=lkws.value;lst(false)};
+  lkws.onblur=()=>setTimeout(()=>{if(sg)sg.innerHTML=""},200);
+  lkws.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=sg.querySelector("[data-lkw]");if(b)b.click()}};
+}
+const lkrid=$("#lkrid");
+if(lkrid)lkrid.onchange=()=>{
+  const rid=+lkrid.value;if(!rid)return;
+  const refR=RENT.find(z=>z.id===rid);if(!refR)return;
+  const mp=mainPieces(refR),added=[];
+  if(mp.items.length){
+    mp.items.forEach(s=>{
+      if(!D.itens.includes(s.id)){D.itens=[...D.itens,s.id];added.push(s)}
+      if(!D.suitLinks.some(l=>Number(l.rid)===refR.id&&String(l.stockId)===String(s.id))){
+        D.suitLinks=[...D.suitLinks,{rid:refR.id,cid:refR.cid,stockId:s.id}];
+      }
+    });
+    tab=mp.items[0].cat;
+    itLinha=mp.items[0].linha||"Adulto";
+  }else if(!D.suitLinks.some(l=>Number(l.rid)===refR.id)){
+    D.suitLinks=[...D.suitLinks,{rid:refR.id,cid:refR.cid,stockId:""}];
+  }
+  D.lkCid=0;D.lkRid=0;D.lkQ="";
+  const rc=C(refR.cid);
+  show(`Vinculado a ${rc?rc.nome:"locação"} (#${refR.id})${added.length?" · "+added.map(s=>s.nome).join(", ")+" adicionado(s)":""}`);
+};
 document.querySelectorAll("[data-qa]").forEach(i=>{const k=i.dataset.qa;if(k==="cat")i.onchange=()=>{QADD.cat=i.value;draw()};else{i.oninput=()=>{QADD[k]=i.value;if(k==="cor"&&COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}};if(k==="cor")i.onchange=()=>{if(COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}}}});
 on("#qasave",()=>busyRun("#qasave",async()=>{const cat=QADD.cat||tab,linha=QADD.linha||"Adulto",mod=QADD.modelo.trim(),cor=QADD.cor.trim(),tam=QADD.tam.trim(),preco=parseFloat(QADD.preco);
 if(!cor){QADD.err="Informe a cor da peça.";return draw()}
@@ -1726,7 +1953,7 @@ const t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),L=D.pgs.map((p,i
 const curR=D.edit?RENT.find(x=>x.id===D.edit):null,tempR={aj:D.aj,ajHist:curR&&curR.ajHist?[...curR.ajHist]:[],criada:D.criada||TODAY};
 recAjHist(tempR,D.atdNome||"Atendente");
 const adjDesc=ajPlain(D.aj).join(" · "),its=D.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),adjStock=its.find(s=>s.cat==="Terno")||its[0];
-const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,devHora:D.devHora||"",criada:tempR.criada,criadaHora:D.criadaHora||"",itens:D.itens,base:soma(D.itens),total:t,pago:pg,aj:D.aj,ajHist:tempR.ajHist,atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
+const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,devHora:D.devHora||"",criada:tempR.criada,criadaHora:D.criadaHora||"",itens:D.itens,base:soma(D.itens),total:t,pago:pg,aj:D.aj,ajHist:tempR.ajHist,suitLinks:D.suitLinks||[],atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
 const tmpHistR={atend:D.atdNome||"",editHist:curR?[...(curR.editHist||[])]:[]};
 dados.editHist=addEditLog(tmpHistR,D.atdNome||(IS_ADMIN?"Administração":"Atendimento"),D.edit?"Edição da locação":"Criação da locação",diffRental(curR,dados,L));
 const res=await API.saveRental(D.edit,dados,L,adjDesc,adjStock?adjStock.id:null,prevBiz(D.retirada));
@@ -1923,9 +2150,11 @@ if(notifModalOpen){
       cq=cli?cli.nome:String(r.id);
       sf="";
       LF={by:"all",d:"00",m:"00",y:"00"};
-      ex.clear();
-      ex.add(r.id);
       go("list");
+      rentView=r.id;
+      rentTab="cli";
+      rentExp=new Set([r.id]);
+      draw();
       setTimeout(()=>{const row=document.querySelector(`[data-id="${r.id}"]`);if(row)row.scrollIntoView({behavior:"smooth",block:"center"})},50);
       return;
     }
