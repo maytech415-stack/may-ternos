@@ -135,7 +135,7 @@ if(["retirado"].includes(r.st))return TODAY>r.devolucao?`Olá, ${n}! A devoluç�
 return r.st==="pronto"?`Olá, ${n}! Seu terno está pronto para retirada em ${fd(r.retirada)}${hr}.`:`Olá, ${n}! Sobre a retirada do seu terno em ${fd(r.retirada)}${hr}.`};
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}<b>${nm(r)}</b><div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
-function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}rentView=null;view=v;menu=null;draw();window.scrollTo(0,0)}
+function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;draw();window.scrollTo(0,0)}
 function newR(cli,preset){back=view;rentView=null;D=blank();if(cli)D.cli={...cli};if(preset){if(Array.isArray(preset.itens))D.itens=[...preset.itens];if(Array.isArray(preset.suitLinks))D.suitLinks=preset.suitLinks.map(l=>({...l}));if(preset.lkOpen)D.lkOpen=true}view="new";tab=(preset&&preset.tab)||"Terno";gtab="all";itLinha=(preset&&preset.linha)||"all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");rentView=null;if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;rentView=null;D={open:id};view="contract";draw();window.scrollTo(0,0)}
@@ -1971,8 +1971,7 @@ on("#ptpunch",()=>busyRun("#ptpunch",async()=>{
   try{PONTO=await API.listPonto()}catch(_){PONTO.unshift(entry)}
   const realTipo=entry&&entry.tipo?entry.tipo:tipo,realHora=entry&&entry.hora?entry.hora:hora;
   ptConfirm={nome:ptAuth.nome,tipo:realTipo,hora:realHora};
-  if(normTxt(realTipo)!==normTxt(tipo))show(`Atenção: o servidor gravou ${realTipo} em vez de ${tipo} (verifique a função punch_clock no Supabase).`);
-  else show("Ponto batido: "+realTipo+" às "+realHora);
+ show("Ponto batido: "+realTipo+" às "+realHora);
 }));
 document.querySelectorAll("[data-ptf]").forEach(x=>x.onchange=()=>{const p=x.dataset.ptf;PTF[p]=x.value;if(p==="m"&&x.value==="00")PTF.d="00";const dim=PTF.m==="00"?31:new Date(+PTF.y,+PTF.m,0).getDate();if(PTF.d!=="00"&&+PTF.d>dim)PTF.d=pad(dim);draw()});
 on("#ptmadd",()=>busyRun("#ptmadd",async()=>{const aid=$("#ptm-atd").value,a=ATD.find(x=>x.id===aid),d=$("#ptm-d").value,h=$("#ptm-h").value,tipo=$("#ptm-t").value;if(!a)return show("Selecione uma atendente");if(!d||!h)return show("Informe data e horário");const entry=await API.addManualPonto(a.id,a.nome,d,h.length===5?h+":00":h,tipo);PONTO.unshift(entry);show("Registro manual adicionado")}));
@@ -2552,3 +2551,4 @@ setCol(col);if(nc)nc.onclick=()=>setCol(!col)})();
 const nb=$("#notifbtn"),mb=$("#mnotif");if(nb)nb.onclick=e=>{e.stopPropagation();openNotifs()};if(mb)mb.onclick=e=>{e.stopPropagation();openNotifs()};
 setInterval(()=>{const c=$("#ptclk");if(c)c.textContent=nowTime()},1000);
 setInterval(async()=>{if(LOGGED&&!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}},60000);
+document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&LOGGED&&(view==="ponto"||view==="pontoadm")){try{PONTO=await API.listPonto();draw()}catch(_){}}});
