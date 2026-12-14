@@ -31,7 +31,7 @@ let STOCK=[];
 let RENT=[];
 async function busyRun(el,fn){const b=typeof el==="string"?$(el):el;if(b&&b.disabled)return;const old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="Salvando…"}try{return await fn()}catch(e){show(e&&e.message?(window.API&&API.ptErr?API.ptErr(e).message:e.message):"Erro ao comunicar com o servidor")}finally{if(b){b.disabled=false;b.textContent=old}}}
 let toastU=null,toastCls="",tt,pay=null,ajView=null,editView=null,itemsView=null,qaReq=null,cEdit=null,rentView=null,rentTab="cli",rentExp=new Set(),rentScrId=null,rentScrTab="",hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",corF="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
-let LF={d:"00",m:"00",y:"00"};
+let LF="";
 const normTxt=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const hasCliReq=x=>!!(x&&(x.nome||"").trim().split(/\s+/).length>=2&&(x.cpf||"").replace(/\D/g,"").length===11&&(x.tel||"").replace(/\D/g,"").length>=10&&(x.end||"").trim());
 const findDupCli=(nome,cpfd,teld,exId)=>CLIENTS.find(x=>{if(exId!=null&&x.id===exId)return false;const xCpf=(x.cpf||"").replace(/\D/g,"");if(cpfd&&xCpf&&xCpf===cpfd)return true;const xTel=(x.tel||"").replace(/\D/g,"");return !!(nome&&teld&&xTel===teld&&normTxt(x.nome).trim()===normTxt(nome).trim())});
@@ -991,13 +991,15 @@ function rentModal(){
   </div></div>`;
 }
 
-const hitRent=(r,k)=>!k||(k==="atraso"?late(r):k==="atrasor"?lateR(r):k==="inc_r"?incR(r):k==="inc_d"?incD(r):r.st===k);
-const hitLF=(r,f)=>{if(f.y==="00"&&f.m==="00"&&f.d==="00")return true;return[r.evento,r.retirada,r.devolucao,r.criada].some(d=>inLF(d,f))};
+const hitRent=(r,k)=>!k||(k==="inc_r"?incR(r):k==="inc_d"?incD(r):k==="atraso"?late(r):k==="atrasor"?lateR(r):hitSchedSt(r,k));
+const hitLF=(r,dt)=>!dt||[r.evento,r.retirada,r.devolucao,r.criada].includes(dt);
 const hitLQ=(r,q0)=>{
   const t=normTxt(q0).trim();
   if(!t)return true;
-  const c=C(r.cid),its=(r.itens||[]).map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(s=>`${s.nome} ${s.cor} ${s.tam} ${s.cod??""}`).join(" ");
-  const txt=normTxt((c?c.nome+" "+c.cpf+" "+c.tel:"")+" "+(r.atend||"")+" #"+r.id+" "+r.id+" "+its);
+  const c=C(r.cid);
+  const its=(r.itens||[]).map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(s=>`${s.nome} ${s.cat} ${s.modelo||""} ${s.cor} ${s.est||""} ${s.tam} ${s.linha||""} ${s.cod??""}`).join(" ");
+  const chkIts=(r.chk&&r.chk.out&&Array.isArray(r.chk.out.itens))?r.chk.out.itens.map(x=>x.txt||"").join(" "):"";
+  const txt=normTxt((c?c.nome+" "+c.cpf+" "+c.tel:"")+" "+(r.atend||"")+" #"+r.id+" "+r.id+" "+its+" "+chkIts);
   const words=t.split(/\s+/).filter(Boolean);
   if(words.length&&words.every(w=>txt.includes(w)))return true;
   const dig=t.replace(/\D/g,"");
@@ -1007,26 +1009,36 @@ const hitLQ=(r,q0)=>{
   }
   return false;
 };
+const listSort=(a,b)=>{
+  if(sf==="urgente")return(a.retirada||"").localeCompare(b.retirada||"")||(a.retHora||"99:99").localeCompare(b.retHora||"99:99")||((C(a.cid)||{}).nome||"").localeCompare((C(b.cid)||{}).nome||"","pt-BR",{sensitivity:"base"})||a.id-b.id;
+  return((C(a.cid)||{}).nome||"Cliente removido").localeCompare((C(b.cid)||{}).nome||"Cliente removido","pt-BR",{sensitivity:"base"})||(a.retirada||"").localeCompare(b.retirada||"")||a.id-b.id;
+};
 const baseListRows=()=>RENT.filter(r=>hitLF(r,LF)&&hitLQ(r,cq));
-const listRows=()=>baseListRows().filter(r=>hitRent(r,sf));
+const listRows=()=>baseListRows().filter(r=>hitRent(r,sf)).slice().sort(listSort);
 function list(){
-const so=[...ST,["cancelado","Cancelado"],["atraso","Atraso na devolução"],["atrasor","Atraso na retirada"],["inc_r","Retirada incompleta"],["inc_d","Devolução incompleta"]];
-const yrs=[...new Set([TODAY.slice(0,4),...RENT.flatMap(r=>[r.evento,r.retirada,r.devolucao,r.criada].filter(Boolean).map(d=>d.slice(0,4)))])].sort();
-const dim=LF.m==="00"?31:new Date(+(LF.y==="00"?TODAY.slice(0,4):LF.y),+LF.m,0).getDate();
-const baseRows=baseListRows(),rows=baseRows.filter(r=>hitRent(r,sf)),hasF=!!(cq||sf||LF.d!=="00"||LF.m!=="00"||LF.y!=="00");
+const so=[...SC_STS,["inc_r","Retirada incompleta"],["inc_d","Devolução incompleta"]];
+const baseRows=baseListRows(),rows=baseRows.filter(r=>hitRent(r,sf)).slice().sort(listSort),hasF=!!(cq||sf||LF);
+const recentRows=RENT.filter(r=>r.criada===TODAY&&hitLQ(r,cq)&&hitRent(r,sf)).slice().sort((a,b)=>(b.criadaHora||"").localeCompare(a.criadaHora||"")||b.id-a.id);
 const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
 const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-const emptyRow=`<tr><td colspan="11"><div class="tbl-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg><div><b>Sem resultados para a busca</b><div class="mut">${cq.trim()?`Nenhuma locação encontrada para "${esc(cq.trim())}".`:"Tente ajustar os filtros ou a busca acima."}</div></div>${hasF?'<button type="button" class="btn ghost xs" id="lfclr2">Limpar busca e filtros</button>':""}</div></td></tr>`;
+const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
+const urgExcl='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>';
+const isQ=sf==="urgente";
+const rowHtm=(r,idx,showQ)=>`<tr class="tr" data-id="${r.id}"><td>${showQ?`<span class="sc-qnum" title="Posição na fila por horário">${idx+1}º</span>`:""}<button type="button" class="xb ${rentView===r.id?"on":""}" data-eye="${r.id}" title="Ver detalhes da locação e histórico do terno" aria-label="Ver detalhes da locação #${r.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></td><td class="td-wrap">${nmSt(r,nm(r))}</td><td class="td-wrap">${itx(r)}</td><td>${fd(r.criada)}${r.criadaHora?`<div class="mut">${esc(fh(r.criadaHora))}</div>`:""}</td><td>${ajPlain(r.aj).length?fd(ajDate(r))+(ajDate(r)===TODAY?`<div class="mut">(hoje)</div>`:""):`<span class="mut">—</span>`}</td><td>${fd(r.retirada)}${r.retHora?(retUrg(r)?`<div class="mut sc-hr urg" title="Horário de retirada urgente (antes das 17h)">${urgExcl}<span>${esc(fh(r.retHora))}</span></div>`:`<div class="mut">${esc(fh(r.retHora))}</div>`):""}</td><td>${fd(r.evento)}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${stag(r)}</td><td><div class="ctg">${chkTags(r)}</div></td><td>${r.st==="cancelado"?`<span class="tag">${r.cancel&&r.cancel.estorno?"Estorno "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}" title="Registrar um pagamento desta locação">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`;
+const thead=`<thead><tr><th></th><th>Cliente</th><th>Peças</th><th>Aluguel</th><th>Ajuste</th><th>Retirada</th><th>Evento</th><th>Devolução</th><th>Status</th><th>Conferência</th><th>Falta pagar</th><th></th></tr></thead>`;
+const emptyRow=`<tr><td colspan="12"><div class="tbl-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg><div><b>Sem resultados para a busca</b><div class="mut">${cq.trim()?`Nenhuma locação encontrada para "${esc(cq.trim())}".`:"Tente ajustar os filtros ou a busca acima."}</div></div>${hasF?'<button type="button" class="btn ghost xs" id="lfclr2">Limpar busca e filtros</button>':""}</div></td></tr>`;
 return `<div class="tbl-screen"><div class="top"><h1>Locações</h1><div class="top-act">${tblBtns("list")}<button class="btn" data-new>Nova locação</button></div></div>
-<div class="flt"><div class="in-box srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="cq" type="text" placeholder="Buscar cliente, CPF, telefone, peça, atendente ou nº" aria-label="Buscar locações" value="${esc(cq)}"><button type="button" class="in-clr${cq?" on":""}" id="cqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
-<select id="lfd" aria-label="Dia"><option value="00" ${LF.d==="00"?"selected":""}>Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===LF.d?"selected":""}>${d}</option>`).join("")}</select>
-<select id="lfm" aria-label="Mês"><option value="00" ${LF.m==="00"?"selected":""}>Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===LF.m?"selected":""}>${m}</option>`).join("")}</select>
-<select id="lfy" aria-label="Ano"><option value="00" ${LF.y==="00"?"selected":""}>Todos os anos</option>${yrs.map(y=>`<option value="${y}" ${y===LF.y?"selected":""}>${y}</option>`).join("")}</select>
+<div class="sc-flt">
+<button class="btn ${!LF?"":"ghost"}" id="lfall" type="button">Todas as locações</button>
+<div class="dtbox sc-dt${LF?" has-val":""}"><input type="text" id="lfdt" value="${LF?esc(fd(LF)):""}" placeholder="12/12/2026" maxlength="10" inputmode="numeric" aria-label="Buscar por data">${LF?`<button type="button" class="in-clr on sc-dtclr" id="lfdtclr" aria-label="Limpar data" title="Mostrar todas as locações">${clrIco}</button>`:""}${calIco}<input type="date" class="dtcal" id="lfdtp" value="${LF||""}" aria-label="Escolher data no calendário" tabindex="-1"></div>
+<div class="in-box srch sc-srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="cq" type="text" placeholder="Buscar cliente, itens (ex: sapato 42, gravata, terno azul), atendente ou nº" aria-label="Buscar locações" value="${esc(cq)}"><button type="button" class="in-clr${cq?" on":""}" id="cqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
 <select id="sf" aria-label="Filtrar por status"><option value="" ${!sf?"selected":""}>Todos os status (${baseRows.length})</option>${so.map(([k,l])=>`<option value="${k}" ${sf===k?"selected":""}>${l} (${baseRows.filter(r=>hitRent(r,k)).length})</option>`).join("")}</select>
-${hasF?'<button type="button" class="btn ghost xs" id="lfclr">Limpar filtros</button>':""}</div>
+</div>
 <div class="tabs" style="margin:0 0 14px"><button data-sfq="inc_r" class="${sf==="inc_r"?"on":baseRows.some(incR)?"hot":""}">Retirada incompleta (${baseRows.filter(incR).length})</button><button data-sfq="inc_d" class="${sf==="inc_d"?"on":baseRows.some(incD)?"hot":""}">Devolução incompleta (${baseRows.filter(incD).length})</button></div>
-<div class="card scroll"><table><tr><th></th><th>Cliente</th><th>Aluguel</th><th>Ajuste</th><th>Retirada</th><th>Evento</th><th>Devolução</th><th>Status</th><th>Conferência</th><th>Falta pagar</th><th></th></tr>
-${rows.map(r=>`<tr class="tr" data-id="${r.id}"><td><button type="button" class="xb ${rentView===r.id?"on":""}" data-eye="${r.id}" title="Ver detalhes da locação e histórico do terno" aria-label="Ver detalhes da locação #${r.id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></td><td class="td-wrap">${nmSt(r,nm(r))}</td><td>${fd(r.criada)}${r.criadaHora?`<div class="mut">${esc(fh(r.criadaHora))}</div>`:""}</td><td>${ajPlain(r.aj).length?fd(ajDate(r))+(ajDate(r)===TODAY?`<div class="mut">(hoje)</div>`:""):`<span class="mut">—</span>`}</td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.evento)}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${stag(r)}</td><td><div class="ctg">${chkTags(r)}</div></td><td>${r.st==="cancelado"?`<span class="tag">${r.cancel&&r.cancel.estorno?"Estorno "+brl(r.cancel.valorEstorno):"Cancelado"}</span>`:r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}" title="Registrar um pagamento desta locação">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`).join("")||emptyRow}</table></div></div>${tblReport(getTbl("list"))}`}
+<div class="sc-sec-h"><h2>Novas locações de hoje (locações recentes) <span class="tag ${recentRows.length?"inf":""}">${recentRows.length}</span></h2></div>
+<div class="card scroll loc-rec-scroll"><table>${thead}<tbody>${recentRows.map((r,i)=>rowHtm(r,i,false)).join("")||'<tr><td colspan="12" class="mut" style="padding:20px">Nenhuma nova locação registrada hoje para este filtro.</td></tr>'}</tbody></table></div>
+<div class="sc-sec-h" style="margin-top:24px"><h2>Todas as locações <span class="tag">${rows.length}</span></h2></div>
+<div class="card scroll"><table>${thead}<tbody>${rows.map((r,i)=>rowHtm(r,i,isQ)).join("")||emptyRow}</tbody></table></div></div>${tblReport(getTbl("list"))}`}
 
 const clientRows=()=>{const pe=r=>["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st),pd=r=>["retirado"].includes(r.st);
 let rows=CLIENTS.map(c=>{const rs=RENT.filter(r=>r.cid===c.id&&(kf==="entrega"?pe(r):kf==="dev"?pd(r):true));
@@ -1429,7 +1441,8 @@ if(k==="hdet"){
 }
 if(k==="list"){
   const rows=listRows(),tot=sm(rows.map(r=>+r.total)),pg=sm(rows.map(r=>Math.min(+r.pago,+r.total)));
-  return{title:"Relatório de Locações",file:"locacoes-filtradas",meta:[`Período: ${fLbl(LF)}`,`Status: ${sf||"Todos"}`,`Busca: ${cq||"Nenhuma"}`],kpis:[{l:"Locações",v:rows.length},{l:"Valor total",v:brl(tot)},{l:"Recebido",v:brl(pg),cls:"ok"},{l:"A receber",v:brl(Math.max(0,tot-pg)),cls:tot>pg?"bad":""}],head:["Nº","Cliente","Atendente","Aluguel","Retirada","Horário Ret.","Evento","Devolução","Horário Dev.","Peças","Ajustes","Status","Conferência","Total","Pago","Falta"],body:rows.map(r=>["#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",fd(r.criada)+(r.criadaHora?" "+fh(r.criadaHora):""),fd(r.retirada),fh(r.retHora)||"—",fd(r.evento),fd(r.devolucao),fh(r.devHora)||"—",itPlain(r),ajPlain(r.aj).join("; ")||"—",stl(r)[0],chkTxt(r),brl(r.total),brl(r.pago),brl(Math.max(0,r.total-r.pago))]),numCols:[13,14,15]};
+  const sfLbl=sf?((SC_STS.find(x=>x[0]===sf)||["",sf==="inc_r"?"Retirada incompleta":sf==="inc_d"?"Devolução incompleta":sf])[1]):"Todos";
+  return{title:"Relatório de Locações",file:"locacoes-filtradas",meta:[`Data: ${LF?fd(LF):"Todas as locações"}`,`Status: ${sfLbl}`,`Busca: ${cq||"Nenhuma"}`],kpis:[{l:"Locações",v:rows.length},{l:"Valor total",v:brl(tot)},{l:"Recebido",v:brl(pg),cls:"ok"},{l:"A receber",v:brl(Math.max(0,tot-pg)),cls:tot>pg?"bad":""}],head:["Nº","Cliente","Atendente","Aluguel","Retirada","Horário Ret.","Evento","Devolução","Horário Dev.","Peças","Ajustes","Status","Conferência","Total","Pago","Falta"],body:rows.map(r=>["#"+r.id,(C(r.cid)||{}).nome||"—",r.atend||"—",fd(r.criada)+(r.criadaHora?" "+fh(r.criadaHora):""),fd(r.retirada),fh(r.retHora)||"—",fd(r.evento),fd(r.devolucao),fh(r.devHora)||"—",itPlain(r),ajPlain(r.aj).join("; ")||"—",stl(r)[0],chkTxt(r),brl(r.total),brl(r.pago),brl(Math.max(0,r.total-r.pago))]),numCols:[13,14,15]};
 }
 if(k==="sales"){
   const q0=SVP.q.trim().toLowerCase();let rows=RENT.filter(r=>saleIn(r,SVP));
@@ -1813,9 +1826,19 @@ on("#sim",()=>busyRun("#sim",async()=>{const i=RENT.findIndex(r=>r.id===del),x=R
 const lq=$("#cq");if(lq)lq.oninput=()=>{cq=lq.value;draw()};
 on("#cqclr",()=>{if(cq){cq="";draw()}const el=$("#cq");if(el)el.focus()});
 const sfi=$("#sf");if(sfi)sfi.onchange=()=>{sf=sfi.value;draw()};
-on("#lfclr,#lfclr2",()=>{cq="";sf="";LF={d:"00",m:"00",y:"00"};draw()});
-const lfd=$("#lfd"),lfm=$("#lfm"),lfy=$("#lfy");
-if(lfd){const updLF=()=>{LF.d=lfd.value;LF.m=lfm.value;LF.y=lfy.value;const dim=LF.m==="00"?31:new Date(+(LF.y==="00"?TODAY.slice(0,4):LF.y),+LF.m,0).getDate();if(LF.d!=="00"&&+LF.d>dim)LF.d=pad(dim);draw()};lfd.onchange=lfm.onchange=lfy.onchange=updLF}
+on("#lfall",()=>{LF="";draw()});
+on("#lfdtclr",()=>{LF="";draw()});
+on("#lfclr2",()=>{cq="";sf="";LF="";draw()});
+const lfdt=$("#lfdt");
+if(lfdt){
+  lfdt.oninput=()=>{lfdt.value=maskDT(lfdt.value);const iso=brToIso(lfdt.value);if(iso){LF=iso;draw()}else if(lfdt.value===""){LF="";draw()}};
+  lfdt.onblur=()=>{if(lfdt.value&&!brToIso(lfdt.value)){show("Data inválida: use o formato dd/mm/aaaa");lfdt.value=LF?fd(LF):""}};
+}
+const lfdtp=$("#lfdtp");
+if(lfdtp){
+  lfdtp.onclick=()=>{try{lfdtp.showPicker&&lfdtp.showPicker()}catch(_){}};
+  lfdtp.onchange=()=>{LF=lfdtp.value||"";draw()};
+}
 const kqi=$("#kq");if(kqi)kqi.oninput=()=>{kq=kqi.value;draw()};
 const kfi=$("#kf");if(kfi)kfi.onchange=()=>{kf=kfi.value;draw()};
 on("[data-ck]",e=>{const k=e.dataset.ck;if(k==="main")calK=new Set(["r","e","d"]);else if(k==="all")calK=new Set(Object.keys(KL));else calK.has(k)?calK.delete(k):calK.add(k);draw()});
@@ -2302,7 +2325,7 @@ if(notifModalOpen){
       const cli=C(r.cid);
       cq=cli?cli.nome:String(r.id);
       sf="";
-      LF={d:"00",m:"00",y:"00"};
+      LF="";
       go("list");
       rentView=r.id;
       rentTab="cli";

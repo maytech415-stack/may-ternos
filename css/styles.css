@@ -774,10 +774,10 @@ tr.req-done td b{color:var(--mut)}
 .sc-flt .sc-dt.has-val input[type=text]{padding-right:66px}
 .sc-dtclr{right:36px;z-index:3}
 .sc-flt .sc-srch{flex:1;min-width:250px}
-.sc-flt #scst{width:auto;min-width:215px;max-width:280px}
+.sc-flt #scst,.sc-flt #sf{width:auto;min-width:215px;max-width:280px}
 .sc-sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 10px}
 .sc-sec-h h2{font-size:19px;display:flex;align-items:center;gap:8px}
-@media(max-width:760px){.sc-flt .sc-srch,.sc-flt #scst{flex:1 1 100%;max-width:none}}
+@media(max-width:760px){.sc-flt .sc-srch,.sc-flt #scst,.sc-flt #sf{flex:1 1 100%;max-width:none}}
 .sc-hr{display:inline-flex;align-items:center;gap:4px;margin-top:2px}
 .sc-hr.urg{color:var(--warn);font-weight:700}
 .sc-hr.urg svg{flex:none;color:var(--warn)}
@@ -789,3 +789,5 @@ tr.req-done td b{color:var(--mut)}
 .cli-ret svg{flex:none;color:var(--ok);margin-top:3px}
 .cli-ret .cli-link{color:var(--ok);text-decoration-color:color-mix(in srgb,var(--ok) 55%,transparent)}
 .cli-ret .cli-link:hover{color:var(--ok);text-decoration-color:var(--ok)}
+.loc-rec-scroll{max-height:445px;overflow:auto}
+.loc-rec-scroll thead th{position:sticky;top:0;z-index:2;background:var(--sf2);box-shadow:0 1px 0 var(--line)}
