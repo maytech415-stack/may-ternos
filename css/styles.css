@@ -784,3 +784,8 @@ tr.req-done td b{color:var(--mut)}
 .sc-qnum{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border-radius:99px;background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);font-size:11px;font-weight:700;margin-right:6px}
 .itx-btn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-decoration-color:color-mix(in srgb,var(--gold) 60%,transparent);text-underline-offset:3px;transition:color .15s}
 .itx-btn:hover{color:var(--goldtxt);text-decoration-color:var(--gold);text-decoration-style:solid}
+.stats.sc5{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}
+.cli-ret{display:inline-flex;align-items:flex-start;gap:5px;font-weight:600;color:var(--ok)}
+.cli-ret svg{flex:none;color:var(--ok);margin-top:3px}
+.cli-ret .cli-link{color:var(--ok);text-decoration-color:color-mix(in srgb,var(--ok) 55%,transparent)}
+.cli-ret .cli-link:hover{color:var(--ok);text-decoration-color:var(--ok)}
