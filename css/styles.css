@@ -769,3 +769,18 @@ tr.req-done td b{color:var(--mut)}
 .lk-it-l input[type=checkbox]{width:17px;height:17px;min-height:0;accent-color:var(--gold);flex:none}
 .lk-sw-sel{width:100%;margin-top:4px;min-height:36px;font-size:13px}
 @media(max-width:640px){.rm-head{padding:16px}.rm-body{padding:14px 16px 20px}.rm-rhead,.rm-sh,.rm-tl-it{padding:12px}}
+.sc-flt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.sc-flt .sc-dt{width:176px;flex:none}
+.sc-flt .sc-dt.has-val input[type=text]{padding-right:66px}
+.sc-dtclr{right:36px;z-index:3}
+.sc-flt .sc-srch{flex:1;min-width:250px}
+.sc-flt #scst{width:auto;min-width:215px;max-width:280px}
+.sc-sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 10px}
+.sc-sec-h h2{font-size:19px;display:flex;align-items:center;gap:8px}
+@media(max-width:760px){.sc-flt .sc-srch,.sc-flt #scst{flex:1 1 100%;max-width:none}}
+.sc-hr{display:inline-flex;align-items:center;gap:4px;margin-top:2px}
+.sc-hr.urg{color:var(--warn);font-weight:700}
+.sc-hr.urg svg{flex:none;color:var(--warn)}
+.sc-qnum{display:inline-grid;place-items:center;min-width:24px;height:22px;padding:0 6px;border-radius:99px;background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent);font-size:11px;font-weight:700;margin-right:6px}
+.itx-btn{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-decoration-color:color-mix(in srgb,var(--gold) 60%,transparent);text-underline-offset:3px;transition:color .15s}
+.itx-btn:hover{color:var(--goldtxt);text-decoration-color:var(--gold);text-decoration-style:solid}

@@ -30,7 +30,7 @@ const FORN=["Confecções Aurora","Moda Fortaleza Atacado","Casa do Alfaiate"];
 let STOCK=[];
 let RENT=[];
 async function busyRun(el,fn){const b=typeof el==="string"?$(el):el;if(b&&b.disabled)return;const old=b?b.textContent:"";if(b){b.disabled=true;b.textContent="Salvando…"}try{return await fn()}catch(e){show(e&&e.message?(window.API&&API.ptErr?API.ptErr(e).message:e.message):"Erro ao comunicar com o servidor")}finally{if(b){b.disabled=false;b.textContent=old}}}
-let toastU=null,toastCls="",tt,pay=null,ajView=null,editView=null,qaReq=null,cEdit=null,rentView=null,rentTab="cli",rentExp=new Set(),rentScrId=null,rentScrTab="",hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",corF="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
+let toastU=null,toastCls="",tt,pay=null,ajView=null,editView=null,itemsView=null,qaReq=null,cEdit=null,rentView=null,rentTab="cli",rentExp=new Set(),rentScrId=null,rentScrTab="",hback={v:"clients"},ex=new Set(),sf="",pt="ajuste",NID=430210,view="home",back="home",D,tab="Terno",q="",sz="",corF="",toast="",cq="",wcq="",kq="",kf="",menu=null,del=null,hid=null,cal={y:+TODAY.slice(0,4),m:+TODAY.slice(5,7)-1},calSel=TODAY,calK=new Set(["r","e","d"]);
 let LF={d:"00",m:"00",y:"00"};
 const normTxt=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 const hasCliReq=x=>!!(x&&(x.nome||"").trim().split(/\s+/).length>=2&&(x.cpf||"").replace(/\D/g,"").length===11&&(x.tel||"").replace(/\D/g,"").length>=10&&(x.end||"").trim());
@@ -60,7 +60,56 @@ const isBorb=s=>s.cat==="Gravata"&&((s.modelo||"").toLowerCase().includes("borbo
 let gtab="all",itLinha="all",QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
 const baseOf=r=>r.base!=null?r.base:soma(r.itens);
 let SID=1,SF=null,stq="",stc="",stlF="all",stsz="";
-const itx=r=>{const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean);if(!its.length)return'<span class="mut">Sem peças</span>';const t=its.find(s=>s.cat==="Terno")||its[0],cd=num(t.id);return `${esc(t.nome)}${cd!==""?" nº "+cd:""} · ${esc(cr(t))}${its.length>1?` · +${its.length-1} peça${its.length>2?"s":""}`:""}`};
+const itx=r=>{const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean);if(!its.length&&!(r.chk&&r.chk.out))return'<span class="mut">Sem peças</span>';if(!its.length)return `<button type="button" class="itx-btn" data-itview="${r.id}" title="Clique para ver todas as peças">Ver peças da conferência</button>`;const t=its.find(s=>s.cat==="Terno")||its[0],cd=num(t.id),lbl=`${esc(t.nome)}${cd!==""?" nº "+cd:""} · ${esc(cr(t))}${its.length>1?` · +${its.length-1} peça${its.length>2?"s":""}`:""}`;return `<button type="button" class="itx-btn" data-itview="${r.id}" title="Clique para ver todas as peças">${lbl}</button>`};
+function itemsModal(id){
+  const r=RENT.find(x=>x.id===id);if(!r)return"";
+  const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean);
+  const co=r.chk&&r.chk.out,ci=r.chk&&r.chk.in,aj=ajTxt(r.aj);
+  const stBadge=(k,s)=>{
+    const c=k==="out"?co:ci;if(!c)return"";
+    const f=c.itens.find(x=>x.k==="i"+s.id);if(!f||f.na)return"";
+    return f.ok?`<span class="tag ok">${k==="out"?"Retirada ✓":"Devolvida ✓"}</span>`:`<span class="tag warn">${k==="out"?"Não retirada ✗":"Não devolvida ✗"}</span>`;
+  };
+  const chkSec=(k,c)=>{
+    const out=k==="out",tit=out?"Itens retirados (conferência de retirada)":"Itens devolvidos (conferência de devolução)";
+    if(!c){
+      const semConf=out?(r.st==="retirado"||r.st==="devolvido"?"Marcado como retirado sem conferência detalhada de itens.":"Retirada ainda não realizada."):(r.st==="devolvido"?"Marcado como devolvido sem conferência detalhada de itens.":"Devolução ainda não realizada.");
+      return `<div class="sub">${tit}</div><p class="mut" style="margin:0">${semConf}</p>`;
+    }
+    const valid=c.itens.filter(x=>!x.na),okN=valid.filter(x=>x.ok).length;
+    return `<div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${tit}</span><span class="tag ${okN===valid.length?"ok":"warn"}">${okN}/${valid.length} ${out?"retirados":"devolvidos"}</span></div>
+    <p class="mut" style="margin:0 0 8px">Conferido em ${fdt(c.ts)}${c.atdNome?` por <b>${esc(c.atdNome)}</b>`:""}${c.upd?` · editada em ${fdt(c.upd)}${c.updBy?` por <b>${esc(c.updBy)}</b>`:""}`:""}</p>
+    <div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 12px;background:var(--sf2)">
+      ${c.itens.map(x=>`<div class="itl" style="padding:7px 0">
+        <span class="tag ${x.na?"":x.ok?"ok":"warn"}">${x.na?"– Não retirado":x.ok?(out?"✓ Retirado":"✓ Devolvido"):(out?"✗ Não retirado":"✗ Pendente")}</span>
+        <span style="min-width:0;flex:1">${esc(x.txt)}${x.extra?' <span class="tag inf">extra</span>':!x.na&&x.txt!==x.orig?` <span class="tag warn">alterado de: ${esc(x.orig)}</span>`:""}</span>
+      </div>`).join("")||'<p class="mut">Nenhum item registrado na conferência.</p>'}
+    </div>`;
+  };
+  return `<div class="ov"><div class="chkbox" role="dialog" aria-modal="true" aria-label="Peças da locação #${r.id}">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+      <div><h2>Peças da locação #${r.id}</h2><p class="mut" style="margin:4px 0 0">${nm(r)} · Evento ${fd(r.evento)} · ${stag(r)}</p></div>
+      <button class="xb" id="itmclosex" type="button" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="sub">Peças inseridas na locação (${its.length})</div>
+    <div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 12px;background:var(--sf2)">
+      ${its.map(s=>`<div class="itl" style="padding:8px 0">
+        <span class="dotc" style="background:${s.hex||"#999"}"></span>
+        <div style="min-width:0;flex:1"><b>${esc(s.nome)}</b>${s.cod!=null?" nº "+s.cod:""}<div class="mut">${esc(s.linha||"Adulto")} · ${esc(cr(s))} · Tam. ${esc(s.tam)}</div></div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${stBadge("out",s)}${stBadge("in",s)}<b style="white-space:nowrap">${brl(s.preco)}</b></div>
+      </div>`).join("")||'<p class="mut">Nenhuma peça inserida nesta locação.</p>'}
+    </div>
+    ${r.total!==baseOf(r)?`<p class="mut" style="margin:8px 0 0;text-align:right">Soma das peças: ${brl(baseOf(r))} · <b>Valor fechado: ${brl(r.total)}</b></p>`:""}
+    ${chkSec("out",co)}
+    ${(ci||r.st==="devolvido")?chkSec("in",ci):""}
+    ${aj.length?`<div class="sub">Ajustes solicitados</div><div style="display:flex;gap:6px;flex-wrap:wrap">${aj.map(t=>`<span class="tag">${t}</span>`).join("")}</div>`:""}
+    <div class="pinbt" style="flex-wrap:wrap">
+      <button class="btn ghost" id="itmcon" type="button">Ver contrato</button>
+      ${co||r.st==="retirado"||r.st==="devolvido"?`<button class="btn ghost" id="itmedout" type="button">Editar retirada</button>`:r.st!=="cancelado"?`<button class="btn ghost" id="itmchkout" type="button">Conferir retirada</button>`:""}
+      <button class="btn" id="itmclose" type="button">Fechar</button>
+    </div>
+  </div></div>`;
+}
 const stl=r=>{if(r.st==="cancelado")return["Cancelado","warn"];if(lateR(r))return["Atraso na retirada","warn"];if(["retirado"].includes(r.st)){if(TODAY>r.devolucao)return["Atraso na devolução","warn"];if(TODAY===r.evento)return["Em evento","inf"];if(TODAY===r.devolucao)return["Devolve hoje","inf"];if(r.devolucao===add(TODAY,1))return["Devolve amanhã","inf"]}return[ST.find(s=>s[0]===r.st)[1]+(urg(r)?" ⚠":""),urg(r)?"warn":{ajuste:"inf",lavagem:"inf",passagem:"inf",externo:"inf",pronto:"ok",devolvido:"ok"}[r.st]||""]};
 const stag=r=>{const [t,c]=stl(r);return `<span class="tag ${c}"${urg(r)?' title="Retira em até 1 dia e ainda não está pronto"':""}>${t}</span>`};
 const DEF_MSG={
@@ -145,7 +194,7 @@ view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linh
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||ajView||editView||qaReq||cEdit||ptEdit||notifModalOpen){del=null;pay=null;cancelM=null;postModal=null;ajView=null;editView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||ajView||editView||itemsView||qaReq||cEdit||ptEdit||notifModalOpen){del=null;pay=null;cancelM=null;postModal=null;ajView=null;editView=null;itemsView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
 
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -527,32 +576,112 @@ return `<div class="top"><div><h1>Histórico de ajustes</h1><p class="mut" style
 <section class="card dbc"><h2 style="margin-top:0">Registrar ajuste</h2><div class="g2"><div><label for="hf-d">Data</label><input id="hf-d" type="date" data-hf="d" value="${HF.d}"></div><div><label for="hf-tipo">Tipo de ajuste</label><select id="hf-tipo" data-hf="tipo">${op(HT,HF.tipo)}</select></div><div><label for="hf-onde">Onde foi feito</label><select id="hf-onde" data-hf="onde">${op(["Interno","Manutenção externa"],HF.onde)}</select></div><div><label for="hf-custo">Custo (opcional)</label><input id="hf-custo" type="number" min="0" step="0.01" data-hf="custo" value="${esc(HF.custo)}" placeholder="R$"></div></div><label for="hf-desc" style="margin-top:12px">O que foi feito</label><input id="hf-desc" data-hf="desc" value="${esc(HF.desc)}" placeholder="Ex.: barra da calça reduzida em 2 cm"><button class="btn" id="hadd" style="margin-top:14px">Adicionar ao histórico</button></section>
 <section class="card dbc"><div class="dbh"><h2>Ajustes realizados (${h.length})</h2><span class="mut">Total gasto: ${brl(gasto)}</span></div>${h.map(x=>`<div class="row tr" style="align-items:center"><div style="min-width:0"><b>${esc(x.tipo)}</b> <span class="tag">${esc(x.onde)}</span>${x.rid?` <span class="tag">Locação #${x.rid}</span>`:""}<div class="mut">${fd(x.d)}${x.desc?" · "+esc(x.desc):""}${x.custo!=null?" · "+brl(x.custo):""}</div></div>${IS_ADMIN?`<button class="btn ghost" data-hd="${x.id}" aria-label="Excluir ajuste">Excluir</button>`:""}</div>`).join("")||'<p class="mut">Nenhum ajuste registrado nesta peça ainda.</p>'}</section>`}
 
-let SCP={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:TODAY.slice(8,10),tipo:"ret",q:""};
-const inSCP=(d,f)=>!!d&&d.slice(0,4)===f.y&&(f.m==="00"||d.slice(5,7)===f.m)&&(f.d==="00"||d.slice(8,10)===f.d);
+let SCP={data:TODAY,tipo:"ret",st:"",q:""};
+const inSCP=(d,f)=>!f.data||d===f.data;
+const retUrg=r=>{const h=(r.retHora||"").slice(0,5);return /^\d{2}:\d{2}$/.test(h)&&h<"17:00"};
+const SC_STS=[
+  ["aguardando","Aguardando retirada"],
+  ["urgente","Urgência"],
+  ["dev_amanha","Devolve amanhã"],
+  ["atraso_ret","Atraso na retirada"],
+  ["evento","Em evento"],
+  ["devolvido","Devolvido"],
+  ["retirado","Retirado"],
+  ["pronto","Pronto para retirada"],
+  ["prep","Locado"],
+  ["ajuste","Em ajuste"],
+  ["lavagem","Em lavagem"],
+  ["passagem","Em passagem"],
+  ["externo","Manutenção externa"],
+  ["dev_hoje","Devolve hoje"],
+  ["atraso_dev","Atraso na devolução"],
+  ["cancelado","Cancelado"]
+];
+const hitSchedSt=(r,k)=>{
+  if(!k)return true;
+  if(k==="aguardando")return["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st);
+  if(k==="urgente")return["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st)&&retUrg(r);
+  if(k==="dev_amanha")return r.st==="retirado"&&r.devolucao===add(TODAY,1);
+  if(k==="atraso_ret")return lateR(r);
+  if(k==="evento")return r.st==="retirado"&&TODAY===r.evento;
+  if(k==="dev_hoje")return r.st==="retirado"&&TODAY===r.devolucao;
+  if(k==="atraso_dev")return late(r);
+  return r.st===k;
+};
 function schedBase(){
-const q=SCP.q.trim().toLowerCase();
-const match=r=>{if(!q)return true;const c=C(r.cid)||{};const its=r.itens.map(i=>(STOCK.find(s=>s.id===i)||{}).nome||"").join(" ");return(r.id+" "+(r.atend||"")+" "+(c.nome||"")+" "+(c.cpf||"")+" "+(c.tel||"")+" "+its).toLowerCase().includes(q)};
-const ret=RENT.filter(r=>inSCP(r.retirada,SCP)&&match(r)).map(r=>({tipo:"ret",data:r.retirada,hora:r.retHora||"",r}));
-const dev=RENT.filter(r=>inSCP(r.devolucao,SCP)&&match(r)).map(r=>({tipo:"dev",data:r.devolucao,hora:r.devHora||"",r}));
-const sortFn=(a,b)=>a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||a.r.id-b.r.id;
-return{ret:ret.sort(sortFn),dev:dev.sort(sortFn),all:[...ret,...dev].sort(sortFn)}}
+const t=normTxt(SCP.q).trim(),words=t?t.split(/\s+/).filter(Boolean):[],dig=t.replace(/\D/g,"");
+const match=r=>{
+  if(!t)return true;
+  const c=C(r.cid)||{};
+  const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(s=>`${s.nome} ${s.cat} ${s.modelo||""} ${s.cor} ${s.est||""} ${s.tam} ${s.linha||""} ${s.cod??""}`).join(" ");
+  const txt=normTxt(`#${r.id} ${r.id} ${r.atend||""} ${c.nome||""} ${c.cpf||""} ${c.tel||""} ${its}`);
+  if(words.length&&words.every(w=>txt.includes(w)))return true;
+  if(dig&&!/[a-z]/.test(t)){
+    const dAll=((c.cpf||"")+" "+(c.tel||"")+" "+r.id).replace(/\D/g,"");
+    if(dAll.includes(dig))return true;
+  }
+  return false;
+};
+const retBase=RENT.filter(r=>inSCP(r.retirada,SCP)&&match(r)).map(r=>({tipo:"ret",data:r.retirada,hora:r.retHora||"",r}));
+const devBase=RENT.filter(r=>inSCP(r.devolucao,SCP)&&match(r)).map(r=>({tipo:"dev",data:r.devolucao,hora:r.devHora||"",r}));
+const cliN0=r=>((C(r.cid)||{}).nome||"Cliente removido");
+const sortAlpha=(a,b)=>cliN0(a.r).localeCompare(cliN0(b.r),"pt-BR",{sensitivity:"base"})||a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||a.r.id-b.r.id;
+const sortQueue=(a,b)=>a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||cliN0(a.r).localeCompare(cliN0(b.r),"pt-BR",{sensitivity:"base"})||a.r.id-b.r.id;
+const sortFn=SCP.st==="urgente"?sortQueue:sortAlpha;
+const sortAll=(a,b)=>{
+  if(SCP.st==="urgente")return sortQueue(a,b);
+  const pa=(a.tipo==="ret"&&!["retirado","devolvido","cancelado"].includes(a.r.st))?0:1;
+  const pb=(b.tipo==="ret"&&!["retirado","devolvido","cancelado"].includes(b.r.st))?0:1;
+  return pa-pb||sortAlpha(a,b);
+};
+const ret=retBase.filter(x=>hitSchedSt(x.r,SCP.st)).sort(sortFn);
+const dev=devBase.filter(x=>hitSchedSt(x.r,SCP.st)).sort(sortFn);
+const all=[...ret,...dev].sort(sortAll);
+return{retBase:retBase.sort(sortFn),devBase:devBase.sort(sortFn),ret,dev,all}}
 function sched(){
-const {ret,dev,all}=schedBase(),rows=SCP.tipo==="ret"?ret:SCP.tipo==="dev"?dev:all;
-const ys=[...new Set([TODAY.slice(0,4),SCP.y,...RENT.flatMap(r=>[r.retirada,r.devolucao].filter(Boolean).map(d=>d.slice(0,4)))])].sort();
-const dim=SCP.m==="00"?31:new Date(+SCP.y,+SCP.m,0).getDate();
-const pend=sm([...new Map(rows.map(x=>[x.r.id,x.r])).values()].map(r=>Math.max(0,r.total-r.pago)));
+const {retBase,devBase,ret,dev,all}=schedBase(),rows=SCP.tipo==="ret"?ret:SCP.tipo==="dev"?dev:all;
+const stBase=SCP.tipo==="ret"?retBase:SCP.tipo==="dev"?devBase:[...retBase,...devBase];
+const retNao=ret.filter(x=>!["retirado","devolvido","cancelado"].includes(x.r.st));
+const retJa=ret.filter(x=>["retirado","devolvido"].includes(x.r.st));
+const retCanc=SCP.st==="cancelado"?ret.filter(x=>x.r.st==="cancelado"):[];
+const pend=sm([...new Map(rows.map(x=>[x.r.id,x.r])).values()].filter(r=>r.st!=="cancelado").map(r=>Math.max(0,r.total-r.pago)));
 const ttl=SCP.tipo==="ret"?"Retiradas programadas":SCP.tipo==="dev"?"Devoluções programadas":"Retiradas e devoluções programadas";
+const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
+const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
+const urgExcl='<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5h.01"/></svg>';
+const isQ=SCP.st==="urgente";
+const horaCell=(tipo,hora,r)=>{
+  if(!hora)return"";
+  const u=tipo==="ret"&&retUrg(r);
+  return u?`<div class="mut sc-hr urg" title="Horário de retirada urgente (antes das 17h)">${urgExcl}<span>${esc(fh(hora))}</span></div>`:`<div class="mut">${esc(fh(hora))}</div>`;
+};
+const rowStd=({tipo,data,hora,r},idx)=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td>${isQ?`<span class="sc-qnum" title="Posição na fila por horário">${idx+1}º</span>`:""}<span class="pill ${tipo==="ret"?"k-r":"k-d"}">${tipo==="ret"?"Retirada":"Devolução"}</span></td><td>${fd(data)}${horaCell(tipo,hora,r)}</td><td>#${r.id}</td><td class="td-wrap"><b>${esc(c.nome||"Cliente removido")}</b><div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${itx(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
+const retItemsCell=r=>{
+  const co=r.chk&&r.chk.out;
+  if(!co)return itx(r)+'<div class="mut">Sem conferência de retirada</div>';
+  const levados=co.itens.filter(x=>!x.na&&x.ok),faltam=co.itens.filter(x=>!x.na&&!x.ok);
+  return `<button type="button" class="itx-btn" data-itview="${r.id}" title="Clique para ver todas as peças e conferência" style="white-space:normal">${levados.map(x=>esc(x.txt)).join(" · ")||"Nenhum item marcado"}</button>${faltam.length?`<div class="mut" style="color:var(--warn)">Não levado: ${faltam.map(x=>esc(x.txt)).join(", ")}</div>`:""}${co.atdNome?`<div class="mut">Conferido por <b>${esc(co.atdNome)}</b>${co.ts?" em "+fdt(co.ts):""}</div>`:""}`;
+};
+const rowRetJa=({data,hora,r})=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td><div class="ctg">${chkTags(r)}</div>${!phs(r,"out")?'<span class="tag inf">Retirado</span>':""}</td><td>${fd(data)}${horaCell("ret",hora,r)}</td><td>#${r.id}</td><td class="td-wrap"><b>${esc(c.nome||"Cliente removido")}</b><div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${retItemsCell(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
+const emptyPend=`<tr><td colspan="9" class="mut" style="padding:24px">${retJa.length&&!SCP.st?"Todas as retiradas deste filtro já foram realizadas!":"Nenhuma retirada pendente para este filtro."} ${SCP.data?'<button type="button" class="btn ghost xs" id="scclrdate" style="margin-left:8px">Ver em todas as datas</button>':""}</td></tr>`;
+const emptyStd=`<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada ou devolução programada para este filtro. ${SCP.data?'<button type="button" class="btn ghost xs" id="scclrdate" style="margin-left:8px">Ver em todas as datas</button>':""}</td></tr>`;
+const tablesHtml=SCP.tipo==="ret"?`
+<div class="sc-sec-h"><h2>Aguardando retirada (não retirados) <span class="tag ${retNao.length?"inf":"ok"}">${retNao.length}</span></h2></div>
+<div class="card scroll"><table><thead><tr><th>${isQ?"Fila":"Tipo"}</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${(retCanc.length?retCanc:retNao).map(rowStd).join("")||emptyPend}</tbody></table></div>
+<div class="sc-sec-h" style="margin-top:24px"><h2>Retiradas (baixas realizadas) <span class="tag ok">${retJa.length}</span></h2></div>
+<div class="card scroll"><table><thead><tr><th>Conferência</th><th>Data prevista</th><th>Nº</th><th>Cliente</th><th>Itens retirados</th><th>Evento</th><th>Status atual</th><th>Falta pagar</th><th></th></tr></thead><tbody>${retJa.map(rowRetJa).join("")||'<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada com baixa neste filtro ainda.</td></tr>'}</tbody></table></div>`
+:`<div class="card scroll"><table><thead><tr><th>${isQ?"Fila":"Tipo"}</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${rows.map(rowStd).join("")||emptyStd}</tbody></table></div>`;
 return `<div class="tbl-screen"><div class="top"><h1>${ttl}</h1><div class="top-act">${tblBtns("sched")}<button class="btn ghost" data-go="home">← Hoje</button></div></div>
 <div class="tabs" style="margin:0 0 14px"><button data-sct="ret" class="${SCP.tipo==="ret"?"on":""}">Retiradas (${ret.length})</button><button data-sct="dev" class="${SCP.tipo==="dev"?"on":""}">Devoluções (${dev.length})</button><button data-sct="all" class="${SCP.tipo==="all"?"on":""}">Retiradas e devoluções (${all.length})</button></div>
-<div class="dbf" style="margin-bottom:16px">
-<select data-scf="d" aria-label="Dia"><option value="00">Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===SCP.d?"selected":""}>${d}</option>`).join("")}</select>
-<select data-scf="m" aria-label="Mês"><option value="00">Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===SCP.m?"selected":""}>${m}</option>`).join("")}</select>
-<select data-scf="y" aria-label="Ano">${ys.map(y=>`<option ${y===SCP.y?"selected":""}>${y}</option>`).join("")}</select>
-<button class="btn ghost" id="sctoday" type="button">Hoje</button>
-<input id="scq" placeholder="Buscar por cliente, telefone, peça, atendente ou nº" value="${esc(SCP.q)}" style="max-width:340px">
+<div class="sc-flt">
+<button class="btn ${SCP.data===TODAY?"":"ghost"}" id="sctoday" type="button">Hoje</button>
+<div class="dtbox sc-dt${SCP.data?" has-val":""}"><input type="text" id="scdt" value="${SCP.data?esc(fd(SCP.data)):""}" placeholder="12/12/2026" maxlength="10" inputmode="numeric" aria-label="Filtrar por data">${SCP.data?`<button type="button" class="in-clr on sc-dtclr" id="scdtclr" aria-label="Limpar data" title="Mostrar todas as datas">${clrIco}</button>`:""}${calIco}<input type="date" class="dtcal" id="scdtp" value="${SCP.data||""}" aria-label="Escolher data no calendário" tabindex="-1"></div>
+<div class="in-box srch sc-srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="scq" type="text" placeholder="Buscar cliente, itens (ex: sapato 42, gravata, terno azul), atendente ou nº" aria-label="Buscar por cliente, itens ou atendente" value="${esc(SCP.q)}"><button type="button" class="in-clr${SCP.q?" on":""}" id="scqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
+<select id="scst" aria-label="Filtrar por status"><option value="" ${!SCP.st?"selected":""}>Todos os status (${stBase.length})</option>${SC_STS.map(([k,l])=>`<option value="${k}" ${SCP.st===k?"selected":""}>${l} (${stBase.filter(x=>hitSchedSt(x.r,k)).length})</option>`).join("")}</select>
 </div>
-<div class="stats"><div class="stat"><span>Retiradas no período</span><b>${ret.length}</b></div><div class="stat"><span>Devoluções no período</span><b>${dev.length}</b></div><div class="stat"><span>Total listado</span><b>${rows.length}</b></div><div class="stat ${pend>0?"bad":""}"><span>A receber (listadas)</span><b>${brl(pend)}</b></div></div>
-<div class="card scroll"><table><thead><tr><th>Tipo</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${rows.map(({tipo,data,hora,r})=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td><span class="pill ${tipo==="ret"?"k-r":"k-d"}">${tipo==="ret"?"Retirada":"Devolução"}</span></td><td>${fd(data)}${hora?`<div class="mut">${esc(fh(hora))}</div>`:""}</td><td>#${r.id}</td><td class="td-wrap"><b>${esc(c.nome||"Cliente removido")}</b><div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${itx(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`}).join("")||'<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada ou devolução programada para este filtro.</td></tr>'}</tbody></table></div></div>${tblReport(getTbl("sched"))}`}
+<div class="stats"><div class="stat"><span>Aguardando retirada</span><b>${retNao.length}</b></div><div class="stat"><span>Já retiradas</span><b>${retJa.length}</b></div><div class="stat"><span>Devoluções no período</span><b>${dev.length}</b></div><div class="stat ${pend>0?"bad":""}"><span>A receber (listadas)</span><b>${brl(pend)}</b></div></div>
+${tablesHtml}</div>${tblReport(getTbl("sched"))}`}
 
 let HDT={kind:"dev_atraso",q:""};
 const daysLate=d=>Math.max(0,Math.round((new Date(TODAY+"T12:00:00")-new Date(d+"T12:00:00"))/86400000));
@@ -604,8 +733,8 @@ const pre=["prep","ajuste","lavagem","passagem","pronto","externo"],by=(a,b)=>a.
 const ret=RENT.filter(r=>pre.includes(r.st)&&r.retirada<=tm).sort((a,b)=>by(a.retirada,b.retirada));
 const dev=RENT.filter(r=>["retirado"].includes(r.st)&&r.devolucao<=tm).sort((a,b)=>by(a.devolucao,b.devolucao));
 const prep=k=>RENT.filter(r=>r.st===k).sort((a,b)=>by(a.retirada,b.retirada));
-const retProg=RENT.filter(r=>r.retirada===TODAY).length,devProg=RENT.filter(r=>r.devolucao===TODAY).length;
-const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><b>${retProg}</b></div><div class="vrow"><span class="mut">${retProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><b>${devProg}</b></div><div class="vrow"><span class="mut">${devProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div>${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="dev_atraso">Ver mais</button></div></div>`)(RENT.filter(late).length)}${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="ret_atraso">Ver mais</button></div></div>`)(RENT.filter(lateR).length)}${(l=>`<div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(sm(l.map(r=>Math.max(0,r.total-r.pago))))}</b></div><div class="vrow"><span class="mut">${l.length} ${l.length===1?"locação":"locações"}</span><button class="btn ghost xs" data-hdgo="areceber">Ver mais</button></div></div>`)(RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001))}${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${brl(S.t)}</b></div><div class="vrow"><span class="mut">${S.n} ${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs adm-only" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
+const retHojePend=RENT.filter(r=>pre.includes(r.st)&&r.retirada===TODAY).length,retHojeFeitas=RENT.filter(r=>["retirado","devolvido"].includes(r.st)&&r.retirada===TODAY).length,devProg=RENT.filter(r=>r.st!=="cancelado"&&r.devolucao===TODAY).length;
+const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><b>${retHojePend}</b></div><div class="vrow"><span class="mut">${retHojeFeitas} ${retHojeFeitas===1?"retirada":"retiradas"}</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><b>${devProg}</b></div><div class="vrow"><span class="mut">${devProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div>${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="dev_atraso">Ver mais</button></div></div>`)(RENT.filter(late).length)}${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="ret_atraso">Ver mais</button></div></div>`)(RENT.filter(lateR).length)}${(l=>`<div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(sm(l.map(r=>Math.max(0,r.total-r.pago))))}</b></div><div class="vrow"><span class="mut">${l.length} ${l.length===1?"locação":"locações"}</span><button class="btn ghost xs" data-hdgo="areceber">Ver mais</button></div></div>`)(RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001))}${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${brl(S.t)}</b></div><div class="vrow"><span class="mut">${S.n} ${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs adm-only" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
 const tabs=[["prep","Locado"],["ajuste","Ajustes"],["lavagem","Lavagem"],["passagem","Passagem"],["pronto","Prontos"],["externo","Manutenção externa"]];
 return `<div class="top"><h1>Hoje, ${fd(TODAY)}</h1><button class="btn" data-new>Nova locação</button></div>
 ${statsH}<div class="cols"><div class="card"><h2>Retiradas</h2><div class="hs">${ret.map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`)).join("")||'<p class="mut">Nenhuma retirada hoje ou amanhã.</p>'}</div></div>
@@ -1307,7 +1436,8 @@ if(k==="sales"){
 } if(k==="sched"){
   const {ret,dev,all}=schedBase(),rows=SCP.tipo==="ret"?ret:SCP.tipo==="dev"?dev:all;
   const ttl=SCP.tipo==="ret"?"Retiradas Programadas":SCP.tipo==="dev"?"Devoluções Programadas":"Retiradas e Devoluções Programadas";
-  return{title:ttl,file:"programacao-"+SCP.tipo,meta:[`Período: ${fLbl(SCP)}`,`Busca: ${SCP.q||"Nenhuma"}`],kpis:[{l:"Retiradas",v:ret.length},{l:"Devoluções",v:dev.length},{l:"Total listado",v:rows.length}],head:["Tipo","Data programada","Horário","Nº","Cliente","Telefone","Peças","Evento","Status atual","Falta pagar"],body:rows.map(({tipo,data,hora,r})=>{const c=C(r.cid)||{};return[tipo==="ret"?"Retirada":"Devolução",fd(data),fh(hora)||"—","#"+r.id,c.nome||"—",c.tel||"—",itPlain(r),fd(r.evento),stl(r)[0],r.total-r.pago>0?brl(r.total-r.pago):"Quitado"]}),numCols:[]};
+  const stLbl=SCP.st?(SC_STS.find(x=>x[0]===SCP.st)||["",SCP.st])[1]:"Todos";
+  return{title:ttl,file:"programacao-"+SCP.tipo,meta:[`Data: ${SCP.data?fd(SCP.data):"Todas as datas"}`,`Status: ${stLbl}`,`Busca: ${SCP.q||"Nenhuma"}`],kpis:[{l:"Retiradas",v:ret.length},{l:"Devoluções",v:dev.length},{l:"Total listado",v:rows.length}],head:["Tipo","Data programada","Horário","Nº","Cliente","Telefone","Peças","Evento","Status atual","Conferência","Falta pagar"],body:rows.map(({tipo,data,hora,r})=>{const c=C(r.cid)||{};return[tipo==="ret"?"Retirada":"Devolução",fd(data),fh(hora)||"—","#"+r.id,c.nome||"—",c.tel||"—",itPlain(r),fd(r.evento),stl(r)[0],chkTxt(r),r.total-r.pago>0?brl(r.total-r.pago):"Quitado"]}),numCols:[]};
 }
 if(k==="clients"){
   const rows=clientRows();
@@ -1406,10 +1536,10 @@ const MI={
   chk:mi('<path d="m5 12 5 5L20 7"/>'),
   dot:'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"></svg>'
 };
-const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-mc="cli">${MI.cli}<span>Ver perfil</span></button>${IS_ADMIN?`<hr><button data-mc="del" class="dng">${MI.del}<span>Excluir cliente</span></button>`:""}</div>`:menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">${MI.aj}<span>Histórico de ajustes</span></button>${IS_ADMIN?`<button data-ms="edit">${MI.edit}<span>Editar peça</span></button><button data-ms="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">${MI.ver}<span>Ver contrato</span></button><button data-mr="wa" class="m-wa">${MI.wa}<span>WhatsApp</span></button>${c?`<button data-mr="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}${IS_ADMIN&&x?`<hr>${x.st!=="Cancelado"?`<button data-mr="cancel" class="dng">${MI.cancel}<span>Cancelar</span></button>`:""}<button data-mr="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=(ST.find(z=>z[0]===q.st)||["","Cancelado"])[1];return `<button data-wasub class="m-wa" aria-expanded="${menu.waSub?"true":"false"}">${MI.wa}<span>WhatsApp</span>${MI.chev}</button>${menu.waSub?`<div class="m-sub"><button data-mwa="chat">${MI.send}<span>Enviar mensagem</span></button><button data-mwa="pronto">${MI.ready}<span>Pronto para retirada</span></button><button data-mwa="dev">${MI.rec}<span>Comprovante de devolução</span></button></div>`:""}${view!=="hist"?`<button data-m="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}<button data-m="ver">${MI.ver}<span>Ver contrato</span></button><button data-m="ajh">${MI.aj}<span>Histórico de ajustes</span></button><button data-m="edith">${MI.hist}<span>Histórico de edição</span></button><button data-m="edit">${MI.edit}<span>Editar</span></button>${q.total-q.pago>0?`<button data-m="pay">${MI.pay}<span>Registrar pagamento</span></button>`:""}<hr><button data-sub aria-expanded="${menu.sub?"true":"false"}">${MI.st}<span>Status: ${cur}</span>${MI.chev}</button>${menu.sub?`<div class="m-sub">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<button data-s="${k}" class="${q.st===k?"on":""}">${q.st===k?MI.chk:MI.dot}<span>${l}</span></button>`).join("")}</div>`:""}${IS_ADMIN?`<hr>${q.st!=="cancelado"?`<button data-m="cancel" class="dng">${MI.cancel}<span>Cancelar / Estornar</span></button>`:""}<button data-m="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:"";
+const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-mc="cli">${MI.cli}<span>Ver perfil</span></button>${IS_ADMIN?`<hr><button data-mc="del" class="dng">${MI.del}<span>Excluir cliente</span></button>`:""}</div>`:menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">${MI.aj}<span>Histórico de ajustes</span></button>${IS_ADMIN?`<button data-ms="edit">${MI.edit}<span>Editar peça</span></button><button data-ms="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">${MI.ver}<span>Ver contrato</span></button><button data-mr="wa" class="m-wa">${MI.wa}<span>WhatsApp</span></button>${c?`<button data-mr="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}${IS_ADMIN&&x?`<hr>${x.st!=="Cancelado"?`<button data-mr="cancel" class="dng">${MI.cancel}<span>Cancelar</span></button>`:""}<button data-mr="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=(ST.find(z=>z[0]===q.st)||["","Cancelado"])[1],hasOut=!!(q.chk&&q.chk.out)||q.st==="retirado"||q.st==="devolvido",hasIn=!!(q.chk&&q.chk.in)||q.st==="devolvido";return `<button data-wasub class="m-wa" aria-expanded="${menu.waSub?"true":"false"}">${MI.wa}<span>WhatsApp</span>${MI.chev}</button>${menu.waSub?`<div class="m-sub"><button data-mwa="chat">${MI.send}<span>Enviar mensagem</span></button><button data-mwa="pronto">${MI.ready}<span>Pronto para retirada</span></button><button data-mwa="dev">${MI.rec}<span>Comprovante de devolução</span></button></div>`:""}${view!=="hist"?`<button data-m="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}<button data-m="ver">${MI.ver}<span>Ver contrato</span></button><button data-m="ajh">${MI.aj}<span>Histórico de ajustes</span></button><button data-m="edith">${MI.hist}<span>Histórico de edição</span></button><button data-m="edit">${MI.edit}<span>Editar</span></button>${hasOut?`<button data-m="edout">${MI.edit}<span>Editar retirada</span></button>`:""}${hasIn?`<button data-m="edin">${MI.edit}<span>Editar devolução</span></button>`:""}${q.total-q.pago>0?`<button data-m="pay">${MI.pay}<span>Registrar pagamento</span></button>`:""}<hr><button data-sub aria-expanded="${menu.sub?"true":"false"}">${MI.st}<span>Status: ${cur}</span>${MI.chev}</button>${menu.sub?`<div class="m-sub">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<button data-s="${k}" class="${q.st===k?"on":""}">${q.st===k?MI.chk:MI.dot}<span>${l}</span></button>`).join("")}</div>`:""}${hasIn||hasOut?`<hr>${hasIn?`<button data-m="revin" class="dng">${MI.hist}<span>Reverter devolução</span></button>`:`<button data-m="revout" class="dng">${MI.hist}<span>Reverter retirada</span></button>`}`:""}${IS_ADMIN?`<hr>${q.st!=="cancelado"?`<button data-m="cancel" class="dng">${MI.cancel}<span>Cancelar / Estornar</span></button>`:""}<button data-m="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
-m.innerHTML=cur+(rentView?rentModal():"")+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
+m.innerHTML=cur+(rentView?rentModal():"")+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(itemsView?itemsModal(itemsView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
 rentScrId=rentView;rentScrTab=rentTab;
 if(rmScr){const rb=$(".rm-body");if(rb)rb.scrollTop=rmScr}
 if(itScr){const b=$(".items");if(b)b.scrollTop=itScr}
@@ -1428,13 +1558,21 @@ on("[data-ed]",e=>startEdit(+e.dataset.ed));
 document.querySelectorAll("[data-h]").forEach(b=>b.onclick=e=>{e.stopPropagation();goCli(+b.dataset.h)});
 on("[data-hback]",()=>{if(hback&&hback.v==="contract"&&hback.open){D={open:hback.open};view="contract";draw();window.scrollTo(0,0)}else go((hback&&hback.v)||"clients")});
 on("[data-id-open]",e=>openC(+e.dataset.idOpen));
+document.querySelectorAll("[data-itview]").forEach(b=>b.onclick=e=>{e.stopPropagation();itemsView=+b.dataset.itview;menu=null;draw()});
+if(itemsView){
+  on("#itmclose",()=>{itemsView=null;draw()});
+  on("#itmclosex",()=>{itemsView=null;draw()});
+  on("#itmcon",()=>{const id=itemsView;itemsView=null;openC(id)});
+  on("#itmedout",()=>{const r=RENT.find(x=>x.id===itemsView);itemsView=null;draw();if(r)chkMore(r,"out")});
+  on("#itmchkout",()=>{const r=RENT.find(x=>x.id===itemsView);itemsView=null;if(r)setSt(r,"retirado")});
+}
 on("#cedit",()=>{const c=C(hid);if(c){cEdit={...c,err:""};draw()}});
 on("#cecancel",()=>{cEdit=null;draw()});
 const cfm={cpf:maskCPF,tel:maskTel,cep:maskCEP,rg:maskRG};
 document.querySelectorAll("[data-ce]").forEach(i=>{const k=i.dataset.ce;i.oninput=()=>{if(cfm[k])i.value=cfm[k](i.value);cEdit[k]=i.value;if(k==="cep")buscaCEP(i.value,v=>{if(v.end){cEdit.end=v.end;$('[data-ce="end"]').value=v.end}if(v.bairro){cEdit.bairro=v.bairro;$('[data-ce="bairro"]').value=v.bairro}if(v.cidade){cEdit.cidade=v.cidade;$('[data-ce="cidade"]').value=v.cidade}},$('[data-ce="numero"]'))};i.onchange=()=>{if(cfm[k])i.value=cfm[k](i.value);cEdit[k]=i.value}});
 on("#cesave",()=>busyRun("#cesave",async()=>{const n=(cEdit.nome||"").trim();if(!n){cEdit.err="Informe o nome do cliente.";return draw()}if(n.split(/\s+/).length<2){cEdit.err="Informe o nome completo (nome e sobrenome).";return draw()}const cpfd=(cEdit.cpf||"").replace(/\D/g,"");if(cpfd.length!==11){cEdit.err="CPF obrigatório: digite os 11 números.";return draw()}const teld=(cEdit.tel||"").replace(/\D/g,"");if(teld.length<10){cEdit.err="Telefone obrigatório: digite DDD + número.";return draw()}const email=(cEdit.email||"").trim();if(email&&!/^\S+@\S+\.\S+$/.test(email)){cEdit.err="E-mail inválido.";return draw()}const end=(cEdit.end||"").trim();if(!end){cEdit.err="Endereço obrigatório: informe a rua/avenida.";return draw()}const numeroEdit=(cEdit.numero||"").trim();if(!numeroEdit){cEdit.err="Número do endereço obrigatório.";return draw()}const cepd=(cEdit.cep||"").replace(/\D/g,"");if(cepd.length&&cepd.length!==8){cEdit.err="CEP inválido: digite os 8 números ou deixe em branco.";return draw()}if(cEdit.nasc&&cEdit.nasc>TODAY){cEdit.err="Data de nascimento não pode ser futura.";return draw()}const dup=findDupCli(n,cpfd,teld,cEdit.id);if(dup){cEdit.err=`Já existe outro cliente cadastrado com esses dados (${dup.nome}).`;return draw()}const saved=await API.updateClient(cEdit.id,{nome:n,cpf:cEdit.cpf.trim(),rg:(cEdit.rg||"").trim(),nasc:cEdit.nasc||"",tel:cEdit.tel.trim(),email,cep:(cEdit.cep||"").trim(),end,numero:(cEdit.numero||"").trim(),bairro:(cEdit.bairro||"").trim(),cidade:(cEdit.cidade||"").trim()});const cc=C(cEdit.id);if(cc)Object.assign(cc,saved);cEdit=null;show("Dados do cliente atualizados")}));
 document.querySelectorAll(".act").forEach(b=>b.onclick=e=>{e.stopPropagation();const r=b.getBoundingClientRect();menu={id:b.dataset.k==="s"?b.dataset.a:+b.dataset.a,k:b.dataset.k,x:Math.max(8,r.right-236),y:r.bottom+4,t:r.top,sub:false,waSub:false};draw()});
-on("[data-m]",e=>{const id=menu.id,a=e.dataset.m;menu=null;if(a==="cli"){const r=RENT.find(x=>x.id===id);if(r)goCli(r.cid)}else if(a==="ver")openC(id);else if(a==="edit")startEdit(id);else if(a==="pay")openPay(id);else if(a==="ajh"){ajView=id;draw()}else if(a==="edith"){editView=id;draw()}else if(a==="wa"){const r=RENT.find(x=>x.id===id),u=wa(C(r.cid),wmsg(r));if(u==="#semtel")show("Cliente sem telefone cadastrado");else{draw();window.open(u,"_blank","noopener")}}else if(a==="cancel"){draw();openCancelModal(id)}else{draw();delRental(id)}});
+on("[data-m]",e=>{const id=menu.id,a=e.dataset.m,r=RENT.find(x=>x.id===id);menu=null;if(a==="cli"){if(r)goCli(r.cid)}else if(a==="ver")openC(id);else if(a==="edit")startEdit(id);else if(a==="edout"){draw();if(r)chkMore(r,"out")}else if(a==="edin"){draw();if(r)chkMore(r,"in")}else if(a==="revout"){draw();if(r)revertChk(r,"out")}else if(a==="revin"){draw();if(r)revertChk(r,"in")}else if(a==="pay")openPay(id);else if(a==="ajh"){ajView=id;draw()}else if(a==="edith"){editView=id;draw()}else if(a==="wa"){const u=wa(C(r.cid),wmsg(r));if(u==="#semtel")show("Cliente sem telefone cadastrado");else{draw();window.open(u,"_blank","noopener")}}else if(a==="cancel"){draw();openCancelModal(id)}else{draw();delRental(id)}});
 on("[data-mc]",e=>{const id=menu.id,a=e.dataset.mc;menu=null;if(a==="cli")goCli(id);else{draw();delClient(id)}});
 on("#cdel",()=>delClient(hid));
 on("#cdelr",()=>delRental(D.open));
@@ -1694,13 +1832,26 @@ document.querySelectorAll("[data-sv]").forEach(x=>x.onchange=()=>{const[k,p]=x.d
 on("[data-svgo]",()=>{if(!IS_ADMIN)return show("Acesso restrito à administração");SVP={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:TODAY.slice(8,10),q:""};view="sales";draw();window.scrollTo(0,0)});
 on("[data-sale]",e=>{back="sales";D={open:+e.dataset.sale};view="contract";draw();window.scrollTo(0,0)});
 const svq=$("#svq");if(svq)svq.oninput=()=>{SVP.q=svq.value;draw()};
-on("[data-scgo]",e=>{SCP={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:TODAY.slice(8,10),tipo:e.dataset.scgo,q:""};view="sched";draw();window.scrollTo(0,0)});
+on("[data-scgo]",e=>{SCP={data:TODAY,tipo:e.dataset.scgo,st:"",q:""};view="sched";draw();window.scrollTo(0,0)});
 on("[data-hdgo]",e=>{HDT={kind:e.dataset.hdgo,q:""};view="hdet";draw();window.scrollTo(0,0)});
 on("[data-hdt]",e=>{HDT.kind=e.dataset.hdt;draw()});
 const hdq=$("#hdq");if(hdq)hdq.oninput=()=>{HDT.q=hdq.value;draw()};
 on("[data-sct]",e=>{SCP.tipo=e.dataset.sct;draw()});
-on("#sctoday",()=>{SCP.y=TODAY.slice(0,4);SCP.m=TODAY.slice(5,7);SCP.d=TODAY.slice(8,10);draw()});
-document.querySelectorAll("[data-scf]").forEach(x=>x.onchange=()=>{const p=x.dataset.scf;SCP[p]=x.value;if(p==="m"&&x.value==="00")SCP.d="00";const dim=SCP.m==="00"?31:new Date(+SCP.y,+SCP.m,0).getDate();if(SCP.d!=="00"&&+SCP.d>dim)SCP.d=pad(dim);draw()});
+on("#sctoday",()=>{SCP.data=TODAY;draw()});
+on("#scdtclr",()=>{SCP.data="";draw()});
+on("#scclrdate",()=>{SCP.data="";draw()});
+on("#scqclr",()=>{if(SCP.q){SCP.q="";draw()}const el=$("#scq");if(el)el.focus()});
+const scdt=$("#scdt");
+if(scdt){
+  scdt.oninput=()=>{scdt.value=maskDT(scdt.value);const iso=brToIso(scdt.value);if(iso){SCP.data=iso;draw()}else if(scdt.value===""){SCP.data="";draw()}};
+  scdt.onblur=()=>{if(scdt.value&&!brToIso(scdt.value)){show("Data inválida: use o formato dd/mm/aaaa");scdt.value=SCP.data?fd(SCP.data):""}};
+}
+const scdtp=$("#scdtp");
+if(scdtp){
+  scdtp.onclick=()=>{try{scdtp.showPicker&&scdtp.showPicker()}catch(_){}};
+  scdtp.onchange=()=>{SCP.data=scdtp.value||"";draw()};
+}
+const scst=$("#scst");if(scst)scst.onchange=()=>{SCP.st=scst.value;draw()};
 const scq=$("#scq");if(scq)scq.oninput=()=>{SCP.q=scq.value;draw()};
 const cyI=$("#cy"),cmI=$("#cmo"),cdI=$("#cdy");if(cyI){const jump=()=>{const y=+cyI.value,m=+cmI.value,dd=+cdI.value,dim=new Date(y,m+1,0).getDate();cal.y=y;cal.m=m;calSel=`${y}-${pad(m+1)}-${pad(dd?Math.min(dd,dim):1)}`;draw()};cyI.onchange=cmI.onchange=cdI.onchange=jump}
 on("#atdtroca",()=>{D.atd="";D.atdNome="";D.atdTs="";draw()});
@@ -1758,6 +1909,7 @@ on("#msgsave",()=>busyRun("#msgsave",async()=>{
 on("[data-sfq]",e=>{sf=sf===e.dataset.sfq?"":e.dataset.sfq;draw()});
 on("[data-chkall]",async e=>{const[id,k]=e.dataset.chkall.split(":"),r=RENT.find(x=>x.id===+id);if(!r||!r.chk||!r.chk[k])return;const out=k==="out",atd=await askAtdConfirm((out?"Completar retirada":"Completar devolução")+" · #"+r.id,"Informe a atendente responsável e o PIN.");if(!atd)return;const next=JSON.parse(JSON.stringify(r.chk));next[k].itens.forEach(x=>{if(!x.na)x.ok=true});next[k].upd=new Date().toISOString();next[k].updBy=atd.atdNome;if(out)chkCascObj(next);const itChk=next[k].itens.filter(x=>!x.na),nextEH=addEditLog({...r},atd.atdNome,(out?"Retirada":"Devolução")+" completada",[`${itChk.length}/${itChk.length} itens conferidos`]);try{await API.updateRentalChk(r.id,next,null,nextEH);r.chk=next;r.editHist=nextEH;await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} completada · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · todos os itens conferidos`,autor:atd.atdNome,refId:r.id});if(!out){const it=next.in.itens.filter(x=>!x.na);postModal={kind:"devolucao",id:r.id,ok:it.length,total:it.length}}draw();show((out?"Retirada":"Devolução")+" completa: todos os itens conferidos")}catch(err){show(err.message)}});
 on("[data-chkedit]",e=>{const[id,k]=e.dataset.chkedit.split(":"),r=RENT.find(x=>x.id===+id);if(r)chkMore(r,k)});
+on("[data-chkrev]",e=>{const[id,k]=e.dataset.chkrev.split(":"),r=RENT.find(x=>x.id===+id);if(r)revertChk(r,k)});
 on("[data-ds]",e=>{dbs[e.dataset.ds]=!dbs[e.dataset.ds];draw()});
 const dby=$("#dbby");if(dby)dby.onchange=()=>{dbBy=dby.value;draw()};
 on("#dbvmore",()=>{dbv.open=!dbv.open;draw()});
@@ -2290,11 +2442,11 @@ function askAtdConfirm(title,sub){return new Promise(res=>{
     catch(e){er.textContent=e.message||"Erro ao verificar PIN.";okb.disabled=false;okb.textContent="Confirmar"}
   };
 })}
-function askChk({title,sub,items,label,verb}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0,atdId="",pin="",err="";
+function askChk({title,sub,items,label,verb}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0,atdId=IS_ADMIN?"__adm__":"",pin="",err="";
 const done=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")done(null)};document.addEventListener("keydown",kd);
 const sum=()=>{const it=L.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,el=ov.querySelector("#csum");el.innerHTML=`<b>${ok} de ${it.length}</b> itens marcados`+(ok<it.length?` · ${it.length-ok} ficará como pendente (${verb})`:"");el.className=ok<it.length?"err":"mut"};
-const draw2=()=>{ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button><p id="csum"></p>
-${ATD.length?`<div class="ck-atd"><div><label for="ckatd">Atendente responsável *</label><select id="ckatd"><option value="">Selecione seu nome…</option>${ATD.map(a=>`<option value="${a.id}" ${atdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}</select></div><div><label for="ckpin">PIN da atendente *</label><input id="ckpin" type="password" inputmode="numeric" maxlength="4" value="${esc(pin)}" placeholder="••••" autocomplete="off"></div></div>`:'<p class="mut" style="margin:10px 0 0">Nenhuma atendente cadastrada em Configurações.</p>'}
+const draw2=()=>{const isAdm=atdId==="__adm__";ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button><p id="csum"></p>
+${(ATD.length||IS_ADMIN)?`<div class="ck-atd"><div><label for="ckatd">Responsável *</label><select id="ckatd">${IS_ADMIN?`<option value="__adm__" ${isAdm?"selected":""}>Administração (PIN admin)</option>`:`<option value="">Selecione seu nome…</option>`}${ATD.map(a=>`<option value="${a.id}" ${atdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}</select></div><div><label for="ckpin">${isAdm?"PIN administração *":"PIN da atendente *"}</label><input id="ckpin" type="password" inputmode="numeric" maxlength="${isAdm?6:4}" value="${esc(pin)}" placeholder="••••" autocomplete="off"></div></div>`:'<p class="mut" style="margin:10px 0 0">Nenhuma atendente cadastrada em Configurações.</p>'}
 <p class="err" id="ckerr" role="alert">${esc(err)}</p>
 <div class="pinbt"><button class="btn ghost" id="cno">Cancelar</button><button class="btn" id="cok">${label}</button></div></div>`;
 ov.querySelectorAll("[data-ci]").forEach(b=>b.onchange=()=>{L[+b.dataset.ci].ok=b.checked;sum()});
@@ -2303,20 +2455,25 @@ ov.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{L.splice(+b.dataset.c
 ov.querySelector("#cadd").onclick=()=>{L.push({k:"x"+Date.now()+xn++,txt:"",orig:"",ok:true,extra:true});draw2();const t=ov.querySelectorAll(".ckt");t[t.length-1].focus()};
 ov.querySelector("#call").onclick=()=>{L.forEach(x=>{if(!x.na)x.ok=true});draw2()};
 const sa=ov.querySelector("#ckatd"),sp=ov.querySelector("#ckpin"),er=ov.querySelector("#ckerr");
-if(sa)sa.onchange=()=>{atdId=sa.value;err="";if(er)er.textContent=""};
+if(sa)sa.onchange=()=>{atdId=sa.value;pin="";err="";draw2()};
 if(sp)sp.oninput=()=>{sp.value=sp.value.replace(/\D/g,"");pin=sp.value;err="";if(er)er.textContent=""};
 ov.querySelector("#cno").onclick=()=>done(null);
 ov.querySelector("#cok").onclick=async()=>{
-  let aNome=IS_ADMIN?"Administração":"Atendimento";
-  if(ATD.length){
+  let aNome=IS_ADMIN?"Administração":"Atendimento",realAtdId="";
+  if(atdId==="__adm__"&&IS_ADMIN){
+    if(!/^\d{4,6}$/.test(pin)){err="Informe o PIN da administração (4 a 6 números).";er.textContent=err;if(sp)sp.focus();return}
+    const btn=ov.querySelector("#cok");btn.disabled=true;btn.textContent="Verificando…";
+    try{const ok=await API.verifyAdminPin(pin);if(!ok){err="PIN administração incorreto.";er.textContent=err;pin="";if(sp){sp.value="";sp.focus()}btn.disabled=false;btn.textContent=label;return}aNome="Administração"}
+    catch(e){err=e.message||"Erro ao verificar PIN.";er.textContent=err;btn.disabled=false;btn.textContent=label;return}
+  }else if(ATD.length){
     const a=ATD.find(x=>x.id===atdId);
     if(!a){err="Selecione a atendente responsável.";er.textContent=err;if(sa)sa.focus();return}
     if(!/^\d{4}$/.test(pin)){err="Informe o PIN de 4 números da atendente.";er.textContent=err;if(sp)sp.focus();return}
     const btn=ov.querySelector("#cok");btn.disabled=true;btn.textContent="Verificando…";
-    try{const ok=await API.verifyAttendantPin(a.id,pin);if(!ok){err="PIN da atendente incorreto.";er.textContent=err;pin="";if(sp){sp.value="";sp.focus()}btn.disabled=false;btn.textContent=label;return}aNome=a.nome}
+    try{const ok=await API.verifyAttendantPin(a.id,pin);if(!ok){err="PIN da atendente incorreto.";er.textContent=err;pin="";if(sp){sp.value="";sp.focus()}btn.disabled=false;btn.textContent=label;return}aNome=a.nome;realAtdId=a.id}
     catch(e){err=e.message||"Erro ao verificar PIN.";er.textContent=err;btn.disabled=false;btn.textContent=label;return}
   }
-  done({items:L.filter(x=>!(x.extra&&!x.txt.trim())).map(x=>({k:x.k,txt:x.txt.trim()||x.orig,orig:x.orig,ok:!!x.ok&&!x.na,na:!!x.na,extra:!!x.extra})),atdId,atdNome:aNome});
+  done({items:L.filter(x=>!(x.extra&&!x.txt.trim())).map(x=>({k:x.k,txt:x.txt.trim()||x.orig,orig:x.orig,ok:!!x.ok&&!x.na,na:!!x.na,extra:!!x.extra})),atdId:realAtdId,atdNome:aNome});
 };sum()};
 document.body.appendChild(ov);draw2()})}
 async function openChk(r,kind,k){const out=kind==="out",res=await askChk({title:(out?"Conferência de retirada":"Conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+(out?"Marque o que o cliente está levando. Se trocou tamanho ou cor, edite a descrição.":"Marque o que o cliente está devolvendo. Edite se algo voltou diferente."),items:chkBase(r,kind),label:out?"Confirmar retirada":"Confirmar devolução",verb:out?"não levado":"não devolvido"});
@@ -2327,20 +2484,70 @@ if(!out)postModal={kind:"devolucao",id:r.id,ok,total:t.length};draw();show((out?
 const phs=(r,k)=>{const c=r.chk&&r.chk[k];if(!c)return null;const it=c.itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length;return{c,it,ok,inc:ok<it.length}};
 const incR=r=>{if(r.st==="cancelado")return false;const p=phs(r,"out");return !!p&&p.inc},incD=r=>{if(r.st==="cancelado")return false;const p=phs(r,"in");return !!p&&p.inc};
 const chkTags=r=>["out","in"].map(k=>{const p=phs(r,k);if(!p)return"";const lb=k==="out"?"Retirada":"Devolução";return `<span class="tag ${p.inc?"warn":"ok"}" title="${lb} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}">${k==="out"?"Ret.":"Dev."} ${p.ok}/${p.it.length}${p.inc?" ⚠":""}</span>`}).join("")||'<span class="mut">—</span>';
-const chkPanel=r=>{const ph=k=>{const lab=k==="out"?"Retirada":"Devolução",p=phs(r,k);
-if(!p)return `<div class="ckp"><div class="ckh"><b>${lab}</b><span class="tag">${(k==="out"?["retirado","devolvido"]:["devolvido"]).includes(r.st)?"sem conferência":"aguardando"}</span></div></div>`;
-const c=p.c;return `<div class="ckp ${p.inc?"inc":""}"><div class="ckh"><b>${lab}</b><span class="tag ${p.inc?"warn":"ok"}">${lab} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span></div><div class="mut" style="font-size:12px">${fdt(c.ts)}${c.atdNome?` · Por <b>${esc(c.atdNome)}</b>`:""}${c.upd&&!p.inc?" · completada em "+fdt(c.upd)+(c.updBy?" por <b>"+esc(c.updBy)+"</b>":""):""}</div>
+const chkPanel=r=>{const hasIn=r.st==="devolvido"||!!phs(r,"in"),hasOut=hasIn||r.st==="retirado"||!!phs(r,"out");const ph=k=>{const lab=k==="out"?"Retirada":"Devolução",p=phs(r,k),doneK=k==="out"?hasOut:hasIn,canRev=k==="in"?hasIn:(hasOut&&!hasIn);
+if(!p)return `<div class="ckp"><div class="ckh"><b>${lab}</b><span class="tag">${doneK?"sem conferência":"aguardando"}</span></div>${doneK?`<div class="cka"><button class="btn ghost xs" data-chkedit="${r.id}:${k}">Editar ${k==="out"?"retirada":"devolução"}</button>${canRev?`<button class="btn ghost xs" data-chkrev="${r.id}:${k}" style="color:var(--warn)">Reverter ${k==="out"?"retirada":"devolução"}</button>`:""}</div>`:""}</div>`;
+const c=p.c;return `<div class="ckp ${p.inc?"inc":""}"><div class="ckh"><b>${lab}</b><span class="tag ${p.inc?"warn":"ok"}">${lab} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span></div><div class="mut" style="font-size:12px">${fdt(c.ts)}${c.atdNome?` · Por <b>${esc(c.atdNome)}</b>`:""}${c.upd?" · editada em "+fdt(c.upd)+(c.updBy?" por <b>"+esc(c.updBy)+"</b>":""):""}</div>
 <ul class="cki">${c.itens.map(x=>`<li class="${x.na?"na":x.ok?"y":"n"}"><span class="ico">${x.na?"–":x.ok?"✓":"✗"}</span><span>${esc(x.txt)}${x.extra?' <span class="tag inf">extra</span>':!x.na&&x.ok&&x.txt!==x.orig?' <span class="tag warn">alterado</span>':""}${x.na?' <span class="mut">(não retirado)</span>':!x.na&&!x.ok?` <span class="mut">(${k==="out"?"ainda não retirado":"ainda não devolvido"})</span>`:""}</span></li>`).join("")}</ul>
-${p.inc?`<div class="cka"><button class="btn xs" data-chkall="${r.id}:${k}">${k==="out"?"Retirou o restante":"Devolveu o restante"}</button><button class="btn ghost xs" data-chkedit="${r.id}:${k}">Conferir itens</button></div>`:""}</div>`};
+<div class="cka">${p.inc?`<button class="btn xs" data-chkall="${r.id}:${k}">${k==="out"?"Retirou o restante":"Devolveu o restante"}</button>`:""}<button class="btn ghost xs" data-chkedit="${r.id}:${k}">${k==="out"?"Editar retirada":"Editar devolução"}</button>${canRev?`<button class="btn ghost xs" data-chkrev="${r.id}:${k}" style="color:var(--warn)">${k==="out"?"Reverter retirada":"Reverter devolução"}</button>`:""}</div></div>`};
 return `<div class="itl chkw"><b>Conferência</b><div class="ckg">${ph("out")}${ph("in")}</div></div>`};
-const chkCascObj=chk=>{if(!(chk&&chk.out&&chk.in))return;chk.in.itens.forEach(x=>{if(x.na){const o=chk.out.itens.find(z=>z.k===x.k);if(o&&o.ok){x.na=false;x.ok=false}}})};
-async function chkMore(r,k){const c=r.chk&&r.chk[k];if(!c)return;const out=k==="out",items=c.itens.filter(x=>!x.na&&!x.ok).map(x=>({k:x.k,txt:x.txt,orig:x.txt,ok:false}));
-const res=await askChk({title:"Itens pendentes · "+(out?"retirada":"devolução")+" #"+r.id,sub:"Marque o que acabou de "+(out?"ser retirado":"ser devolvido")+".",items,label:"Salvar",verb:out?"ainda não retirado":"ainda não devolvido"});if(!res)return;
-const next=JSON.parse(JSON.stringify(r.chk)),nc=next[k];res.items.forEach(x=>{const o=nc.itens.find(z=>z.k===x.k);if(o){if(x.ok){o.ok=true;o.txt=x.txt}}else nc.itens.push({k:x.k,txt:x.txt,orig:"",ok:x.ok,extra:true,na:false})});
-nc.upd=new Date().toISOString();nc.updBy=res.atdNome;if(out)chkCascObj(next);const it=nc.itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,nextEH=addEditLog({...r},res.atdNome,(out?"Retirada":"Devolução")+" atualizada",[`${ok}/${it.length} itens conferidos`]);try{await API.updateRentalChk(r.id,next,null,nextEH);r.chk=next;r.editHist=nextEH;
-await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} ${ok===it.length?"completada":"atualizada"} · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${it.length} itens`,autor:res.atdNome,refId:r.id});
-if(!out&&ok===it.length)postModal={kind:"devolucao",id:r.id,ok,total:it.length};draw();show("Conferência atualizada")}catch(e){show(e.message)}}
-async function setSt(r,k){if(k===r.st){draw();return}if(k==="cancelado"){draw();openCancelModal(r.id);return}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}const oldLbl=(ST.find(z=>z[0]===r.st)||["","Cancelado"])[1],newLbl=(ST.find(z=>z[0]===k)||["",k])[1],nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),"Alteração de status",[`${oldLbl} → ${newLbl}`]);try{await API.updateRentalStatus(r.id,k,nextEH);r.st=k;r.editHist=nextEH;await addNotif({tipo:"status",titulo:`Status alterado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} → ${newLbl}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});show("Status: "+newLbl)}catch(e){draw();show(e.message)}}
+const chkCascObj=chk=>{if(!(chk&&chk.out&&chk.in))return;chk.in.itens.forEach(x=>{const o=chk.out.itens.find(z=>z.k===x.k);if(o){if(o.ok&&x.na){x.na=false;x.ok=false}else if(!o.ok&&!x.na){x.na=true;x.ok=false}}})};
+async function chkMore(r,k){const out=k==="out",c=r.chk&&r.chk[k],items=c?c.itens.map(x=>({...x})):chkBase(r,k);
+const res=await askChk({title:(out?"Editar conferência de retirada":"Editar conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+"Marque, desmarque ou edite os itens desta "+(out?"retirada":"devolução")+".",items,label:"Salvar alterações",verb:out?"não levado":"não devolvido"});if(!res)return;
+const next=JSON.parse(JSON.stringify(r.chk||{}));
+next[k]={ts:c&&c.ts?c.ts:new Date().toISOString(),atdId:c&&c.atdId?c.atdId:res.atdId,atdNome:c&&c.atdNome?c.atdNome:res.atdNome,itens:res.items,upd:new Date().toISOString(),updBy:res.atdNome};
+if(out)chkCascObj(next);
+const it=next[k].itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,nextEH=addEditLog({...r},res.atdNome,(out?"Retirada":"Devolução")+" editada",[`${ok}/${it.length} itens conferidos`]);
+try{await API.updateRentalChk(r.id,next,null,nextEH);r.chk=next;r.editHist=nextEH;
+await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} editada · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${it.length} itens`,autor:res.atdNome,refId:r.id});
+if(!out&&ok===it.length)postModal={kind:"devolucao",id:r.id,ok,total:it.length};draw();show("Conferência de "+(out?"retirada":"devolução")+" atualizada")}catch(e){show(e.message)}}
+function askRevert({r,k,targetSt}){return new Promise(res=>{const out=k==="out",ov=document.createElement("div");ov.className="ov";
+let stNew=out?(targetSt||"pronto"):"retirado",motivo="",atdId=IS_ADMIN?"__adm__":"",pin="",err="";
+const preSts=ST.filter(([s])=>!["retirado","devolvido"].includes(s));
+const done=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")done(null)};document.addEventListener("keydown",kd);
+const draw2=()=>{const isAdm=atdId==="__adm__";ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="Reverter baixa" style="width:min(440px,100%)"><h2>${out?"Reverter retirada":"Reverter devolução"} · #${r.id}</h2>
+<p class="mut" style="margin:6px 0 14px">${nm(r)} · ${out?"A baixa de retirada será removida e a locação voltará para aguardando retirada.":"A baixa de devolução será removida e a locação voltará para Retirado."}</p>
+${out?`<div style="margin-bottom:12px"><label for="rv-st">Novo status após reverter</label><select id="rv-st">${preSts.map(([s,l])=>`<option value="${s}" ${stNew===s?"selected":""}>${esc(l)}</option>`).join("")}</select></div>`:""}
+<div style="margin-bottom:12px"><label for="rv-mot">Motivo (opcional)</label><input id="rv-mot" value="${esc(motivo)}" placeholder="Ex.: baixa lançada por engano"></div>
+${(ATD.length||IS_ADMIN)?`<div style="margin-bottom:12px"><label for="rv-atd">Responsável pela reversão *</label><select id="rv-atd">${IS_ADMIN?`<option value="__adm__" ${isAdm?"selected":""}>Administração (PIN admin)</option>`:`<option value="">Selecione seu nome…</option>`}${ATD.map(a=>`<option value="${a.id}" ${atdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}</select></div><div><label for="rv-pin">${isAdm?"PIN administração *":"PIN da atendente *"}</label><input id="rv-pin" type="password" inputmode="numeric" maxlength="${isAdm?6:4}" value="${esc(pin)}" placeholder="••••" autocomplete="off"></div>`:""}
+<p class="err" id="rv-err" role="alert">${esc(err)}</p>
+<div class="pinbt"><button class="btn ghost" id="rv-no" type="button">Cancelar</button><button class="btn" id="rv-ok" type="button" style="background:var(--warn);color:#fff">Confirmar reversão</button></div></div>`;
+const rs=ov.querySelector("#rv-st"),rm=ov.querySelector("#rv-mot"),ra=ov.querySelector("#rv-atd"),rp=ov.querySelector("#rv-pin"),re=ov.querySelector("#rv-err"),okb=ov.querySelector("#rv-ok");
+if(rs)rs.onchange=()=>{stNew=rs.value};
+if(rm)rm.oninput=()=>{motivo=rm.value};
+if(ra)ra.onchange=()=>{atdId=ra.value;pin="";err="";draw2()};
+if(rp)rp.oninput=()=>{rp.value=rp.value.replace(/\D/g,"");pin=rp.value;err="";if(re)re.textContent=""};
+ov.querySelector("#rv-no").onclick=()=>done(null);
+okb.onclick=async()=>{
+  let aNome=IS_ADMIN?"Administração":"Atendimento";
+  if(atdId==="__adm__"&&IS_ADMIN){
+    if(!/^\d{4,6}$/.test(pin)){err="Informe o PIN da administração (4 a 6 números).";re.textContent=err;if(rp)rp.focus();return}
+    okb.disabled=true;okb.textContent="Revertendo…";
+    try{const ok=await API.verifyAdminPin(pin);if(!ok){err="PIN administração incorreto.";re.textContent=err;pin="";if(rp){rp.value="";rp.focus()}okb.disabled=false;okb.textContent="Confirmar reversão";return}aNome="Administração"}
+    catch(e){err=e.message||"Erro ao verificar PIN.";re.textContent=err;okb.disabled=false;okb.textContent="Confirmar reversão";return}
+  }else if(ATD.length){
+    const a=ATD.find(x=>x.id===atdId);
+    if(!a){err="Selecione a atendente responsável.";re.textContent=err;if(ra)ra.focus();return}
+    if(!/^\d{4}$/.test(pin)){err="Informe o PIN de 4 números da atendente.";re.textContent=err;if(rp)rp.focus();return}
+    okb.disabled=true;okb.textContent="Revertendo…";
+    try{const ok=await API.verifyAttendantPin(a.id,pin);if(!ok){err="PIN da atendente incorreto.";re.textContent=err;pin="";if(rp){rp.value="";rp.focus()}okb.disabled=false;okb.textContent="Confirmar reversão";return}aNome=a.nome}
+    catch(e){err=e.message||"Erro ao verificar PIN.";re.textContent=err;okb.disabled=false;okb.textContent="Confirmar reversão";return}
+  }
+  done({stNew,motivo:motivo.trim(),by:aNome});
+};};
+document.body.appendChild(ov);draw2()})}
+async function revertChk(r,k,targetSt){const out=k==="out";
+if(out&&(r.st==="devolvido"||(r.chk&&r.chk.in)))return show("Esta locação já teve devolução registrada. Reverta a devolução primeiro.");
+const res=await askRevert({r,k,targetSt});if(!res)return;
+const next=JSON.parse(JSON.stringify(r.chk||{}));delete next[k];
+const oldLbl=(ST.find(z=>z[0]===r.st)||["",r.st])[1],newLbl=(ST.find(z=>z[0]===res.stNew)||["",res.stNew])[1];
+const mud=[out?"Baixa de retirada revertida":"Baixa de devolução revertida",`${oldLbl} → ${newLbl}`];
+if(res.motivo)mud.push("Motivo: "+res.motivo);
+const nextEH=addEditLog({...r},res.by,out?"Reversão de retirada":"Reversão de devolução",mud);
+try{await API.updateRentalChk(r.id,next,res.stNew,nextEH);
+r.chk=Object.keys(next).length?next:undefined;r.st=res.stNew;r.editHist=nextEH;
+await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} revertida · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${oldLbl} → ${newLbl}`,autor:res.by,refId:r.id});
+draw();show((out?"Retirada":"Devolução")+" revertida: "+newLbl)}catch(e){show(e.message)}}
+async function setSt(r,k){if(k===r.st){draw();return}if(k==="cancelado"){draw();openCancelModal(r.id);return}const pre=["prep","ajuste","lavagem","passagem","pronto","externo"];if(r.st==="devolvido"&&pre.includes(k)){draw();return show("Reverta a devolução primeiro antes de voltar para antes da retirada.")}if(r.st==="devolvido"&&k==="retirado"){draw();return revertChk(r,"in","retirado")}if(r.st==="retirado"&&pre.includes(k)){draw();return revertChk(r,"out",k)}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}const oldLbl=(ST.find(z=>z[0]===r.st)||["","Cancelado"])[1],newLbl=(ST.find(z=>z[0]===k)||["",k])[1],nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),"Alteração de status",[`${oldLbl} → ${newLbl}`]);try{await API.updateRentalStatus(r.id,k,nextEH);r.st=k;r.editHist=nextEH;await addNotif({tipo:"status",titulo:`Status alterado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} → ${newLbl}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});show("Status: "+newLbl)}catch(e){draw();show(e.message)}}
 const urgH=()=>{if(!D.evento||D.edit||!D.itens.length||D.evento>add(TODAY,7))return"";return `<div class="hint">⚠ Evento em até 7 dias: o contrato prevê taxa de urgência de R$ 50,00. Para incluir, digite <b>${brl(soma(D.itens)+50)}</b> em Valor total.</div>`};
 let LOGGED=false,fails=0,lockUntil=0;
 const applyAllAdjs=allAdjs=>{STOCK.forEach(s=>{s.hist=allAdjs.filter(a=>Number(a.stock_id)===Number(s.id)).map(a=>({id:Number(a.id),d:a.data,tipo:a.tipo,onde:a.onde,desc:a.descr||"",custo:a.custo!=null?Number(a.custo):null,rid:a.rental_id?Number(a.rental_id):null}))})};
