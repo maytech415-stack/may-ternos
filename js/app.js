@@ -187,7 +187,7 @@ const isFinalizada=r=>!!r&&r.st==="devolvido"&&!incD(r);
 const nmSt=(r,inner)=>{const txt=inner!=null?inner:`<b>${nm(r)}</b>`;return isFinalizada(r)?`<span class="cli-ret" title="Locação finalizada (todos os itens devolvidos)">${chkIco}<span>${txt}</span></span>`:txt};
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}${nmSt(r)}<div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
-function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;if(v==="home"&&IS_ADMIN&&LOGGED&&!notifModalOpen&&(reqAlertPending||Date.now()-lastReqAlertAt>=REQ_ALERT_MS)){if(reqOpenList().length>0){notifTab="open";notifModalOpen=true;lastReqAlertAt=Date.now();reqAlertPending=false}else{lastReqAlertAt=Date.now();reqAlertPending=false}}draw();window.scrollTo(0,0)}
+function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;if(v==="home"&&IS_ADMIN&&LOGGED&&!notifModalOpen&&(reqAlertPending||Date.now()-lastReqAlertAt>=REQ_ALERT_MS)){if(reqOpenList().length>0){notifTab="open";notifModalOpen=true;lastReqAlertAt=Date.now();reqAlertPending=false}else{lastReqAlertAt=Date.now();reqAlertPending=false}}draw();window.scrollTo(0,0);if(LOGGED&&(refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=SYNC_MS))&&!["new","sform","contract","cfg","shist"].includes(v))softRefresh()}
 function newR(cli,preset){back=view;rentView=null;D=blank();if(cli)D.cli={...cli};if(preset){if(Array.isArray(preset.itens))D.itens=[...preset.itens];if(Array.isArray(preset.suitLinks))D.suitLinks=preset.suitLinks.map(l=>({...l}));if(preset.lkOpen)D.lkOpen=true}view="new";tab=(preset&&preset.tab)||"Terno";gtab="all";itLinha=(preset&&preset.linha)||"all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");rentView=null;if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;rentView=null;D={open:id};view="contract";draw();window.scrollTo(0,0)}
@@ -1501,8 +1501,32 @@ function exportTblCSV(k){const d=getTbl(k);
 const cel=v=>{v=v==null?"":String(v);if(/^[=+@]/.test(v)||/^-[^0-9]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 dlf(d.file+"-"+TODAY+".csv","\uFEFF"+[d.head,...d.body].map(l=>l.map(cel).join(";")).join("\r\n"),"text/csv;charset=utf-8");show("Planilha baixada")}
 
-const REQ_ALERT_MS=600000;
+const REQ_ALERT_MS=600000,SYNC_MS=300000;
 let NOTIFS=[],notifModalOpen=false,notifFilter="all",notifTab="acts",lastReqAlertAt=0,reqAlertPending=false;
+let lastSyncAt=0,syncing=false,refreshPending=false,lastUserAct=Date.now(),bgDraw=false;
+["pointerdown","keydown","input","change"].forEach(ev=>document.addEventListener(ev,()=>{lastUserAct=Date.now()},{passive:true}));
+const isUserBusy=()=>!LOGGED||document.hidden||adming||!!menu||!!document.querySelector(".ov")||["new","sform","contract","cfg","shist"].includes(view)||(view==="req"&&RF)||["INPUT","TEXTAREA","SELECT"].includes((document.activeElement||{}).tagName)||(Date.now()-lastUserAct<15000);
+async function softRefresh(){
+  if(syncing||isUserBusy()){if(LOGGED)refreshPending=true;return false}
+  syncing=true;
+  try{
+    const data=await API.loadAll();
+    if(!LOGGED)return false;
+    if(isUserBusy()){refreshPending=true;return false}
+    const sy=window.scrollY;
+    applyLoaded(data);
+    lastSyncAt=Date.now();
+    refreshPending=false;
+    bgDraw=true;
+    try{draw()}finally{bgDraw=false}
+    window.scrollTo(0,sy);
+    return true;
+  }catch(_){
+    return false;
+  }finally{
+    syncing=false;
+  }
+}
 const reqOpenList=()=>REQ.filter(x=>!["Solicitação concluída","Concluído","Cancelado"].includes(x.st)).slice().sort((a,b)=>(b.urgente?1:0)-(a.urgente?1:0)||(a.prazo||"9999").localeCompare(b.prazo||"9999")||b.id-a.id);
 const notifSeenKey=()=>"notif_seen_"+(USER_EMAIL||"default");
 function updNotifBadge(){
@@ -1551,7 +1575,7 @@ let itTabK="";
 function draw(){
 if(!IS_ADMIN&&(view==="dash"||view==="cfg"||view==="pontoadm"||view==="sales"||(view==="sform"&&SF&&SF.id)))view=view==="sform"?"stock":"home";
 if(ADMV&&view!==ADMV){ADM.until=0;ADMV=null}
-if(view==="dash"||view==="cfg"||view==="pontoadm"){if(!admOK()){const t=view;view=VPREV;adminGate(t)}else{ADM.until=Date.now()+9e5;ADMV=view}}
+if(view==="dash"||view==="cfg"||view==="pontoadm"){if(!admOK()){const t=view;view=VPREV;adminGate(t)}else if(!bgDraw){ADM.until=Date.now()+9e5;ADMV=view}}
 if(view!=="dash"&&view!=="cfg"&&view!=="pontoadm")VPREV=view;
 const nv={ponto:"ponto",pontoadm:"ponto",sched:"home",hdet:"home",sales:"home",shist:"stock",dash:"dash",home:"home",agenda:"agenda",list:"list",new:"list",contract:"list",clients:"clients",hist:"clients",stock:"stock",sform:"stock",req:"req",cfg:"cfg"}[view];
 document.querySelectorAll("nav [data-v]").forEach(b=>{const on=b.dataset.v===nv;b.classList.toggle("on",on);on?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current")});
@@ -2631,7 +2655,7 @@ const urgH=()=>{if(!D.evento||D.edit||!D.itens.length||D.evento>add(TODAY,7))ret
 let LOGGED=false,fails=0,lockUntil=0;
 const applyAllAdjs=allAdjs=>{STOCK.forEach(s=>{s.hist=allAdjs.filter(a=>Number(a.stock_id)===Number(s.id)).map(a=>({id:Number(a.id),d:a.data,tipo:a.tipo,onde:a.onde,desc:a.descr||"",custo:a.custo!=null?Number(a.custo):null,rid:a.rental_id?Number(a.rental_id):null}))})};
 function applyLoaded(d){IS_ADMIN=!!d.isAdmin;ADM_DEFAULT=!!d.admDefault;CLIENTS=d.clients;STOCK=d.stock;RENT=d.rentals;REQ=d.requests;ATD=d.attendants;RENT.forEach(r=>{if(!r.atend&&r.atendId){const a=ATD.find(x=>x.id===r.atendId);if(a)r.atend=a.nome}});PONTO=d.ponto;SIGN=d.sign;TPL=cloneTpl(d.contractTpl);TPL_ED=null;MSG_TPL=cloneMsg(d.msgTpl);MSG_ED=null;NOTIFS=d.notifs||[];document.body.classList.toggle("no-adm",!IS_ADMIN);updNotifBadge()}
-async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];TPL=cloneTpl(DEF_TPL);TPL_ED=null;MSG_TPL=cloneMsg(DEF_MSG);MSG_ED=null;notifModalOpen=false;notifTab="acts";lastReqAlertAt=0;reqAlertPending=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
+async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];TPL=cloneTpl(DEF_TPL);TPL_ED=null;MSG_TPL=cloneMsg(DEF_MSG);MSG_ED=null;notifModalOpen=false;notifTab="acts";lastReqAlertAt=0;reqAlertPending=false;lastSyncAt=0;syncing=false;refreshPending=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
 let bkp=null;
 const BK="may-ternos-backup";
 const bkData=()=>({formato:BK,versao:1,gerado_em:new Date().toISOString(),dados:{clientes:CLIENTS,estoque:STOCK,locacoes:RENT,solicitacoes:REQ,assinatura:SIGN,contrato:TPL,ponto:PONTO}});
@@ -2790,6 +2814,8 @@ async function enterApp(session){
   LOGGED=true;
   document.body.classList.remove("locked");
   view="home";
+  lastSyncAt=Date.now();
+  refreshPending=false;
   lastReqAlertAt=Date.now();
   reqAlertPending=false;
   if(IS_ADMIN&&reqOpenList().length>0){notifTab="open";notifModalOpen=true}
@@ -2841,9 +2867,11 @@ const nb=$("#notifbtn"),mb=$("#mnotif");if(nb)nb.onclick=e=>{e.stopPropagation()
 setInterval(()=>{const c=$("#ptclk");if(c)c.textContent=nowTime()},1000);
 setInterval(async()=>{
   if(!LOGGED)return;
-  if(!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}
+  const dueSync=refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=SYNC_MS);
+  const synced=dueSync?await softRefresh():false;
+  if(!synced&&!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}
   if(IS_ADMIN&&Date.now()-lastReqAlertAt>=REQ_ALERT_MS){
-    try{REQ=await API.listRequests()}catch(_){}
+    if(!synced){try{REQ=await API.listRequests()}catch(_){}}
     if(reqOpenList().length>0){
       const busyNow=notifModalOpen||!!document.querySelector(".ov")||view==="new"||view==="contract"||view==="req"||adming;
       if(busyNow){reqAlertPending=true}
@@ -2852,5 +2880,12 @@ setInterval(async()=>{
       lastReqAlertAt=Date.now();reqAlertPending=false;
     }
   }
-},60000);
-document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&LOGGED&&(view==="ponto"||view==="pontoadm")){try{PONTO=await API.listPonto();draw()}catch(_){}}});
+},30000);
+document.addEventListener("visibilitychange",async()=>{
+  if(document.hidden||!LOGGED)return;
+  if(refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=60000)){
+    const ok=await softRefresh();
+    if(ok)return;
+  }
+  if(view==="ponto"||view==="pontoadm"){try{PONTO=await API.listPonto();draw()}catch(_){}}
+});
