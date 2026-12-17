@@ -59,7 +59,7 @@ const CATS=()=>[...new Set([...BASE_CATS,...STOCK.map(s=>s.cat)])];
 const isBorb=s=>s.cat==="Gravata"&&((s.modelo||"").toLowerCase().includes("borboleta")||(s.nome||"").toLowerCase().includes("borboleta"));
 let gtab="all",itLinha="all",QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};
 const baseOf=r=>r.base!=null?r.base:soma(r.itens);
-let SID=1,SF=null,stq="",stc="",stlF="all",stsz="";
+let SID=1,SF=null,stq="",stc="",stcor="",stAllTbl=false,stlF="all",stsz="";
 const itx=r=>{const its=r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean);if(!its.length&&!(r.chk&&r.chk.out))return'<span class="mut">Sem peças</span>';if(!its.length)return `<button type="button" class="itx-btn" data-itview="${r.id}" title="Clique para ver todas as peças">Ver peças da conferência</button>`;const t=its.find(s=>s.cat==="Terno")||its[0],cd=num(t.id),lbl=`${esc(t.nome)}${cd!==""?" nº "+cd:""} · ${esc(cr(t))}${its.length>1?` · +${its.length-1} peça${its.length>2?"s":""}`:""}`;return `<button type="button" class="itx-btn" data-itview="${r.id}" title="Clique para ver todas as peças">${lbl}</button>`};
 function itemsModal(id){
   const r=RENT.find(x=>x.id===id);if(!r)return"";
@@ -1369,8 +1369,9 @@ ${ajSheet(r,its,c)}`}
 const CAT_COD={Terno:100,"Camisa social":200,Gravata:300,Sapato:400,Meia:500,Cinto:600,"Suspensório":700,Colete:800,Blazer:900,"Calça":1000};
 const suggestCod=c=>{const same=STOCK.filter(s=>s.cat===c).map(s=>s.cod);if(same.length)return Math.max(...same)+1;const base=(CAT_COD[c]||(Math.floor(Math.max(0,...STOCK.map(s=>s.cod))/100)+1)*100)+1;return STOCK.some(s=>s.cod===base)?Math.max(...STOCK.map(s=>s.cod))+1:base};
 function startS(id,auth=false){if(id&&!IS_ADMIN)return show("Apenas a administração pode editar peças do estoque.");const p=id?STOCK.find(s=>s.id===id):null;
+const refCor=(!p&&stcor)?STOCK.find(s=>(!stc||s.cat===stc)&&(stlF==="all"||(s.linha||"Adulto")===stlF)&&normCor(s.cor)===stcor):null;
 SF=p?{id:p.id,auth:true,linha:p.linha||"Adulto",cat:p.cat,newcat:"",modelo:p.modelo,cor:p.cor,hex:p.hex||"#c9a24d",est:p.est||"Liso",tam:p.tam,qty:String(p.qty),preco:String(p.preco),forn:p.forn||"",cod:p.cod!=null?String(p.cod):"",err:""}
-:{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:"",hex:"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",forn:"",cod:"",err:""};
+:{id:null,auth:!!auth,linha:stlF==="Infantil"?"Infantil":"Adulto",cat:stc||CATS()[0],newcat:"",modelo:"",cor:refCor?refCor.cor:"",hex:refCor?(refCor.hex||"#c9a24d"):"#c9a24d",est:"Liso",tam:"",qty:"1",preco:"",forn:"",cod:"",err:""};
 menu=null;view="sform";draw();window.scrollTo(0,0)}
 function delS(id){if(!IS_ADMIN)return show("Apenas a administração pode excluir peças do estoque.");const i=STOCK.findIndex(s=>s.id===id),p=STOCK[i],n=RENT.filter(r=>r.itens.includes(id)).length;
 if(!p)return;
@@ -1390,40 +1391,76 @@ const o={linha:f.linha||"Adulto",cat,modelo:f.modelo.trim(),cor:f.cor.trim(),hex
 const nova=!f.id;if(nova){const created=await API.createStock(o);STOCK.push(created);await addNotif({tipo:"estoque",titulo:"Nova peça no estoque",detalhe:`${created.nome} (${created.linha}) · Tam. ${created.tam} · Qtde ${created.qty}`,autor:IS_ADMIN?"Administração":"Atendimento",refId:Number(created.id)})}else{const cur=STOCK.find(s=>s.id===f.id),upd=await API.updateStock(f.id,o,cur.hist);Object.assign(cur,upd);await addNotif({tipo:"estoque",titulo:"Peça editada no estoque",detalhe:`${upd.nome} (${upd.linha}) · Tam. ${upd.tam} · Qtde ${upd.qty}`,autor:"Administração",refId:Number(upd.id)})}
 SF=null;view="stock";show(nova?"Peça cadastrada":"Peça atualizada")})}
 let stSort="";
+const CAT_PLURAL={Terno:"Ternos",Blazer:"Blazers","Calça":"Calças",Colete:"Coletes","Camisa social":"Camisas sociais",Gravata:"Gravatas",Sapato:"Sapatos",Cinto:"Cintos","Suspensório":"Suspensórios",Meia:"Meias"};
+const normCor=c=>normTxt(c).trim()||"sem-cor";
+const niceCor=arr=>{const freq={};arr.forEach(s=>{const t=(s.cor||"").trim()||"Sem cor";freq[t]=(freq[t]||0)+1});const best=Object.entries(freq).sort((a,b)=>{const hl=s=>/[a-záéíóúâêôãõç]/.test(s);return(hl(b[0])?1:0)-(hl(a[0])?1:0)||b[1]-a[1]})[0][0];return best.replace(/\S+/g,w=>w[0].toUpperCase()+w.slice(1).toLowerCase())};
 const tamKey=t=>{const s=String(t||"").trim().toLowerCase(),ord={pp:1,xp:1,p:2,m:3,g:4,gg:5,xg:6,xgg:7,eg:7,exg:8,g1:9,g2:10,g3:11,"único":99,unico:99};if(ord[s]!=null)return[1,ord[s],0,s];const nums=s.match(/\d+(?:[.,]\d+)?/g);if(nums)return[0,parseFloat(nums[0].replace(",",".")),nums[1]?parseFloat(nums[1].replace(",",".")):0,s];return[2,0,0,s]};
 const sortSizes=arr=>[...arr].sort((a,b)=>{const ka=tamKey(a),kb=tamKey(b);return ka[0]-kb[0]||ka[1]-kb[1]||ka[2]-kb[2]||ka[3].localeCompare(kb[3])});
 const tamCmp=(a,b,dir)=>{const ka=tamKey(a.tam),kb=tamKey(b.tam),d=ka[0]-kb[0]||(ka[0]<2?ka[1]-kb[1]||ka[2]-kb[2]:0)||ka[3].localeCompare(kb[3]);return(dir==="desc"?-1:1)*d||(a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome)};
 const stockCmp=(a,b)=>{const la=(a.linha||"Adulto")==="Infantil"?1:0,lb=(b.linha||"Adulto")==="Infantil"?1:0;if(la!==lb)return la-lb;const cats=CATS(),ca=cats.indexOf(a.cat),cb=cats.indexOf(b.cat);if(ca!==cb)return ca-cb;return stSort?tamCmp(a,b,stSort):((a.cod??999999)-(b.cod??999999)||a.nome.localeCompare(b.nome))};
-const stockRows=()=>STOCK.filter(s=>(stlF==="all"||(s.linha||"Adulto")===stlF)&&(!stc||s.cat===stc)&&(!stsz||s.tam===stsz)&&(!stq||normTxt(s.nome+" "+(s.linha||"Adulto")+" "+s.cor+" "+(s.est||"")+" "+(s.forn||"")+" "+(s.cod!=null?s.cod:"")+" "+s.tam).includes(normTxt(stq)))).slice().sort(stockCmp);
+const matchStSearch=s=>{const sz0=normTxt(stsz).trim(),q0=normTxt(stq).trim();return(!sz0||normTxt(s.tam).includes(sz0))&&(!q0||normTxt(s.nome+" "+(s.linha||"Adulto")+" "+s.cor+" "+(s.est||"")+" "+(s.forn||"")+" "+(s.cod!=null?s.cod:"")+" "+s.tam).includes(q0))};
+const stockRows=()=>STOCK.filter(s=>(stlF==="all"||(s.linha||"Adulto")===stlF)&&(!stc||s.cat===stc)&&(!stcor||normCor(s.cor)===stcor)&&matchStSearch(s)).slice().sort(stockCmp);
 function stock(){
 const rows=stockRows(),uso=id=>RENT.filter(r=>r.itens.includes(id)&&r.st!=="devolvido").length;
-const cats=CATS(),byLine=STOCK.filter(s=>stlF==="all"||(s.linha||"Adulto")===stlF);
-const stSizes=sortSizes([...new Set(byLine.filter(s=>!stc||s.cat===stc).map(s=>s.tam))]);
-const cntAd=STOCK.filter(s=>(s.linha||"Adulto")==="Adulto").length,cntInf=STOCK.filter(s=>s.linha==="Infantil").length;
-const lines=(stlF==="all"?["Adulto","Infantil"]:[stlF]).map(ln=>{
-  const lRows=rows.filter(s=>(s.linha||"Adulto")===ln);
-  if(!lRows.length)return"";
-  const secs=cats.map(cat=>{
-    const cRows=lRows.filter(s=>s.cat===cat);
-    if(!cRows.length)return"";
-    const uSum=cRows.reduce((a,x)=>a+x.qty,0);
-    return `<section class="card stk-sec"><div class="stk-sh"><h3>${esc(cat)} ${ln}</h3><span class="mut">${cRows.length} ${cRows.length===1?"modelo":"modelos"} · ${uSum} un.</span></div><div class="scroll"><table><tr><th>Nº</th><th>Peça</th><th>Cor / estampa</th><th><button type="button" class="th-sort${stSort?" on":""}" data-stsort title="${stSort==="asc"?"Menor para maior tamanho (clique para inverter)":stSort==="desc"?"Maior para menor tamanho (clique para padrão)":"Ordenar por tamanho"}">Tam. <span aria-hidden="true">${stSort==="asc"?"▲":stSort==="desc"?"▼":"⇅"}</span></button></th><th>Qtde</th><th>Aluguel</th><th>Fornecedor</th><th></th></tr>${cRows.map(x=>`<tr><td>${x.cod!=null?x.cod:'<span class="mut">—</span>'}</td><td class="td-wrap"><b>${esc(x.nome)}</b></td><td class="td-wrap"><span class="dotc" style="background:${x.hex||"#999"};display:inline-block;vertical-align:-3px;margin-right:6px"></span>${esc(cr(x))}</td><td>${esc(x.tam)}</td><td>${x.qty}${uso(x.id)?` <span class="mut">(${uso(x.id)} uso)</span>`:""}</td><td>${brl(x.preco)}</td><td class="td-wrap">${esc(x.forn||"—")}</td><td>${IS_ADMIN?`<button class="btn ghost act" data-a="${x.id}" data-k="s">Ações ▾</button>`:`<button class="btn ghost xs" data-sh="${x.id}" type="button">Ajustes</button>`}</td></tr>`).join("")}</table></div></section>`;
+const cats=CATS(),cntAd=STOCK.filter(s=>(s.linha||"Adulto")==="Adulto").length,cntInf=STOCK.filter(s=>s.linha==="Infantil").length;
+const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
+const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const hasBusca=!!(stsz.trim()||stq.trim());
+const linesList=stlF==="all"?["Adulto","Infantil"]:[stlF];
+const renderTable=()=>{
+  const secsHtml=linesList.map(ln=>{
+    const lRows=rows.filter(s=>(s.linha||"Adulto")===ln);
+    if(!lRows.length)return"";
+    const secs=cats.map(cat=>{
+      const cRows=lRows.filter(s=>s.cat===cat);
+      if(!cRows.length)return"";
+      const uSum=cRows.reduce((a,x)=>a+x.qty,0),corLbl=stcor?" · "+niceCor(cRows):"";
+      return `<section class="card stk-sec"><div class="stk-sh"><h3>${esc(cat)} ${ln}${esc(corLbl)}</h3><span class="mut">${cRows.length} ${cRows.length===1?"tamanho/modelo":"tamanhos/modelos"} · ${uSum} un.</span></div><div class="scroll"><table><tr><th>Nº</th><th>Peça</th><th>Cor / estampa</th><th><button type="button" class="th-sort${stSort?" on":""}" data-stsort title="${stSort==="asc"?"Menor para maior tamanho (clique para inverter)":stSort==="desc"?"Maior para menor tamanho (clique para padrão)":"Ordenar por tamanho"}">Tam. <span aria-hidden="true">${stSort==="asc"?"▲":stSort==="desc"?"▼":"⇅"}</span></button></th><th>Qtde</th><th>Aluguel</th><th>Fornecedor</th><th></th></tr>${cRows.map(x=>`<tr><td>${x.cod!=null?x.cod:'<span class="mut">—</span>'}</td><td class="td-wrap"><b>${esc(x.nome)}</b></td><td class="td-wrap"><span class="dotc" style="background:${x.hex||"#999"};display:inline-block;vertical-align:-3px;margin-right:6px"></span>${esc(cr(x))}</td><td>${esc(x.tam)}</td><td>${x.qty}${uso(x.id)?` <span class="mut">(${uso(x.id)} uso)</span>`:""}</td><td>${brl(x.preco)}</td><td class="td-wrap">${esc(x.forn||"—")}</td><td>${IS_ADMIN?`<button class="btn ghost act" data-a="${x.id}" data-k="s">Ações ▾</button>`:`<button class="btn ghost xs" data-sh="${x.id}" type="button">Ajustes</button>`}</td></tr>`).join("")}</table></div></section>`;
+    }).join("");
+    return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lRows.length} ${lRows.length===1?"peça":"peças"} · ${lRows.reduce((a,x)=>a+x.qty,0)} unidades</span></div>${secs}</div>`;
   }).join("");
-  return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lRows.length} ${lRows.length===1?"peça":"peças"} · ${lRows.reduce((a,x)=>a+x.qty,0)} unidades</span></div>${secs}</div>`;
-}).join("");
-return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades</p></div><div class="top-act">${tblBtns("stock")}<button class="btn" data-sn> + Nova peça</button></div></div>
+  return secsHtml||'<div class="card"><p class="mut" style="margin:0">Nenhum tamanho encontrado com esses filtros.</p></div>';
+};
+
+let bodyHtml="";
+if((stc&&stcor)||stAllTbl){
+  const curCor=stcor?niceCor(rows.length?rows:STOCK.filter(s=>normCor(s.cor)===stcor)):"";
+  bodyHtml=`<div class="stk-bc"><div class="stk-bc-l"><button type="button" class="btn ghost xs" id="stbackcat">← Categorias</button>${stc&&stcor?`<button type="button" class="btn ghost xs" id="stbackcor">← Cores de ${esc(CAT_PLURAL[stc]||stc)}</button>`:""}<span class="mut">${stc?`${esc(CAT_PLURAL[stc]||stc)}${stlF!=="all"?" ("+esc(stlF)+")":""}${curCor?" › "+esc(curCor):""}`:"Todas as peças filtradas"}</span></div></div>${renderTable()}`;
+}else if(stc){
+  const catRows=rows,groups=new Map();
+  catRows.forEach(s=>{const k=normCor(s.cor);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(s)});
+  const corCards=[...groups.entries()].map(([k,arr])=>{
+    const uSum=arr.reduce((a,x)=>a+x.qty,0),tams=new Set(arr.map(x=>x.tam)).size,label=niceCor(arr),hex=(arr.find(x=>x.hex)||{}).hex||"#c9a24d";
+    return{k,arr,uSum,tams,label,hex};
+  }).sort((a,b)=>b.uSum-a.uSum||a.label.localeCompare(b.label,"pt-BR"));
+  const totU=catRows.reduce((a,x)=>a+x.qty,0);
+  bodyHtml=`<div class="stk-bc"><div class="stk-bc-l"><button type="button" class="btn ghost xs" id="stbackcat">← Todas as categorias</button><h2 style="margin:0">${esc(CAT_PLURAL[stc]||stc)} · ${stlF==="all"?"Adulto e Infantil":"Linha "+esc(stlF)}</h2><span class="tag">${totU} un.</span></div><button type="button" class="btn ghost xs" id="stverall">Ver todos os tamanhos em tabela</button></div>
+  ${corCards.length?`<div class="stk-cards">${corCards.map(c=>`<article class="stk-card"><div class="stk-ctop"><div class="stk-chead"><span class="stk-csw" style="background:${esc(c.hex)}"></span><h3>${esc(c.label)}</h3></div><div class="stat-rem"><b>${c.uSum}</b><small>${c.uSum===1?"unidade":"unidades"}</small></div></div><div class="vrow"><span class="mut">${c.arr.length} ${c.arr.length===1?"modelo":"modelos"} · ${c.tams} ${c.tams===1?"tamanho":"tamanhos"}</span><button type="button" class="btn ghost xs" data-stcor="${esc(c.k)}">Ver mais</button></div></article>`).join("")}</div>`:'<div class="card"><p class="mut" style="margin:0">Nenhuma cor encontrada para este filtro nesta categoria.</p></div>'}`;
+}else{
+  const buscaBar=hasBusca?`<div class="aj-prev" style="margin:0 0 16px"><div><b>${rows.length}</b> ${rows.length===1?"peça encontrada":"peças encontradas"} para a busca atual (${rows.reduce((a,x)=>a+x.qty,0)} unidades)</div><button type="button" class="btn ghost xs" id="stverall">Ver em tabela</button></div>`:"";
+  const lineGroups=linesList.map(ln=>{
+    const lAll=STOCK.filter(s=>(s.linha||"Adulto")===ln&&matchStSearch(s));
+    const lUn=lAll.reduce((a,x)=>a+x.qty,0);
+    const cardsHtml=cats.map(cat=>{
+      const cRows=lAll.filter(s=>s.cat===cat);
+      if(hasBusca&&!cRows.length)return"";
+      const uSum=cRows.reduce((a,x)=>a+x.qty,0),nCores=new Set(cRows.map(s=>normCor(s.cor))).size,lbl=CAT_PLURAL[cat]||cat;
+      return `<article class="stk-card${uSum===0?" dim":""}"><div class="stk-ctop"><span class="mut">${esc(ln)}</span><h3>${esc(lbl)}</h3><div class="stat-rem"><b>${uSum}</b><small>${uSum===1?"unidade":"unidades"}</small></div></div><div class="vrow"><span class="mut">${cRows.length} ${cRows.length===1?"modelo":"modelos"} · ${nCores} ${nCores===1?"cor":"cores"}</span><button type="button" class="btn ghost xs" data-stcat="${esc(ln)}:${esc(cat)}">Ver mais</button></div></article>`;
+    }).join("");
+    return `<div class="stk-group"><div class="stk-ghead ${ln==="Infantil"?"inf":""}"><h2>Linha ${ln}</h2><span class="mut">${lAll.length} ${lAll.length===1?"peça":"peças"} · ${lUn} unidades</span></div>${cardsHtml?`<div class="stk-cards">${cardsHtml}</div>`:'<div class="card"><p class="mut" style="margin:0">Nenhuma categoria encontrada nesta linha para esta busca.</p></div>'}</div>`;
+  }).join("");
+  bodyHtml=buscaBar+lineGroups;
+}
+
+return `<div class="tbl-screen"><div class="top"><div><h1>Estoque</h1><p class="mut" style="margin:4px 0 0">${STOCK.length} peças cadastradas · ${STOCK.reduce((a,x)=>a+x.qty,0)} unidades</p></div><div class="top-act">${tblBtns("stock")}<button class="btn" data-sn>+ Nova peça</button></div></div>
 <div class="stk-flt">
   <div class="flt3">
-    <select id="stlinha" aria-label="Linha do traje"><option value="Adulto" ${stlF==="Adulto"?"selected":""}>Adulto (${cntAd})</option><option value="Infantil" ${stlF==="Infantil"?"selected":""}>Infantil (${cntInf})</option><option value="all" ${stlF==="all"?"selected":""}>Adulto e infantil (${STOCK.length})</option></select>
-    <select id="stsz" aria-label="Filtrar por tamanho"><option value="" ${!stsz?"selected":""}>Todos os tamanhos</option>${stSizes.map(s=>`<option value="${esc(s)}" ${s===stsz?"selected":""}>${esc(s)}</option>`).join("")}</select>
-    <input id="stq" placeholder="Buscar por código, modelo, cor ou fornecedor" value="${esc(stq)}">
-  </div>
-  <div class="cat-grid stk" role="tablist" aria-label="Filtrar por tipo em ordem de hierarquia">
-    <button type="button" data-stc="" class="${!stc?"on":""}">Todos (${byLine.length})</button>
-    ${cats.map(c=>{const n=byLine.filter(s=>s.cat===c).length;return`<button type="button" data-stc="${esc(c)}" class="${stc===c?"on":""}">${esc(c)} (${n})</button>`}).join("")}
+    <select id="stlinha" aria-label="Linha do traje"><option value="all" ${stlF==="all"?"selected":""}>Adulto e infantil (${STOCK.length})</option><option value="Adulto" ${stlF==="Adulto"?"selected":""}>Adulto (${cntAd})</option><option value="Infantil" ${stlF==="Infantil"?"selected":""}>Infantil (${cntInf})</option></select>
+    <div class="in-box"><input id="stsz" type="text" placeholder="Buscar por tamanho (ex: 50, M, 42)" aria-label="Buscar por tamanho" value="${esc(stsz)}"><button type="button" class="in-clr${stsz?" on":""}" id="stszclr" aria-label="Limpar tamanho" title="Limpar">${clrIco}</button></div>
+    <div class="in-box srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="stq" type="text" placeholder="Buscar por código, modelo, cor ou fornecedor" aria-label="Buscar no estoque" value="${esc(stq)}"><button type="button" class="in-clr${stq?" on":""}" id="stqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
   </div>
 </div>
-${lines||'<div class="card"><p class="mut" style="margin:0">Nenhuma peça encontrada com esses filtros.</p></div>'}
+${bodyHtml}
 </div>${tblReport(getTbl("stock"))}`}
 function sform(){const f=SF,u=a=>[...new Set(a.filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("");
 const inp=(k,l,extra="")=>`<div><label for="f-${k}">${l}</label><input id="f-${k}" data-sf="${k}" value="${esc(f[k])}" ${extra}></div>`;
@@ -1866,9 +1903,15 @@ on("[data-sc]",()=>{SF=null;go("stock")});
 on("[data-sh]",e=>{SH=e.dataset.sh;HF.desc="";HF.custo="";view="shist";draw();window.scrollTo(0,0)});
 on("[data-ms]",e=>{const id=menu.id,a=e.dataset.ms;menu=null;if(a==="edit")startS(id);else if(a==="hist"){SH=id;HF.desc="";HF.custo="";view="shist";draw();window.scrollTo(0,0)}else delS(id)});
 const sqi=$("#stq");if(sqi)sqi.oninput=()=>{stq=sqi.value;draw()};
-const stli=$("#stlinha");if(stli)stli.onchange=()=>{stlF=stli.value;stsz="";draw()};
-const stszi=$("#stsz");if(stszi)stszi.onchange=()=>{stsz=stszi.value;draw()};
-on("[data-stc]",e=>{stc=e.dataset.stc;stsz="";draw()});
+on("#stqclr",()=>{if(stq){stq="";draw()}const el=$("#stq");if(el)el.focus()});
+const stli=$("#stlinha");if(stli)stli.onchange=()=>{stlF=stli.value;if(!stc)stcor="";stAllTbl=false;draw()};
+const stszi=$("#stsz");if(stszi)stszi.oninput=()=>{stsz=stszi.value;draw()};
+on("#stszclr",()=>{if(stsz){stsz="";draw()}const el=$("#stsz");if(el)el.focus()});
+on("[data-stcat]",e=>{const i=e.dataset.stcat.indexOf(":");stlF=e.dataset.stcat.slice(0,i);stc=e.dataset.stcat.slice(i+1);stcor="";stAllTbl=false;draw();window.scrollTo(0,0)});
+on("[data-stcor]",e=>{stcor=e.dataset.stcor;stAllTbl=false;draw();window.scrollTo(0,0)});
+on("#stbackcat",()=>{if(stAllTbl&&!stc){stAllTbl=false}else{stc="";stcor="";stAllTbl=false;stlF="all"}draw();window.scrollTo(0,0)});
+on("#stbackcor",()=>{stcor="";stAllTbl=false;draw();window.scrollTo(0,0)});
+on("#stverall",()=>{stAllTbl=true;draw();window.scrollTo(0,0)});
 on("[data-stsort]",()=>{stSort=stSort===""?"asc":stSort==="asc"?"desc":"";draw()});
 document.querySelectorAll("[data-sf]").forEach(i=>{const k=i.dataset.sf;
 if(k==="cat"||k==="linha")i.onchange=()=>{SF[k]=i.value;draw()};
@@ -2413,9 +2456,9 @@ if(notifModalOpen){
     }
     if(n.tipo==="estoque"){
       const p=n.refId?STOCK.find(s=>String(s.id)===String(n.refId)):null;
-      stsz="";
-      if(p){stlF=p.linha||"Adulto";stc=p.cat;stq=p.cod!=null?String(p.cod):p.nome}
-      else{stlF="all";stc="";stq=""}
+      stsz="";stAllTbl=false;
+      if(p){stlF=p.linha||"Adulto";stc=p.cat;stcor=normCor(p.cor);stq=p.cod!=null?String(p.cod):""}
+      else{stlF="all";stc="";stcor="";stq=""}
       go("stock");
       return;
     }
