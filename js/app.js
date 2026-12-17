@@ -584,6 +584,7 @@ const inSCP=(d,f)=>!f.data||d===f.data;
 const retUrg=r=>{const h=(r.retHora||"").slice(0,5);return /^\d{2}:\d{2}$/.test(h)&&h<"17:00"};
 const SC_STS=[
   ["aguardando","Aguardando retirada"],
+  ["ja_retiradas","Já retiradas"],
   ["urgente","Urgência"],
   ["dev_amanha","Devolve amanhã"],
   ["atraso_ret","Atraso na retirada"],
@@ -598,17 +599,20 @@ const SC_STS=[
   ["externo","Manutenção externa"],
   ["dev_hoje","Devolve hoje"],
   ["atraso_dev","Atraso na devolução"],
+  ["a_receber","A receber"],
   ["cancelado","Cancelado"]
 ];
 const hitSchedSt=(r,k)=>{
   if(!k)return true;
   if(k==="aguardando")return["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st);
+  if(k==="ja_retiradas")return["retirado","devolvido"].includes(r.st);
   if(k==="urgente")return["prep","ajuste","lavagem","passagem","pronto","externo"].includes(r.st)&&retUrg(r);
   if(k==="dev_amanha")return r.st==="retirado"&&r.devolucao===add(TODAY,1);
   if(k==="atraso_ret")return lateR(r);
   if(k==="evento")return r.st==="retirado"&&TODAY===r.evento;
   if(k==="dev_hoje")return r.st==="retirado"&&TODAY===r.devolucao;
   if(k==="atraso_dev")return late(r);
+  if(k==="a_receber")return r.st!=="cancelado"&&r.total-r.pago>.001;
   return r.st===k;
 };
 function schedBase(){
@@ -644,10 +648,13 @@ return{retBase:retBase.sort(sortFn),devBase:devBase.sort(sortFn),ret,dev,all}}
 function sched(){
 const {retBase,devBase,ret,dev,all}=schedBase(),rows=SCP.tipo==="ret"?ret:SCP.tipo==="dev"?dev:all;
 const stBase=SCP.tipo==="ret"?retBase:SCP.tipo==="dev"?devBase:[...retBase,...devBase];
+const retBaseNao=retBase.filter(x=>!["retirado","devolvido","cancelado"].includes(x.r.st));
+const retBaseJa=retBase.filter(x=>["retirado","devolvido"].includes(x.r.st));
 const retNao=ret.filter(x=>!["retirado","devolvido","cancelado"].includes(x.r.st));
 const retJa=ret.filter(x=>["retirado","devolvido"].includes(x.r.st));
 const retCanc=SCP.st==="cancelado"?ret.filter(x=>x.r.st==="cancelado"):[];
-const pend=sm([...new Map(rows.map(x=>[x.r.id,x.r])).values()].filter(r=>r.st!=="cancelado").map(r=>Math.max(0,r.total-r.pago)));
+const pendList=[...new Map(rows.map(x=>[x.r.id,x.r])).values()].filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001);
+const pend=sm(pendList.map(r=>r.total-r.pago)),pendN=pendList.length;
 const ttl=SCP.tipo==="ret"?"Retiradas programadas":SCP.tipo==="dev"?"Devoluções programadas":"Retiradas e devoluções programadas";
 const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
 const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
@@ -669,11 +676,13 @@ const retItemsCell=r=>{
 const rowRetJa=({data,hora,r})=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td><div class="ctg">${chkTags(r)}</div>${!phs(r,"out")?'<span class="tag inf">Retirado</span>':""}</td><td>${fd(data)}${horaCell("ret",hora,r)}</td><td>#${r.id}</td><td class="td-wrap">${nmSt(r,`<b>${esc(c.nome||"Cliente removido")}</b>`)}<div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${retItemsCell(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
 const emptyPend=`<tr><td colspan="9" class="mut" style="padding:24px">${retJa.length&&!SCP.st?"Todas as retiradas deste filtro já foram realizadas!":"Nenhuma retirada pendente para este filtro."} ${SCP.data?'<button type="button" class="btn ghost xs" id="scclrdate" style="margin-left:8px">Ver em todas as datas</button>':""}</td></tr>`;
 const emptyStd=`<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada ou devolução programada para este filtro. ${SCP.data?'<button type="button" class="btn ghost xs" id="scclrdate" style="margin-left:8px">Ver em todas as datas</button>':""}</td></tr>`;
-const tablesHtml=SCP.tipo==="ret"?`
-<div class="sc-sec-h"><h2>Aguardando retirada (não retirados) <span class="tag ${retNao.length?"inf":"ok"}">${retNao.length}</span></h2></div>
-<div class="card scroll"><table><thead><tr><th>${isQ?"Fila":"Tipo"}</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${(retCanc.length?retCanc:retNao).map(rowStd).join("")||emptyPend}</tbody></table></div>
-<div class="sc-sec-h" style="margin-top:24px"><h2>Retiradas (baixas realizadas) <span class="tag ok">${retJa.length}</span></h2></div>
-<div class="card scroll"><table><thead><tr><th>Conferência</th><th>Data prevista</th><th>Nº</th><th>Cliente</th><th>Itens retirados</th><th>Evento</th><th>Status atual</th><th>Falta pagar</th><th></th></tr></thead><tbody>${retJa.map(rowRetJa).join("")||'<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada com baixa neste filtro ainda.</td></tr>'}</tbody></table></div>`
+const onlyNao=["aguardando","urgente","atraso_ret","prep","ajuste","lavagem","passagem","pronto","externo","cancelado"].includes(SCP.st);
+const onlyJa=["ja_retiradas","retirado","devolvido","evento","dev_hoje","dev_amanha","atraso_dev"].includes(SCP.st);
+const tblNao=`<div class="sc-sec-h"><h2>Aguardando retirada (não retirados) <span class="tag ${retNao.length?"inf":"ok"}">${retNao.length}</span></h2></div>
+<div class="card scroll"><table><thead><tr><th>${isQ?"Fila":"Tipo"}</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${(retCanc.length?retCanc:retNao).map(rowStd).join("")||emptyPend}</tbody></table></div>`;
+const tblJa=`<div class="sc-sec-h"${onlyJa?"":' style="margin-top:24px"'}><h2>Retiradas (baixas realizadas) <span class="tag ok">${retJa.length}</span></h2></div>
+<div class="card scroll"><table><thead><tr><th>Conferência</th><th>Data prevista</th><th>Nº</th><th>Cliente</th><th>Itens retirados</th><th>Evento</th><th>Status atual</th><th>Falta pagar</th><th></th></tr></thead><tbody>${retJa.map(rowRetJa).join("")||'<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada com baixa neste filtro ainda.</td></tr>'}</tbody></table></div>`;
+const tablesHtml=SCP.tipo==="ret"?`${onlyJa?"":tblNao}${onlyNao?"":tblJa}`
 :`<div class="card scroll"><table><thead><tr><th>${isQ?"Fila":"Tipo"}</th><th>Data</th><th>Nº</th><th>Cliente</th><th>Peças</th><th>Evento</th><th>Status</th><th>Falta pagar</th><th></th></tr></thead><tbody>${rows.map(rowStd).join("")||emptyStd}</tbody></table></div>`;
 return `<div class="tbl-screen"><div class="top"><h1>${ttl}</h1><div class="top-act">${tblBtns("sched")}<button class="btn ghost" data-go="home">← Hoje</button></div></div>
 <div class="tabs" style="margin:0 0 14px"><button data-sct="ret" class="${SCP.tipo==="ret"?"on":""}">Retiradas (${ret.length})</button><button data-sct="dev" class="${SCP.tipo==="dev"?"on":""}">Devoluções (${dev.length})</button><button data-sct="all" class="${SCP.tipo==="all"?"on":""}">Retiradas e devoluções (${all.length})</button></div>
@@ -683,8 +692,14 @@ return `<div class="tbl-screen"><div class="top"><h1>${ttl}</h1><div class="top-
 <div class="in-box srch sc-srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="scq" type="text" placeholder="Buscar cliente, itens (ex: sapato 42, gravata, terno azul), atendente ou nº" aria-label="Buscar por cliente, itens ou atendente" value="${esc(SCP.q)}"><button type="button" class="in-clr${SCP.q?" on":""}" id="scqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
 <select id="scst" aria-label="Filtrar por status"><option value="" ${!SCP.st?"selected":""}>Todos os status (${stBase.length})</option>${SC_STS.map(([k,l])=>`<option value="${k}" ${SCP.st===k?"selected":""}>${l} (${stBase.filter(x=>hitSchedSt(x.r,k)).length})</option>`).join("")}</select>
 </div>
-<div class="stats sc5"><div class="stat"><span>Retiradas no período</span><b>${ret.length}</b></div><div class="stat"><span>Aguardando retirada</span><b>${retNao.length}</b></div><div class="stat"><span>Já retiradas</span><b>${retJa.length}</b></div><div class="stat"><span>Devoluções no período</span><b>${dev.length}</b></div><div class="stat ${pend>0?"bad":""}"><span>A receber (listadas)</span><b>${brl(pend)}</b></div></div>
-${tablesHtml}</div>${tblReport(getTbl("sched"))}`}
+<div class="stats sc5">
+<div class="stat"><div class="stat-top"><span class="mut">Retiradas no período</span><b>${retBase.length}</b></div><div class="vrow"><span class="mut">no período</span><button class="btn ghost xs" data-scv="ret" type="button">Ver mais</button></div></div>
+<div class="stat"><div class="stat-top"><span class="mut">Aguardando retirada</span><b>${retBaseNao.length}</b></div><div class="vrow"><span class="mut">${retBaseNao.length===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-scv="aguardando" type="button">Ver mais</button></div></div>
+<div class="stat"><div class="stat-top"><span class="mut">Já retiradas</span><b>${retBaseJa.length}</b></div><div class="vrow"><span class="mut">${retBaseJa.length===1?"realizada":"realizadas"}</span><button class="btn ghost xs" data-scv="ja_retiradas" type="button">Ver mais</button></div></div>
+<div class="stat"><div class="stat-top"><span class="mut">Devoluções no período</span><b>${devBase.length}</b></div><div class="vrow"><span class="mut">no período</span><button class="btn ghost xs" data-scv="dev" type="button">Ver mais</button></div></div>
+<div class="stat ${pend>0?"bad":""}"><div class="stat-top"><span class="mut">A receber (listadas)</span><b>${brl(pend)}</b></div><div class="vrow"><span class="mut">${pendN} ${pendN===1?"locação":"locações"}</span><button class="btn ghost xs" data-scv="a_receber" type="button">Ver mais</button></div></div>
+</div>
+<div id="sc-tables">${tablesHtml}</div></div>${tblReport(getTbl("sched"))}`}
 
 let HDT={kind:"dev_atraso",q:""};
 const daysLate=d=>Math.max(0,Math.round((new Date(TODAY+"T12:00:00")-new Date(d+"T12:00:00"))/86400000));
@@ -736,8 +751,9 @@ const pre=["prep","ajuste","lavagem","passagem","pronto","externo"],by=(a,b)=>a.
 const ret=RENT.filter(r=>pre.includes(r.st)&&r.retirada<=tm).sort((a,b)=>by(a.retirada,b.retirada));
 const dev=RENT.filter(r=>["retirado"].includes(r.st)&&r.devolucao<=tm).sort((a,b)=>by(a.devolucao,b.devolucao));
 const prep=k=>RENT.filter(r=>r.st===k).sort((a,b)=>by(a.retirada,b.retirada));
-const retHojePend=RENT.filter(r=>pre.includes(r.st)&&r.retirada===TODAY).length,retHojeFeitas=RENT.filter(r=>["retirado","devolvido"].includes(r.st)&&r.retirada===TODAY).length,devProg=RENT.filter(r=>r.st!=="cancelado"&&r.devolucao===TODAY).length;
-const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><b>${retHojePend}</b></div><div class="vrow"><span class="mut">${retHojeFeitas} ${retHojeFeitas===1?"retirada":"retiradas"}</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><b>${devProg}</b></div><div class="vrow"><span class="mut">${devProg===1?"prevista":"previstas"}</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div>${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="dev_atraso">Ver mais</button></div></div>`)(RENT.filter(late).length)}${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="ret_atraso">Ver mais</button></div></div>`)(RENT.filter(lateR).length)}${(l=>`<div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(sm(l.map(r=>Math.max(0,r.total-r.pago))))}</b></div><div class="vrow"><span class="mut">${l.length} ${l.length===1?"locação":"locações"}</span><button class="btn ghost xs" data-hdgo="areceber">Ver mais</button></div></div>`)(RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001))}${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${brl(S.t)}</b></div><div class="vrow"><span class="mut">${S.n} ${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs adm-only" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
+const retHojeTot=RENT.filter(r=>r.st!=="cancelado"&&r.retirada===TODAY).length,retHojePend=RENT.filter(r=>pre.includes(r.st)&&r.retirada===TODAY).length;
+const devHojeTot=RENT.filter(r=>r.st!=="cancelado"&&r.devolucao===TODAY).length,devHojePend=RENT.filter(r=>r.st!=="cancelado"&&r.st!=="devolvido"&&r.devolucao===TODAY).length;
+const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><div class="stat-rem"><b>${retHojePend}</b><small>${retHojePend===1?"restante":"restantes"}</small></div></div><div class="vrow"><span class="mut">${retHojeTot} total</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><div class="stat-rem"><b>${devHojePend}</b><small>${devHojePend===1?"restante":"restantes"}</small></div></div><div class="vrow"><span class="mut">${devHojeTot} total</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div>${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="dev_atraso">Ver mais</button></div></div>`)(RENT.filter(late).length)}${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="ret_atraso">Ver mais</button></div></div>`)(RENT.filter(lateR).length)}${(l=>`<div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(sm(l.map(r=>Math.max(0,r.total-r.pago))))}</b></div><div class="vrow"><span class="mut">${l.length} ${l.length===1?"locação":"locações"}</span><button class="btn ghost xs" data-hdgo="areceber">Ver mais</button></div></div>`)(RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001))}${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${brl(S.t)}</b></div><div class="vrow"><span class="mut">${S.n} ${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs adm-only" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
 const tabs=[["prep","Locado"],["ajuste","Ajustes"],["lavagem","Lavagem"],["passagem","Passagem"],["pronto","Prontos"],["externo","Manutenção externa"]];
 return `<div class="top"><h1>Hoje, ${fd(TODAY)}</h1><button class="btn" data-new>Nova locação</button></div>
 ${statsH}<div class="cols"><div class="card"><h2>Retiradas</h2><div class="hs">${ret.map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`)).join("")||'<p class="mut">Nenhuma retirada hoje ou amanhã.</p>'}</div></div>
@@ -1863,6 +1879,15 @@ on("[data-hdgo]",e=>{HDT={kind:e.dataset.hdgo,q:""};view="hdet";draw();window.sc
 on("[data-hdt]",e=>{HDT.kind=e.dataset.hdt;draw()});
 const hdq=$("#hdq");if(hdq)hdq.oninput=()=>{HDT.q=hdq.value;draw()};
 on("[data-sct]",e=>{SCP.tipo=e.dataset.sct;draw()});
+on("[data-scv]",e=>{
+  const v=e.dataset.scv;
+  if(v==="ret"){SCP.tipo="ret";SCP.st=""}
+  else if(v==="dev"){SCP.tipo="dev";SCP.st=""}
+  else if(v==="aguardando"||v==="ja_retiradas"){SCP.tipo="ret";SCP.st=v}
+  else if(v==="a_receber"){SCP.st="a_receber"}
+  draw();
+  const tb=$("#sc-tables");if(tb)tb.scrollIntoView({behavior:"smooth",block:"nearest"});
+});
 on("#sctoday",()=>{SCP.data=TODAY;draw()});
 on("#scdtclr",()=>{SCP.data="";draw()});
 on("#scclrdate",()=>{SCP.data="";draw()});

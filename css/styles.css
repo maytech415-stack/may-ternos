@@ -791,3 +791,7 @@ tr.req-done td b{color:var(--mut)}
 .cli-ret .cli-link:hover{color:var(--ok);text-decoration-color:var(--ok)}
 .loc-rec-scroll{max-height:445px;overflow:auto}
 .loc-rec-scroll thead th{position:sticky;top:0;z-index:2;background:var(--sf2);box-shadow:0 1px 0 var(--line)}
+.stats.sc5 .stat{gap:8px}
+.stats.sc5 .stat-top{display:flex;flex-direction:column;gap:6px}
+.stat-rem{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.stat-rem small{font-size:12.5px;font-weight:500;color:var(--mut)}
