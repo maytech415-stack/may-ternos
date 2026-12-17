@@ -798,3 +798,9 @@ tr.req-done td b{color:var(--mut)}
 .cli-g2>div{display:flex;flex-direction:column}
 .cli-g2>div>label{margin-bottom:auto;padding-bottom:6px}
 .cli-g2 .pay button{min-height:42px}
+.nf-sum{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-bottom:4px}
+.nf-card{display:flex;flex-direction:column;gap:5px;width:100%;text-align:left;padding:12px 13px;margin:6px 0;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:var(--r-sm);background:var(--sf2);cursor:pointer;transition:border-color .15s,background .15s}
+.nf-card:hover{background:color-mix(in srgb,var(--gold) 8%,var(--sf2));border-color:var(--gold)}
+.nf-card.urg{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));border-left:4px solid var(--warn);background:color-mix(in srgb,var(--warn) 9%,var(--sf2))}
+.nf-card.late{border-left-color:var(--warn)}
+.nf-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}

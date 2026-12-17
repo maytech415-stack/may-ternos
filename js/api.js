@@ -452,6 +452,10 @@
       }).select().single());
       return mapReqFromDB(row);
     },
+    async listRequests(){
+      const rows = await must(sb.from("requests").select("*").order("id", { ascending: false }));
+      return rows.map(mapReqFromDB);
+    },
     async updateRequestStatus(id, st){
       await must(sb.from("requests").update({ st }).eq("id", Number(id)));
     },

@@ -187,7 +187,7 @@ const isFinalizada=r=>!!r&&r.st==="devolvido"&&!incD(r);
 const nmSt=(r,inner)=>{const txt=inner!=null?inner:`<b>${nm(r)}</b>`;return isFinalizada(r)?`<span class="cli-ret" title="Locação finalizada (todos os itens devolvidos)">${chkIco}<span>${txt}</span></span>`:txt};
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}${nmSt(r)}<div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
-function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;draw();window.scrollTo(0,0)}
+function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"||v==="sales"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;if(v==="home"&&IS_ADMIN&&LOGGED&&!notifModalOpen&&(reqAlertPending||Date.now()-lastReqAlertAt>=REQ_ALERT_MS)){if(reqOpenList().length>0){notifTab="open";notifModalOpen=true;lastReqAlertAt=Date.now();reqAlertPending=false}else{lastReqAlertAt=Date.now();reqAlertPending=false}}draw();window.scrollTo(0,0)}
 function newR(cli,preset){back=view;rentView=null;D=blank();if(cli)D.cli={...cli};if(preset){if(Array.isArray(preset.itens))D.itens=[...preset.itens];if(Array.isArray(preset.suitLinks))D.suitLinks=preset.suitLinks.map(l=>({...l}));if(preset.lkOpen)D.lkOpen=true}view="new";tab=(preset&&preset.tab)||"Terno";gtab="all";itLinha=(preset&&preset.linha)||"all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");rentView=null;if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;rentView=null;D={open:id};view="contract";draw();window.scrollTo(0,0)}
@@ -197,7 +197,7 @@ view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linh
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||ajView||editView||itemsView||qaReq||cEdit||ptEdit||notifModalOpen){del=null;pay=null;cancelM=null;postModal=null;ajView=null;editView=null;itemsView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||ajView||editView||itemsView||qaReq||cEdit||ptEdit||notifModalOpen){if(notifModalOpen){lastReqAlertAt=Date.now();reqAlertPending=false}del=null;pay=null;cancelM=null;postModal=null;ajView=null;editView=null;itemsView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
 
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -1501,7 +1501,9 @@ function exportTblCSV(k){const d=getTbl(k);
 const cel=v=>{v=v==null?"":String(v);if(/^[=+@]/.test(v)||/^-[^0-9]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 dlf(d.file+"-"+TODAY+".csv","\uFEFF"+[d.head,...d.body].map(l=>l.map(cel).join(";")).join("\r\n"),"text/csv;charset=utf-8");show("Planilha baixada")}
 
-let NOTIFS=[],notifModalOpen=false,notifFilter="all";
+const REQ_ALERT_MS=600000;
+let NOTIFS=[],notifModalOpen=false,notifFilter="all",notifTab="acts",lastReqAlertAt=0,reqAlertPending=false;
+const reqOpenList=()=>REQ.filter(x=>!["Solicitação concluída","Concluído","Cancelado"].includes(x.st)).slice().sort((a,b)=>(b.urgente?1:0)-(a.urgente?1:0)||(a.prazo||"9999").localeCompare(b.prazo||"9999")||b.id-a.id);
 const notifSeenKey=()=>"notif_seen_"+(USER_EMAIL||"default");
 function updNotifBadge(){
   const seen=stor(notifSeenKey())||"";
@@ -1512,14 +1514,17 @@ async function addNotif(n){
   const saved=await API.logNotif(n);
   if(saved){NOTIFS.unshift(saved);if(NOTIFS.length>80)NOTIFS.length=80;updNotifBadge()}
 }
-async function openNotifs(){
+async function openNotifs(tab){
+  const openN=reqOpenList().length;
+  notifTab=tab||(IS_ADMIN&&openN?"open":"acts");
   notifModalOpen=true;
   closeNav();
   if(NOTIFS.length)stor(notifSeenKey(),NOTIFS[0].ts);
   updNotifBadge();
   draw();
   try{
-    NOTIFS=await API.listNotifs();
+    const[nRows,rRows]=await Promise.all([API.listNotifs(),API.listRequests()]);
+    NOTIFS=nRows;REQ=rRows;
     if(NOTIFS.length)stor(notifSeenKey(),NOTIFS[0].ts);
     updNotifBadge();
     if(notifModalOpen)draw();
@@ -1530,12 +1535,16 @@ function notifModal(){
   const flts=[["all","Todas"],["rd","Retiradas / Devoluções"],["loc","Locações"],["est","Estoque"],["req","Solicitações e avisos"]];
   const hit=(n,f)=>f==="all"||(f==="rd"?["retirada","devolucao"].includes(n.tipo):f==="loc"?["locacao","edicao","status","pagamento"].includes(n.tipo):f==="est"?n.tipo==="estoque":n.tipo==="solicitacao");
   const rows=NOTIFS.filter(n=>hit(n,notifFilter));
-  return `<div class="ov"><div class="chkbox" role="dialog" aria-modal="true" aria-label="Notificações e atividades">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Notificações e atividades</h2><div style="display:flex;align-items:center;gap:8px"><button class="btn ghost xs" id="nfref" type="button">Atualizar</button><button class="xb" id="nfclosex" type="button" title="Fechar notificações" aria-label="Fechar notificações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
-    <p class="mut" style="margin:4px 0 12px">Últimos registros feitos no sistema (retiradas, devoluções, locações, estoque e solicitações e avisos)</p>
-    <div class="tabs" style="margin:0 0 10px">${flts.map(([k,l])=>`<button type="button" data-nflt="${k}" class="${notifFilter===k?"on":""}">${l} (${NOTIFS.filter(n=>hit(n,k)).length})</button>`).join("")}</div>
-    <div class="nf-list">${rows.map(n=>{const[lb,cl]=NT[n.tipo]||[n.tipo,"k-a"];return`<button type="button" class="nf-it" data-nf="${n.id}"><div class="nf-top"><span class="pill ${cl}">${esc(lb)}</span><span class="mut">${fdt(n.ts)}</span></div><b>${esc(n.titulo)}</b>${n.detalhe?`<div class="mut">${esc(n.detalhe)}</div>`:""}${n.autor?`<div class="mut">Por: <b>${esc(n.autor)}</b></div>`:""}</button>`}).join("")||'<p class="mut" style="padding:14px 0">Nenhuma atividade registrada neste filtro ainda.</p>'}</div>
-    <div class="pinbt"><button class="btn" id="nfclose" type="button">Fechar</button></div>
+  const openReqs=reqOpenList(),urgN=openReqs.filter(x=>x.urgente).length,solN=openReqs.filter(x=>(x.kind||"solicitacao")!=="aviso").length,avN=openReqs.filter(x=>x.kind==="aviso").length;
+  const isOpenTab=notifTab==="open";
+  const openBody=openReqs.length?`<div class="nf-sum">${urgN?`<span class="urg-pill">${urgIco} ${urgN} ${urgN===1?"urgente":"urgentes"}</span>`:""}<span><b>${solN}</b> ${solN===1?"solicitação":"solicitações"}</span><span><b>${avN}</b> ${avN===1?"aviso":"avisos"}</span></div><div class="nf-list">${openReqs.map(x=>{const av=x.kind==="aviso",lateP=!!(x.prazo&&x.prazo<TODAY);return`<button type="button" class="nf-card${x.urgente?" urg":lateP?" late":""}" data-nfopen="${x.id}"><div class="nf-top"><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="pill ${av?"k-p":"k-l"}">${av?"Aviso":"Solicitação"} #${x.id}</span><span class="tag ${reqStCls(x.st)}">${esc(x.st)}</span>${urgBadge(x)}</span><span class="mut"${lateP?' style="color:var(--warn);font-weight:600"':""}>${x.prazo?`Prazo: ${fd(x.prazo)}${lateP?" (atrasado)":""}`:`Em ${fd(x.em)}`}</span></div><b>${esc(x.cat)}${x.desc&&x.desc!==x.cat?" — "+esc(x.desc):""}</b><div class="mut">${x.quem?"Cliente: ":"Origem: "}<b>${qwho(x)}</b>${!av?` · Qtde ${x.qtd}`:""}${x.rid?` · Locação #${x.rid}`:""}</div>${x.obs?`<div class="mut">Obs.: ${esc(x.obs)}</div>`:""}</button>`}).join("")}</div>`:'<p class="mut" style="padding:18px 0">Tudo em dia! Nenhuma solicitação ou aviso em aberto no momento.</p>';
+  const actsBody=`<div class="tabs" style="margin:0 0 10px">${flts.map(([k,l])=>`<button type="button" data-nflt="${k}" class="${notifFilter===k?"on":""}">${l} (${NOTIFS.filter(n=>hit(n,k)).length})</button>`).join("")}</div><div class="nf-list">${rows.map(n=>{const[lb,cl]=NT[n.tipo]||[n.tipo,"k-a"];return`<button type="button" class="nf-it" data-nf="${n.id}"><div class="nf-top"><span class="pill ${cl}">${esc(lb)}</span><span class="mut">${fdt(n.ts)}</span></div><b>${esc(n.titulo)}</b>${n.detalhe?`<div class="mut">${esc(n.detalhe)}</div>`:""}${n.autor?`<div class="mut">Por: <b>${esc(n.autor)}</b></div>`:""}</button>`}).join("")||'<p class="mut" style="padding:14px 0">Nenhuma atividade registrada neste filtro ainda.</p>'}</div>`;
+  return `<div class="ov"><div class="chkbox" role="dialog" aria-modal="true" aria-label="${isOpenTab?"Solicitações e avisos em aberto":"Notificações e atividades"}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>${isOpenTab?"Solicitações e avisos em aberto":"Notificações e atividades"}</h2><div style="display:flex;align-items:center;gap:8px"><button class="btn ghost xs" id="nfref" type="button">Atualizar</button><button class="xb" id="nfclosex" type="button" title="Fechar notificações" aria-label="Fechar notificações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
+    <p class="mut" style="margin:4px 0 10px">${isOpenTab?"Lembrete dos pedidos e avisos que ainda aguardam conclusão no sistema.":"Últimos registros feitos no sistema (retiradas, devoluções, locações, estoque e solicitações e avisos)."}</p>
+    <div class="tabs" style="margin:0 0 12px"><button type="button" data-nftab="open" class="${isOpenTab?"on":urgN?"hot":""}">Em aberto (${openReqs.length})${urgN?" ⚠":""}</button><button type="button" data-nftab="acts" class="${!isOpenTab?"on":""}">Atividades (${NOTIFS.length})</button></div>
+    ${isOpenTab?openBody:actsBody}
+    <div class="nf-foot">${IS_ADMIN?'<span class="mut" style="font-size:12px">Lembrete automático a cada 10 min</span>':""}<div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap"><button class="btn ghost" id="nfgoreq" type="button">Ver solicitações</button><button class="btn" id="nfclose" type="button">Fechar</button></div></div>
   </div></div>`;
 }
 let itTabK="";
@@ -2346,10 +2355,19 @@ if(ptEdit){
 }
 on("[data-ptdel]",e=>{const ids=String(e.dataset.ptdel||"").split(",").filter(Boolean);if(!ids.length)return;confirmAdminDelete({title:ids.length>1?"Tem certeza que deseja excluir este turno de ponto?":"Tem certeza que deseja excluir este registro de ponto?",sub:"Essa ação não pode ser desfeita.",onConfirm:async()=>{await Promise.all(ids.map(id=>API.deletePonto(id)));for(const id of ids){const i=PONTO.findIndex(x=>String(x.id)===id);if(i>=0)PONTO.splice(i,1)}show(ids.length>1?"Turno removido":"Registro removido")}})});
 if(notifModalOpen){
-  on("#nfclose",()=>{notifModalOpen=false;draw()});
-  on("#nfclosex",()=>{notifModalOpen=false;draw()});
-  on("#nfref",()=>openNotifs());
+  const closeNf=()=>{notifModalOpen=false;lastReqAlertAt=Date.now();reqAlertPending=false;draw()};
+  on("#nfclose",closeNf);
+  on("#nfclosex",closeNf);
+  on("#nfref",()=>openNotifs(notifTab));
+  on("#nfgoreq",()=>{notifModalOpen=false;lastReqAlertAt=Date.now();reqAlertPending=false;reqScope="all";rqs="";rq="";go("req")});
+  on("[data-nftab]",e=>{notifTab=e.dataset.nftab;draw()});
   on("[data-nflt]",e=>{notifFilter=e.dataset.nflt;draw()});
+  on("[data-nfopen]",e=>{
+    const x=REQ.find(z=>z.id===+e.dataset.nfopen);
+    notifModalOpen=false;lastReqAlertAt=Date.now();reqAlertPending=false;
+    if(!x){go("req");return}
+    reqScope="all";rqs="";rq="#"+x.id;go("req");
+  });
   on("[data-nf]",e=>{
     const n=NOTIFS.find(x=>x.id===+e.dataset.nf);
     notifModalOpen=false;
@@ -2613,7 +2631,7 @@ const urgH=()=>{if(!D.evento||D.edit||!D.itens.length||D.evento>add(TODAY,7))ret
 let LOGGED=false,fails=0,lockUntil=0;
 const applyAllAdjs=allAdjs=>{STOCK.forEach(s=>{s.hist=allAdjs.filter(a=>Number(a.stock_id)===Number(s.id)).map(a=>({id:Number(a.id),d:a.data,tipo:a.tipo,onde:a.onde,desc:a.descr||"",custo:a.custo!=null?Number(a.custo):null,rid:a.rental_id?Number(a.rental_id):null}))})};
 function applyLoaded(d){IS_ADMIN=!!d.isAdmin;ADM_DEFAULT=!!d.admDefault;CLIENTS=d.clients;STOCK=d.stock;RENT=d.rentals;REQ=d.requests;ATD=d.attendants;RENT.forEach(r=>{if(!r.atend&&r.atendId){const a=ATD.find(x=>x.id===r.atendId);if(a)r.atend=a.nome}});PONTO=d.ponto;SIGN=d.sign;TPL=cloneTpl(d.contractTpl);TPL_ED=null;MSG_TPL=cloneMsg(d.msgTpl);MSG_ED=null;NOTIFS=d.notifs||[];document.body.classList.toggle("no-adm",!IS_ADMIN);updNotifBadge()}
-async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];TPL=cloneTpl(DEF_TPL);TPL_ED=null;MSG_TPL=cloneMsg(DEF_MSG);MSG_ED=null;notifModalOpen=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
+async function lock(){ADM.until=0;LOGGED=false;IS_ADMIN=false;USER_EMAIL="";CLIENTS=[];STOCK=[];RENT=[];REQ=[];ATD=[];PONTO=[];NOTIFS=[];TPL=cloneTpl(DEF_TPL);TPL_ED=null;MSG_TPL=cloneMsg(DEF_MSG);MSG_ED=null;notifModalOpen=false;notifTab="acts";lastReqAlertAt=0;reqAlertPending=false;ptAuth=null;ptConfirm=null;updNotifBadge();try{await API.signOut()}catch(_){}document.body.classList.add("locked");document.body.classList.remove("no-adm");$("#lemail").value="";$("#lpass").value="";$("#lerr").textContent=""}
 let bkp=null;
 const BK="may-ternos-backup";
 const bkData=()=>({formato:BK,versao:1,gerado_em:new Date().toISOString(),dados:{clientes:CLIENTS,estoque:STOCK,locacoes:RENT,solicitacoes:REQ,assinatura:SIGN,contrato:TPL,ponto:PONTO}});
@@ -2772,6 +2790,9 @@ async function enterApp(session){
   LOGGED=true;
   document.body.classList.remove("locked");
   view="home";
+  lastReqAlertAt=Date.now();
+  reqAlertPending=false;
+  if(IS_ADMIN&&reqOpenList().length>0){notifTab="open";notifModalOpen=true}
   draw();
 }
 async function loginInit(){
@@ -2818,5 +2839,18 @@ const setCol=v=>{col=!!v;document.body.classList.toggle("sb-col",col);try{localS
 setCol(col);if(nc)nc.onclick=()=>setCol(!col)})();
 const nb=$("#notifbtn"),mb=$("#mnotif");if(nb)nb.onclick=e=>{e.stopPropagation();openNotifs()};if(mb)mb.onclick=e=>{e.stopPropagation();openNotifs()};
 setInterval(()=>{const c=$("#ptclk");if(c)c.textContent=nowTime()},1000);
-setInterval(async()=>{if(LOGGED&&!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}},60000);
+setInterval(async()=>{
+  if(!LOGGED)return;
+  if(!notifModalOpen){try{NOTIFS=await API.listNotifs();updNotifBadge()}catch(_){}}
+  if(IS_ADMIN&&Date.now()-lastReqAlertAt>=REQ_ALERT_MS){
+    try{REQ=await API.listRequests()}catch(_){}
+    if(reqOpenList().length>0){
+      const busyNow=notifModalOpen||!!document.querySelector(".ov")||view==="new"||view==="contract"||view==="req"||adming;
+      if(busyNow){reqAlertPending=true}
+      else{notifTab="open";notifModalOpen=true;lastReqAlertAt=Date.now();reqAlertPending=false;draw()}
+    }else{
+      lastReqAlertAt=Date.now();reqAlertPending=false;
+    }
+  }
+},60000);
 document.addEventListener("visibilitychange",async()=>{if(!document.hidden&&LOGGED&&(view==="ponto"||view==="pontoadm")){try{PONTO=await API.listPonto();draw()}catch(_){}}});
