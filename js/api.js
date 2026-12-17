@@ -17,7 +17,9 @@
     end: r.endereco || "",
     numero: r.numero || "",
     bairro: r.bairro || "",
-    cidade: r.cidade || ""
+    cidade: r.cidade || "",
+    menor: !!r.menor,
+    responsavel: r.responsavel || ""
   });
 
   const mapClientToDB = c => ({
@@ -31,7 +33,9 @@
     endereco: (c.end || "").trim(),
     numero: (c.numero || "").trim(),
     bairro: (c.bairro || "").trim(),
-    cidade: (c.cidade || "").trim()
+    cidade: (c.cidade || "").trim(),
+    menor: !!c.menor,
+    responsavel: c.menor ? (c.responsavel || "").trim() : ""
   });
 
   const mapAdjFromDB = a => ({

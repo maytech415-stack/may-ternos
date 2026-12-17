@@ -795,3 +795,6 @@ tr.req-done td b{color:var(--mut)}
 .stats.sc5 .stat-top{display:flex;flex-direction:column;gap:6px}
 .stat-rem{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
 .stat-rem small{font-size:12.5px;font-weight:500;color:var(--mut)}
+.cli-g2>div{display:flex;flex-direction:column}
+.cli-g2>div>label{margin-bottom:auto;padding-bottom:6px}
+.cli-g2 .pay button{min-height:42px}
