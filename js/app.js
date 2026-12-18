@@ -398,12 +398,14 @@ return `<div class="top"><div><h1>Controle de ponto</h1><p class="mut" style="ma
 ${ptAuth?`<div class="pt-grid">${card}${histCard}</div>`:card}`}
 
 function pontoadm(){
-const yrs=[...new Set([TODAY.slice(0,4),PTF.y,...PONTO.map(p=>p.d.slice(0,4))])].sort();
+const atdIds=new Set(ATD.map(a=>a.id)),atdNomes=new Set(ATD.map(a=>normTxt(a.nome)));
+const isAtv=p=>p.atdId?atdIds.has(p.atdId):atdNomes.has(normTxt(p.atdNome));
+const baseAll=PONTO.filter(isAtv);
+const yrs=[...new Set([TODAY.slice(0,4),PTF.y,...baseAll.map(p=>p.d.slice(0,4))])].sort();
 const dim=PTF.m==="00"?31:new Date(+PTF.y,+PTF.m,0).getDate();
-const base=PONTO.filter(p=>ptInF(p.d,PTF)&&(!PTF.atd||p.atdId===PTF.atd));
+const base=baseAll.filter(p=>ptInF(p.d,PTF)&&(!PTF.atd||p.atdId===PTF.atd));
 const{res,ord,shifts}=pontoCalc(base);
 const allNames=new Map(ATD.map(a=>[a.id,a.nome]));
-PONTO.forEach(p=>{if(!allNames.has(p.atdId||p.atdNome))allNames.set(p.atdId||p.atdNome,p.atdNome)});
 const sumRows=[...allNames.entries()].filter(([id])=>!PTF.atd||id===PTF.atd).map(([id,nome])=>{
 const r=res.find(x=>x.id===id||x.nome===nome)||{id,nome,dias:0,inN:0,outN:0,sec:0,abertos:0};
 const hojeP=PONTO.filter(p=>(p.atdId===id||p.atdNome===nome)&&p.d===TODAY).sort((a,b)=>a.hora.localeCompare(b.hora));
@@ -1526,7 +1528,9 @@ if(k==="hist"){
   return{title:"Perfil e Histórico · "+c.nome,file:"perfil-cliente-"+(c.id||"0"),meta:[`CPF: ${c.cpf||"—"} · RG: ${c.rg||"—"} · Tel: ${c.tel||"—"}`,`Endereço: ${[c.end,c.bairro,c.cidade,c.cep?"CEP "+c.cep:""].filter(Boolean).join(" · ")||"—"}`],kpis:[{l:"Locações",v:rs.length},{l:"Total contratado",v:brl(tot)},{l:"Pago",v:brl(pg),cls:"ok"},{l:"Saldo a receber",v:brl(Math.max(0,tot-pg)),cls:tot>pg?"bad":""}],head:["Nº","Retirada","Evento","Devolução","Atendente","Itens","Conferência","Ajustes","Total","Pago","Falta","Status"],body:rs.map(r=>["#"+r.id,fd(r.retirada)+(r.retHora?" "+fh(r.retHora):""),fd(r.evento),fd(r.devolucao),r.aend||"—",itPlain(r),chkTxt(r),ajPlain(r.aj).join("; ")||"—",brl(r.total),brl(r.pago),brl(Math.max(0,r.total-r.pago)),stl(r)[0]]),numCols:[8,9,10]};
 }
 if(k==="ponto"){
-  const base=PONTO.filter(p=>ptInF(p.d,PTF)&&(!PTF.atd||p.atdId===PTF.atd));
+  const atdIds=new Set(ATD.map(a=>a.id)),atdNomes=new Set(ATD.map(a=>normTxt(a.nome)));
+  const isAtv=p=>p.atdId?atdIds.has(p.atdId):atdNomes.has(normTxt(p.atdNome));
+  const base=PONTO.filter(p=>isAtv(p)&&ptInF(p.d,PTF)&&(!PTF.atd||p.atdId===PTF.atd));
   const{res,ord,shifts}=pontoCalc(base),totSec=sm(res.map(x=>x.sec));
   return{title:"Relatório de Controle de Ponto",file:"controle-de-ponto",meta:[`Período: ${fLbl(PTF)}`,`Resumo por atendente: ${res.map(x=>x.nome+" ("+fmtDur(x.sec)+")").join(" · ")||"—"}`],kpis:[{l:"Total de horas",v:fmtDur(totSec)},{l:"Registros",v:ord.length},{l:"Atendentes",v:res.length}],head:["Data","Atendente","Ponto de entrada","Ponto de saída","Duração do turno","Origem"],body:shifts.map(s=>[fd(s.d),s.atdNome,s.in?s.in.hora:"—",s.out?s.out.hora:"Em aberto",s.dur!=null?fmtDur(s.dur):"—",ptOrig(s)]),numCols:[]};
 }
