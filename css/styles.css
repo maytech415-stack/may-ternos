@@ -815,3 +815,50 @@ tr.req-done td b{color:var(--mut)}
 .stk-csw{width:18px;height:18px;border-radius:50%;border:1px solid var(--line);flex:none}
 .stk-bc{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
 .stk-bc-l{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+/* ===== Kanban de Produção na página Hoje e Métricas ===== */
+.prod-sec{margin-top:16px}
+.prod-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.prod-head .tabs{margin:0}
+.prod-flt{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.prod-flt .prod-dt{width:176px;flex:none}
+.prod-flt .prod-dt.has-val input[type=text]{padding-right:66px}
+.prod-flt .prod-srch{flex:1;min-width:230px}
+.prod-kanban{display:grid;grid-template-columns:repeat(8,minmax(265px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:10px}
+.prod-kcol{min-height:260px}
+.prod-kcol .kcol-body{max-height:66vh;overflow-y:auto;padding-right:3px}
+.prod-kcol[data-pkdrop="prep"] .kcol-h{border-bottom-color:var(--mut)}
+.prod-kcol[data-pkdrop="ajuste"] .kcol-h{border-bottom-color:#8aa4e0}
+.prod-kcol[data-pkdrop="lavagem"] .kcol-h{border-bottom-color:#5fc3d6}
+.prod-kcol[data-pkdrop="passagem"] .kcol-h{border-bottom-color:#c58be0}
+.prod-kcol[data-pkdrop="externo"] .kcol-h{border-bottom-color:#9a9a9a}
+.prod-kcol[data-pkdrop="pronto"] .kcol-h{border-bottom-color:var(--ok)}
+.prod-kcol[data-pkdrop="retirado"] .kcol-h{border-bottom-color:var(--gold)}
+.prod-kcol[data-pkdrop="devolvido"] .kcol-h{border-bottom-color:#1e7a49}
+.prod-obs{display:flex;align-items:center;gap:6px;padding:5px 9px;border-radius:7px;font-size:12px;font-weight:700}
+.prod-obs.warn{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 35%,transparent)}
+.prod-obs.done{background:var(--sf2);color:var(--mut);border:1px solid var(--line)}
+.prod-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px}
+.prod-tags .tag{font-size:11px;padding:2px 7px;gap:4px}
+.prod-x{background:none;border:0;padding:0 2px;cursor:pointer;color:var(--warn);font-weight:700;line-height:1;font-size:13px}
+.prod-asg{display:flex;align-items:center;gap:6px;padding-top:6px;border-top:1px solid var(--line)}
+.prod-asg select{min-height:34px;font-size:12.5px;flex:1}
+.prod-leg{display:flex;gap:6px 10px;flex-wrap:wrap;margin:10px 0 14px;font-size:12.5px;color:var(--mut)}
+.prod-leg span{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:99px;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.prod-leg span:hover{background:var(--sf2);border-color:var(--line);color:var(--ink)}
+.prod-leg i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.prod-chart-box{position:relative}
+.prod-chart-box svg{width:100%;height:auto;display:block}
+.prod-chart-box rect[data-tip]{cursor:pointer;transition:opacity .15s}
+.prod-chart-box.hl rect[data-seg]{opacity:.22}
+.prod-chart-box.hl rect[data-seg].on{opacity:1}
+.prod-tip{position:fixed;z-index:80;pointer-events:none;background:#0a0a0a;color:#f2ede2;border:1px solid var(--sgold);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:500;line-height:1.35;box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap}
+.prod-tip[hidden]{display:none}
+.prod-att-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:16px}
+.prod-att-card{background:var(--sf2);border:1px solid var(--line);border-radius:var(--r-sm);padding:14px}
+.prod-att-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.prod-att-pills{display:flex;flex-wrap:wrap;gap:6px}
+.urg-tog{display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;cursor:pointer;border:1px dashed var(--line);background:transparent;color:var(--mut);transition:background .15s,border-color .15s,color .15s}
+.urg-tog:hover{border-color:var(--warn);color:var(--warn);background:color-mix(in srgb,var(--warn) 8%,transparent)}
+.urg-tog.on{border-style:solid;border-color:color-mix(in srgb,var(--warn) 50%,transparent);background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);text-transform:uppercase;letter-spacing:.03em}
+.btn.urg-on{background:var(--warn);border-color:var(--warn);color:#fff}
+.btn.urg-on:hover{background:color-mix(in srgb,var(--warn) 86%,#000);box-shadow:none}

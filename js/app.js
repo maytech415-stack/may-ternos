@@ -750,20 +750,166 @@ ${kpis}
 <div class="card scroll"><table><thead>${thead}</thead><tbody>${tbody}</tbody></table></div></div>${tblReport(getTbl("hdet"))}`;
 }
 
+const PROD_COLS=[["prep","Locado"],["ajuste","Em ajuste"],["lavagem","Em lavagem"],["passagem","Em passagem"],["externo","Manutenção externa"],["pronto","Pronto para retirada"],["retirado","Retirado"],["devolvido","Devolvido"]];
+const PROD_MET_LBL={prep:"locados",ajuste:"ajustados",lavagem:"lavados",passagem:"passados",externo:"manut. externa",pronto:"prontos",retirado:"retiradas",devolvido:"devoluções"};
+const PROD_COL_CLR={prep:"#8a8373",ajuste:"#6b8fd4",lavagem:"#47b0c4",passagem:"#b274d4",externo:"#9a9a9a",pronto:"#27955a",retirado:"#c9a24d",devolvido:"#1e7a49"};
+let homeTab="kanban",HM={modo:"week",data:"",q:"",urgOnly:false},HMF={modo:"week",data:""};
+const weekRange=ref=>{const dt=new Date((ref||TODAY)+"T12:00:00"),dw=(dt.getDay()+6)%7,s=add(ref||TODAY,-dw),e=add(s,6);return[s,e]};
+const isAutoProdUrg=r=>["prep","ajuste","lavagem","passagem","externo","pronto"].includes(r.st)&&(retUrg(r)||urg(r));
+const isProdUrg=r=>{const m=r.prodTasks&&r.prodTasks._urg;if(m===true)return true;if(m===false)return false;return isAutoProdUrg(r)};
+const hitHomeProd=(r,ignoreUrg)=>{
+  if(r.st==="cancelado")return false;
+  if(!hitLQ(r,HM.q))return false;
+  if(!ignoreUrg&&HM.urgOnly&&!isProdUrg(r))return false;
+  if(HM.data)return[r.retirada,r.evento,r.devolucao,r.criada].includes(HM.data);
+  if(HM.modo==="today")return[r.retirada,r.evento,r.devolucao,r.criada].includes(TODAY);
+  if(HM.modo==="week"){const[ws,we]=weekRange(TODAY);return(r.retirada<=we&&r.devolucao>=ws)||(r.evento>=ws&&r.evento<=we)||late(r)||lateR(r)}
+  return true;
+};
+const sortHomeProd=(a,b)=>{
+  const fa=isFinalizada(a)?1:0,fb=isFinalizada(b)?1:0;
+  if(fa!==fb)return fa-fb;
+  const ua=isProdUrg(a)?0:1,ub=isProdUrg(b)?0:1;
+  if(ua!==ub)return ua-ub;
+  const da=(a.retirada||"9999-99-99").localeCompare(b.retirada||"9999-99-99");
+  if(da!==0)return da;
+  const ha=(a.retHora||"99:99").localeCompare(b.retHora||"99:99");
+  if(ha!==0)return ha;
+  return a.id-b.id;
+};
+function homeMetrics(){
+  const[ws,we]=weekRange(TODAY);
+  const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+  const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
+  const hitM=d=>{
+    if(!d)return false;
+    if(HMF.data)return d===HMF.data;
+    if(HMF.modo==="week")return d>=ws&&d<=we;
+    if(HMF.modo==="month")return d.slice(0,7)===TODAY.slice(0,7);
+    return true;
+  };
+  const map=new Map();
+  ATD.forEach(a=>map.set(a.id,{id:a.id,nome:a.nome,tot:0,cnt:Object.fromEntries(PROD_COLS.map(([k])=>[k,0]))}));
+  const allDates=[];
+  RENT.filter(r=>r.st!=="cancelado").forEach(r=>{
+    const pt0=r.prodTasks||{};
+    for(const[k,t]of Object.entries(pt0)){
+      if(!t||!t.atdNome||!PROD_MET_LBL[k])continue;
+      const d=t.ts?t.ts.slice(0,10):(r.retirada||r.criada||TODAY);
+      if(!hitM(d))continue;
+      allDates.push(d);
+      const key=t.atdId&&map.has(String(t.atdId))?String(t.atdId):normTxt(t.atdNome);
+      if(!map.has(key))map.set(key,{id:String(t.atdId||key),nome:t.atdNome,tot:0,cnt:Object.fromEntries(PROD_COLS.map(([x])=>[x,0]))});
+      const o=map.get(key);
+      o.cnt[k]=(o.cnt[k]||0)+1;
+      o.tot++;
+    }
+  });
+  const rows=[...map.values()].sort((a,b)=>b.tot-a.tot||a.nome.localeCompare(b.nome,"pt-BR"));
+  const totAll=sm(rows.map(x=>x.tot)),maxTot=Math.max(1,...rows.map(x=>x.tot));
+  const stCnt=Object.fromEntries(PROD_COLS.map(([k])=>[k,sm(rows.map(x=>x.cnt[k]||0))]));
+  const svgH=Math.max(120,rows.length*44+20);
+  const chartSvg=rows.length?`<svg viewBox="0 0 820 ${svgH}" role="img" aria-label="Gráfico de tarefas por atendente">${rows.map((x,idx)=>{
+    const y=10+idx*44,pct=totAll?Math.round(x.tot/totAll*100):0;
+    let cx=188;
+    const segs=PROD_COLS.map(([k,l])=>{
+      const v=x.cnt[k]||0;if(!v)return"";
+      const w=Math.min(Math.max(4,(v/maxTot)*510),188+510-cx);
+      const sp=x.tot?Math.round(v/x.tot*100):0;
+      const tipTxt=`${x.nome} · ${l}: ${v} ${v===1?"tarefa":"tarefas"} (${sp}%)`;
+      const r=`<rect x="${cx}" y="${y+11}" width="${w}" height="22" rx="3" fill="${PROD_COL_CLR[k]}" data-seg="${k}" data-tip="${esc(tipTxt)}"><title>${esc(tipTxt)}</title></rect>`;
+      cx+=w;
+      return r;
+    }).join("");
+    const rowTip=`${x.nome}: ${x.tot} ${x.tot===1?"tarefa":"tarefas"} (${pct}% da equipe)`;
+    return `<text x="6" y="${y+26}" font-size="12.5" font-weight="600" fill="var(--ink)">${esc(x.nome.length>22?x.nome.slice(0,21)+"…":x.nome)}</text><rect x="188" y="${y+11}" width="510" height="22" rx="4" fill="var(--sf2)" stroke="var(--line)" stroke-width="0.6" data-tip="${esc(rowTip)}"><title>${esc(rowTip)}</title></rect>${segs}<text x="708" y="${y+26}" font-size="12.5" font-weight="700" fill="var(--ink)">${x.tot} <tspan font-weight="400" fill="var(--mut)">(${pct}%)</tspan></text>`;
+  }).join("")}</svg>`:'<p class="mut">Nenhuma atendente cadastrada.</p>';
+  const pLbl=HMF.data?`Dia ${fd(HMF.data)}`:HMF.modo==="week"?`Esta semana (${fd(ws)} a ${fd(we)})`:HMF.modo==="month"?`${MN[+TODAY.slice(5,7)-1]} de ${TODAY.slice(0,4)}`:"Todo o período";
+  return `<div>
+    <div class="prod-flt" style="margin-bottom:14px">
+      <button type="button" class="btn ${!HMF.data&&HMF.modo==="week"?"":"ghost"}" data-hmf="week">Esta semana</button>
+      <button type="button" class="btn ${!HMF.data&&HMF.modo==="month"?"":"ghost"}" data-hmf="month">Este mês</button>
+      <button type="button" class="btn ${!HMF.data&&HMF.modo==="all"?"":"ghost"}" data-hmf="all">Tudo</button>
+      <div class="dtbox prod-dt${HMF.data?" has-val":""}"><input type="text" id="hmfdt" value="${HMF.data?esc(fd(HMF.data)):""}" placeholder="12/12/2026" maxlength="10" inputmode="numeric" aria-label="Filtrar métricas por data">${HMF.data?`<button type="button" class="in-clr on sc-dtclr" id="hmfdtclr" aria-label="Limpar data" title="Limpar data">${clrIco}</button>`:""}${calIco}<input type="date" class="dtcal" id="hmfdtp" value="${HMF.data||""}" aria-label="Escolher data no calendário" tabindex="-1"></div>
+    </div>
+    <p class="mut" style="margin:0 0 12px">Período analisado: <b>${esc(pLbl)}</b> · Total: <b>${totAll}</b> ${totAll===1?"tarefa":"tarefas"}</p>
+    <div class="prod-leg">${PROD_COLS.map(([k,l])=>{const n=stCnt[k]||0,sp=totAll?Math.round(n/totAll*100):0,tTip=`${l}: ${n} ${n===1?"tarefa":"tarefas"} (${sp}%)`;return`<span data-tone="${k}" data-tip="${esc(tTip)}" title="${esc(tTip)}"><i style="background:${PROD_COL_CLR[k]}"></i>${esc(l)}</span>`}).join("")}</div>
+    <div class="prod-chart-box">${chartSvg}<div class="prod-tip" id="prodtip" hidden></div></div>
+    <div class="prod-att-list">${rows.map(x=>{
+      const parts=PROD_COLS.filter(([k])=>x.cnt[k]>0).map(([k])=>`<span class="tag">${x.cnt[k]} ${esc(PROD_MET_LBL[k])}</span>`).join("");
+      return `<div class="prod-att-card"><div class="prod-att-head"><b>${esc(x.nome)}</b><span class="tag inf">${x.tot} ${x.tot===1?"tarefa":"tarefas"}</span></div><div class="prod-att-pills">${parts||'<span class="mut">Nenhuma tarefa atribuída neste período.</span>'}</div></div>`;
+    }).join("")}</div>
+  </div>`;
+}
 function home(){
-const tm=add(TODAY,1),w=d=>fd(d)+(d<TODAY?" (atrasada)":d===TODAY?" (hoje)":d===tm?" (amanhã)":"");
-const pre=["prep","ajuste","lavagem","passagem","pronto","externo"],by=(a,b)=>a.localeCompare(b);
-const ret=RENT.filter(r=>pre.includes(r.st)&&r.retirada<=tm).sort((a,b)=>by(a.retirada,b.retirada));
-const dev=RENT.filter(r=>["retirado"].includes(r.st)&&r.devolucao<=tm).sort((a,b)=>by(a.devolucao,b.devolucao));
-const prep=k=>RENT.filter(r=>r.st===k).sort((a,b)=>by(a.retirada,b.retirada));
+const pre=["prep","ajuste","lavagem","passagem","pronto","externo"];
 const retHojeTot=RENT.filter(r=>r.st!=="cancelado"&&r.retirada===TODAY).length,retHojePend=RENT.filter(r=>pre.includes(r.st)&&r.retirada===TODAY).length;
 const devHojeTot=RENT.filter(r=>r.st!=="cancelado"&&r.devolucao===TODAY).length,devHojePend=RENT.filter(r=>r.st!=="cancelado"&&r.st!=="devolvido"&&r.devolucao===TODAY).length;
 const statsH=`<div class="stats h6"><div class="stat"><div class="stat-top"><span class="mut">Retiradas hoje</span><div class="stat-rem"><b>${retHojePend}</b><small>${retHojePend===1?"restante":"restantes"}</small></div></div><div class="vrow"><span class="mut">${retHojeTot} total</span><button class="btn ghost xs" data-scgo="ret">Ver mais</button></div></div><div class="stat"><div class="stat-top"><span class="mut">Devoluções hoje</span><div class="stat-rem"><b>${devHojePend}</b><small>${devHojePend===1?"restante":"restantes"}</small></div></div><div class="vrow"><span class="mut">${devHojeTot} total</span><button class="btn ghost xs" data-scgo="dev">Ver mais</button></div></div>${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Devoluções em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="dev_atraso">Ver mais</button></div></div>`)(RENT.filter(late).length)}${(n=>`<div class="stat ${n?"bad":""}"><div class="stat-top"><span class="mut">Retiradas em atraso</span><b>${n}</b></div><div class="vrow"><span class="mut">${n===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-hdgo="ret_atraso">Ver mais</button></div></div>`)(RENT.filter(lateR).length)}${(l=>`<div class="stat"><div class="stat-top"><span class="mut">A receber</span><b>${brl(sm(l.map(r=>Math.max(0,r.total-r.pago))))}</b></div><div class="vrow"><span class="mut">${l.length} ${l.length===1?"locação":"locações"}</span><button class="btn ghost xs" data-hdgo="areceber">Ver mais</button></div></div>`)(RENT.filter(r=>r.st!=="cancelado"&&r.total-r.pago>.001))}${(S=>`<div class="stat"><div class="stat-top"><span class="mut">Vendas hoje</span><b>${S.n}</b></div><div class="vrow"><span class="mut">${S.n===1?"venda":"vendas"}</span><button class="btn ghost xs" data-svgo>Ver mais</button></div></div>`)(svSum(RENT.filter(r=>r.criada===TODAY)))}</div>`;
-const tabs=[["prep","Locado"],["ajuste","Ajustes"],["lavagem","Lavagem"],["passagem","Passagem"],["pronto","Prontos"],["externo","Manutenção externa"]];
+const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>';
+const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
+const eyeSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const[ws,we]=weekRange(TODAY),basePeriod=RENT.filter(r=>hitHomeProd(r,true)),urgCount=basePeriod.filter(isProdUrg).length,rows=basePeriod.filter(r=>!HM.urgOnly||isProdUrg(r)).sort(sortHomeProd);
+const kCard=r=>{
+  const c=C(r.cid)||{},fin=isFinalizada(r),rInc=incR(r),dInc=incD(r),uOn=isProdUrg(r),f=Math.max(0,r.total-r.pago);
+  const ptMap=r.prodTasks||{},curT=ptMap[r.st]||null,curAtdId=curT?String(curT.atdId||""):"";
+  const doneTags=PROD_COLS.filter(([k])=>k!==r.st&&ptMap[k]&&ptMap[k].atdNome).map(([k,l])=>`<span class="tag">${esc(l)}: <b>${esc(ptMap[k].atdNome.split(" ")[0])}</b>${IS_ADMIN?`<button type="button" class="prod-x" data-ptclr="${r.id}:${k}" title="Excluir responsável desta etapa" aria-label="Excluir responsável de ${esc(l)}">×</button>`:""}</span>`).join("");
+  const ajL=ajTxt(r.aj),disClr=!IS_ADMIN&&!!curAtdId;
+  const urgBtn=(!fin||uOn)?`<button type="button" class="urg-tog${uOn?" on":""}" data-pturg="${r.id}" title="${uOn?"Urgente (clique para desativar)":"Marcar como urgente e subir para o topo"}">${urgIco}<span>${uOn?"Urgente":"+ Urgente"}</span></button>`:"";
+  const retHrTxt=r.retHora?(retUrg(r)?`<b style="color:var(--warn)">${esc(fh(r.retHora))}</b>`:esc(fh(r.retHora))):"";
+  return `<article class="kcard ${fin?"done":(uOn||rInc||dInc||late(r)||lateR(r))?"urg":""}" draggable="true" data-pkdrag="${r.id}">
+    <div class="kcard-top">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${r.id}</b>${urgBtn}${stag(r)}</div>
+      <div style="display:flex;align-items:center;gap:4px"><button type="button" class="xb" data-eye="${r.id}" title="Ver detalhes" aria-label="Ver locação #${r.id}">${eyeSvg}</button>${act(r.id)}</div>
+    </div>
+    ${rInc?'<div class="prod-obs warn">⚠ Retirada incompleta</div>':""}
+    ${dInc?'<div class="prod-obs warn">⚠ Devolução incompleta</div>':""}
+    ${fin?'<div class="prod-obs done">✓ Locação finalizada</div>':""}
+    <div class="kcard-tit">${nmSt(r,C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}">${esc(c.nome||"Cliente removido")}</button>`:esc(c.nome||"Cliente removido"))}</div>
+    <div class="kcard-meta">
+      <div>${itx(r)}</div>
+      <div><b>Ret:</b> ${fd(r.retirada)}${retHrTxt?" "+retHrTxt:""} · <b>Ev:</b> ${fd(r.evento)} · <b>Dev:</b> ${fd(r.devolucao)}</div>
+      ${ajL.length?`<div>✂ ${ajL.join(" · ")}</div>`:""}
+    </div>
+    ${doneTags?`<div class="prod-tags">${doneTags}</div>`:""}
+    <div class="prod-asg">
+      <select data-ptasg="${r.id}" aria-label="Responsável pela etapa">
+        <option value="" ${!curAtdId?"selected":""} ${disClr?"disabled":""}>${curAtdId&&!IS_ADMIN?"Responsável atribuída":"Responsável…"}</option>
+        ${ATD.map(a=>`<option value="${a.id}" ${curAtdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}
+        ${curT&&curT.atdNome&&!ATD.some(a=>a.id===curAtdId)?`<option value="${esc(curAtdId)}" selected>${esc(curT.atdNome)}</option>`:""}
+      </select>
+      ${IS_ADMIN&&curT?`<button type="button" class="btn ghost xs" data-ptclr="${r.id}:${r.st}" title="Excluir responsável desta etapa" style="color:var(--warn)">×</button>`:""}
+    </div>
+    <div class="kcard-foot">
+      ${f>0?`<span class="tag warn">Falta ${brl(f)}</span>`:'<span class="tag ok">Quitado</span>'}
+      <a class="wa sm" target="_blank" rel="noopener" href="${wa(c,wmsg(r))}">WhatsApp</a>
+    </div>
+  </article>`;
+};
+const kbHtml=`<div class="prod-flt">
+  <button type="button" class="btn ${!HM.data&&HM.modo==="week"?"":"ghost"}" data-hm="week">Esta semana</button>
+  <button type="button" class="btn ${!HM.data&&HM.modo==="today"?"":"ghost"}" data-hm="today">Hoje</button>
+  <button type="button" class="btn ${!HM.data&&HM.modo==="all"?"":"ghost"}" data-hm="all">Todas</button>
+  <button type="button" class="btn ${HM.urgOnly?"urg-on":"ghost"}" id="hmurg">${urgIco} Urgentes (${urgCount})</button>
+  <div class="dtbox prod-dt${HM.data?" has-val":""}"><input type="text" id="hmdt" value="${HM.data?esc(fd(HM.data)):""}" placeholder="12/12/2026" maxlength="10" inputmode="numeric" aria-label="Filtrar por data">${HM.data?`<button type="button" class="in-clr on sc-dtclr" id="hmdtclr" aria-label="Limpar data" title="Limpar data">${clrIco}</button>`:""}${calIco}<input type="date" class="dtcal" id="hmdtp" value="${HM.data||""}" aria-label="Escolher data no calendário" tabindex="-1"></div>
+  <div class="in-box srch prod-srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="hmq" type="text" placeholder="Buscar cliente, itens, atendente ou nº" aria-label="Buscar no Kanban" value="${esc(HM.q)}"><button type="button" class="in-clr${HM.q?" on":""}" id="hmqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
+</div>
+<p class="mut" style="margin:0 0 12px">${HM.data?`Filtrando pela data ${fd(HM.data)}`:HM.modo==="today"?`Locações de hoje (${fd(TODAY)})`:HM.modo==="week"?`Prioridade: locações da semana (${fd(ws)} a ${fd(we)}) e pendências em aberto`:"Todas as locações"}${HM.urgOnly?" · <b>Somente urgentes</b>":""} · <b>${rows.length}</b> ${rows.length===1?"locação":"locações"}</p>
+<div class="kanban prod-kanban">${PROD_COLS.map(([k,l])=>{
+  const colRows=rows.filter(r=>r.st===k);
+  return `<section class="kcol prod-kcol" data-pkdrop="${k}"><div class="kcol-h"><b>${esc(l)}</b><span class="tag">${colRows.length}</span></div><div class="kcol-body">${colRows.map(kCard).join("")||'<p class="mut" style="margin:6px 2px">Nenhuma locação.</p>'}</div></section>`;
+}).join("")}</div>`;
+const curTab=(IS_ADMIN&&homeTab==="metrics")?"metrics":"kanban";
 return `<div class="top"><h1>Hoje, ${fd(TODAY)}</h1><button class="btn" data-new>Nova locação</button></div>
-${statsH}<div class="cols"><div class="card"><h2>Retiradas</h2><div class="hs">${ret.map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`)).join("")||'<p class="mut">Nenhuma retirada hoje ou amanhã.</p>'}</div></div>
-<div class="card"><h2>Devoluções</h2><div class="hs">${dev.map(r=>rowH(r,`${itx(r)} · devolve ${w(r.devolucao)}${r.devHora?" às "+fh(r.devHora):""}`)).join("")||'<p class="mut">Nenhuma devolução pendente.</p>'}</div></div></div>
-<div class="card" style="margin-top:16px"><h2 style="margin-bottom:10px">Preparação</h2><div class="tabs">${tabs.map(([k,l])=>`<button data-pt="${k}" class="${k===pt?"on":""}">${l} (${prep(k).length})${prep(k).some(urg)?" ⚠":""}</button>`).join("")}</div>${prep(pt).map(r=>rowH(r,`${itx(r)} · retira ${w(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`+(pt==="ajuste"&&ajTxt(r.aj).length?`<br>✂ ${ajTxt(r.aj).join(" · ")}`:""))).join("")||'<p class="mut">Nada nesta etapa.</p>'}</div>`}
+${statsH}
+<div class="card prod-sec">
+  <div class="prod-head">
+    <h2>Controle de produção</h2>
+    ${IS_ADMIN?`<div class="tabs" role="tablist"><button type="button" data-hometab="kanban" class="${curTab==="kanban"?"on":""}">Produção (Kanban)</button><button type="button" data-hometab="metrics" class="${curTab==="metrics"?"on":""}">Estatísticas de produção</button></div>`:""}
+  </div>
+  ${curTab==="metrics"?homeMetrics():kbHtml}
+</div>`}
 
 function agenda(){
 const {y,m}=cal,fi=new Date(y,m,1).getDay(),dim=new Date(y,m+1,0).getDate();
@@ -1629,6 +1775,7 @@ const cur=view==="ponto"?ponto():view==="pontoadm"?pontoadm():view==="sales"?sal
 const curTabK=view==="new"?`${tab}|${gtab}|${itLinha}|${sz}|${corF}|${q}`:"";
 const itBox=$(".items"),itScr=(itBox&&curTabK&&curTabK===itTabK)?itBox.scrollTop:0;
 itTabK=curTabK;
+const kbBox=$(".prod-kanban"),kbScr=(kbBox&&view==="home"&&homeTab==="kanban")?kbBox.scrollLeft:0;
 const rmBox=$(".rm-body"),rmScr=(rmBox&&rentView&&rentView===rentScrId&&rentTab===rentScrTab)?rmBox.scrollTop:0;
 const ae=document.activeElement,keep=ae&&ae.id,pos=ae&&ae.selectionStart;
 const mi=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -1655,6 +1802,7 @@ const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
 m.innerHTML=cur+(rentView?rentModal():"")+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(itemsView?itemsModal(itemsView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
 rentScrId=rentView;rentScrTab=rentTab;
+if(kbScr){const kb=$(".prod-kanban");if(kb)kb.scrollLeft=kbScr}
 if(rmScr){const rb=$(".rm-body");if(rb)rb.scrollTop=rmScr}
 if(itScr){const b=$(".items");if(b)b.scrollTop=itScr}
 const mn=$(".menu");if(mn&&menu){const h=mn.offsetHeight,w=mn.offsetWidth;let y=menu.y;if(y+h>innerHeight-8)y=menu.t-h-4>=8?menu.t-h-4:Math.max(8,innerHeight-h-8);mn.style.top=y+"px";if(menu.x+w>innerWidth-8)mn.style.left=Math.max(8,innerWidth-w-8)+"px"}
@@ -1750,7 +1898,114 @@ if(rentView){
   });
 }
 document.querySelectorAll("[data-ss]").forEach(x=>x.onchange=()=>{const r=RENT.find(z=>z.id===+x.dataset.ss);setSt(r,x.value)});
-on("[data-pt]",e=>{pt=e.dataset.pt;draw()});
+on("[data-hometab]",e=>{homeTab=e.dataset.hometab;draw()});
+on("[data-hm]",e=>{HM.modo=e.dataset.hm;HM.data="";draw()});
+on("#hmurg",()=>{HM.urgOnly=!HM.urgOnly;draw()});
+on("[data-pturg]",async e=>{
+  const rid=+e.dataset.pturg,r=RENT.find(x=>x.id===rid);if(!r)return;
+  const nextUrg=!isProdUrg(r),nextPT={...(r.prodTasks||{}),_urg:nextUrg};
+  const nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),nextUrg?"Marcada como urgente":"Urgência removida",[nextUrg?"Prioridade urgente ativada no Kanban":"Prioridade urgente desativada"]);
+  try{
+    await API.updateRentalProdTasks(r.id,nextPT,nextEH);
+    r.prodTasks=nextPT;r.editHist=nextEH;
+    draw();
+    show(nextUrg?`Locação #${r.id} marcada como URGENTE e movida para o topo`:`Urgência desativada em #${r.id}`);
+  }catch(err){show(err.message)}
+});
+on("#hmdtclr",()=>{HM.data="";draw()});
+on("#hmqclr",()=>{if(HM.q){HM.q="";draw()}const el=$("#hmq");if(el)el.focus()});
+const hmdt=$("#hmdt");
+if(hmdt){
+  hmdt.oninput=()=>{hmdt.value=maskDT(hmdt.value);const iso=brToIso(hmdt.value);if(iso){HM.data=iso;draw()}else if(hmdt.value===""){HM.data="";draw()}};
+  hmdt.onblur=()=>{if(hmdt.value&&!brToIso(hmdt.value)){show("Data inválida: use o formato dd/mm/aaaa");hmdt.value=HM.data?fd(HM.data):""}};
+}
+const hmdtp=$("#hmdtp");
+if(hmdtp){
+  hmdtp.onclick=()=>{try{hmdtp.showPicker&&hmdtp.showPicker()}catch(_){}};
+  hmdtp.onchange=()=>{HM.data=hmdtp.value||"";draw()};
+}
+const hmq=$("#hmq");if(hmq)hmq.oninput=()=>{HM.q=hmq.value;draw()};
+if(view==="home"&&homeTab==="kanban"){
+  let pDragId=null;
+  document.querySelectorAll("[data-pkdrag]").forEach(c=>{
+    c.ondragstart=e=>{pDragId=+c.dataset.pkdrag;c.classList.add("dragging");e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",String(pDragId))};
+    c.ondragend=()=>{pDragId=null;c.classList.remove("dragging");document.querySelectorAll(".kcol.drag-over").forEach(x=>x.classList.remove("drag-over"))};
+  });
+  document.querySelectorAll("[data-pkdrop]").forEach(col=>{
+    col.ondragover=e=>{e.preventDefault();col.classList.add("drag-over")};
+    col.ondragleave=e=>{if(!col.contains(e.relatedTarget))col.classList.remove("drag-over")};
+    col.ondrop=e=>{
+      e.preventDefault();col.classList.remove("drag-over");
+      const id=pDragId||+e.dataTransfer.getData("text/plain"),stNew=col.dataset.pkdrop,r=RENT.find(z=>z.id===id);
+      if(!r||r.st===stNew)return;
+      setSt(r,stNew);
+    };
+  });
+}
+document.querySelectorAll("[data-ptasg]").forEach(sel=>sel.onchange=async()=>{
+  const rid=+sel.dataset.ptasg,r=RENT.find(x=>x.id===rid);if(!r)return;
+  const aid=sel.value,a=ATD.find(x=>x.id===aid),nextPT={...(r.prodTasks||{})},oldT=nextPT[r.st];
+  if(!aid){
+    if(!IS_ADMIN){sel.value=oldT?String(oldT.atdId||""):"";return show("Apenas a administração pode remover a responsável da tarefa.")}
+    delete nextPT[r.st];
+  }else if(a){
+    nextPT[r.st]={atdId:a.id,atdNome:a.nome,ts:new Date().toISOString(),by:IS_ADMIN?"Administração":"Atendimento"};
+  }else return;
+  const stLbl=(PROD_COLS.find(z=>z[0]===r.st)||["",r.st])[1];
+  const nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),aid?"Responsável atribuída na produção":"Responsável removida da produção",[`${stLbl}: ${aid?a.nome:"Removida"}`]);
+  try{
+    await API.updateRentalProdTasks(r.id,nextPT,nextEH);
+    r.prodTasks=nextPT;r.editHist=nextEH;
+    draw();
+    show(aid?`${a.nome} atribuída em ${stLbl}`:`Responsável removida de ${stLbl}`);
+  }catch(err){sel.value=oldT?String(oldT.atdId||""):"";show(err.message)}
+});
+on("[data-ptclr]",async e=>{
+  if(!IS_ADMIN)return show("Apenas a administração pode excluir a tarefa atribuída.");
+  const[ridS,stKey]=e.dataset.ptclr.split(":"),r=RENT.find(x=>x.id===+ridS);if(!r||!(r.prodTasks&&r.prodTasks[stKey]))return;
+  const nextPT={...(r.prodTasks||{})},oldNome=nextPT[stKey].atdNome||"Responsável";
+  delete nextPT[stKey];
+  const stLbl=(PROD_COLS.find(z=>z[0]===stKey)||["",stKey])[1];
+  const nextEH=addEditLog({...r},"Administração","Responsável removida da produção",[`${stLbl}: ${oldNome} removida`]);
+  try{
+    await API.updateRentalProdTasks(r.id,nextPT,nextEH);
+    r.prodTasks=nextPT;r.editHist=nextEH;
+    draw();
+    show(`Responsável removida de ${stLbl}`);
+  }catch(err){show(err.message)}
+});
+on("[data-hmf]",e=>{HMF.modo=e.dataset.hmf;HMF.data="";draw()});
+on("#hmfdtclr",()=>{HMF.data="";draw()});
+const hmfdt=$("#hmfdt");
+if(hmfdt){
+  hmfdt.oninput=()=>{hmfdt.value=maskDT(hmfdt.value);const iso=brToIso(hmfdt.value);if(iso){HMF.data=iso;draw()}else if(hmfdt.value===""){HMF.data="";draw()}};
+  hmfdt.onblur=()=>{if(hmfdt.value&&!brToIso(hmfdt.value)){show("Data inválida: use o formato dd/mm/aaaa");hmfdt.value=HMF.data?fd(HMF.data):""}};
+}
+const hmfdtp=$("#hmfdtp");
+if(hmfdtp){
+  hmfdtp.onclick=()=>{try{hmfdtp.showPicker&&hmfdtp.showPicker()}catch(_){}};
+  hmfdtp.onchange=()=>{HMF.data=hmfdtp.value||"";draw()};
+}
+if(view==="home"&&IS_ADMIN&&homeTab==="metrics"){
+  const tip=$("#prodtip"),cbox=$(".prod-chart-box");
+  const showTip=(el,ev)=>{
+    if(!tip)return;
+    const tx=el.dataset.tip;if(!tx)return;
+    tip.textContent=tx;tip.hidden=false;
+    const r=tip.getBoundingClientRect(),x=ev?Math.min(ev.clientX+12,innerWidth-r.width-10):Math.max(10,(innerWidth-r.width)/2),y=ev?Math.max(10,ev.clientY-r.height-12):80;
+    tip.style.left=x+"px";tip.style.top=y+"px";
+  };
+  const hideTip=()=>{if(tip)tip.hidden=true;if(cbox){cbox.classList.remove("hl");cbox.querySelectorAll("rect[data-seg].on").forEach(r=>r.classList.remove("on"))}};
+  document.querySelectorAll(".prod-sec [data-tip]").forEach(el=>{
+    el.onmouseenter=ev=>{
+      showTip(el,ev);
+      const k=el.dataset.tone||el.dataset.seg;
+      if(cbox&&k){cbox.classList.add("hl");cbox.querySelectorAll(`rect[data-seg="${k}"]`).forEach(r=>r.classList.add("on"))}
+    };
+    el.onmousemove=ev=>showTip(el,ev);
+    el.onmouseleave=hideTip;
+  });
+}
 document.querySelectorAll(".wa").forEach(a=>a.onclick=e=>{e.stopPropagation();if(a.getAttribute("href")==="#semtel"){e.preventDefault();show("Cliente sem telefone cadastrado")}});
 document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=e=>{e.stopPropagation();openPay(+b.dataset.pay)});
 on("[data-ajm]",e=>{ajView=+e.dataset.ajm;draw()});

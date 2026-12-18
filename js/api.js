@@ -95,6 +95,7 @@
     editHist: Array.isArray(r.edit_hist) ? r.edit_hist : [],
     suitLinks: Array.isArray(r.suit_links) ? r.suit_links : [],
     chk: r.chk && Object.keys(r.chk).length ? r.chk : undefined,
+    prodTasks: (r.prod_tasks && typeof r.prod_tasks === "object" && !Array.isArray(r.prod_tasks)) ? r.prod_tasks : {},
     atend: r.attendant_nome || "",
     atendId: r.attendant_id ? String(r.attendant_id) : "",
     atendTs: r.attended_at || ""
@@ -409,6 +410,11 @@
     async updateRentalChk(id, chk, st, editHist){
       const upd = { chk: chk || {} };
       if(st) upd.st = st;
+      if(editHist) upd.edit_hist = editHist;
+      await must(sb.from("rentals").update(upd).eq("id", Number(id)));
+    },
+    async updateRentalProdTasks(id, prodTasks, editHist){
+      const upd = { prod_tasks: prodTasks || {} };
       if(editHist) upd.edit_hist = editHist;
       await must(sb.from("rentals").update(upd).eq("id", Number(id)));
     },
