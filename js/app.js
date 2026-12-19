@@ -77,7 +77,8 @@ function itemsModal(id){
       return `<div class="sub">${tit}</div><p class="mut" style="margin:0">${semConf}</p>`;
     }
     const valid=c.itens.filter(x=>!x.na),okN=valid.filter(x=>x.ok).length;
-    return `<div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${tit}</span><span class="tag ${okN===valid.length?"ok":"warn"}">${okN}/${valid.length} ${out?"retirados":"devolvidos"}</span></div>
+    const pvTag=(out&&typeof c.provou==="boolean")?(c.provou?'<span class="tag ok">✓ Provou na retirada</span>':'<span class="tag">Não provou na retirada</span>'):"";
+    return `<div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>${tit}</span><div style="display:flex;gap:6px;flex-wrap:wrap">${pvTag}<span class="tag ${okN===valid.length?"ok":"warn"}">${okN}/${valid.length} ${out?"retirados":"devolvidos"}</span></div></div>
     <p class="mut" style="margin:0 0 8px">Conferido em ${fdt(c.ts)}${c.atdNome?` por <b>${esc(c.atdNome)}</b>`:""}${c.upd?` · editada em ${fdt(c.upd)}${c.updBy?` por <b>${esc(c.updBy)}</b>`:""}`:""}</p>
     <div style="border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 12px;background:var(--sf2)">
       ${c.itens.map(x=>`<div class="itl" style="padding:7px 0">
@@ -678,7 +679,7 @@ const retItemsCell=r=>{
   const levados=co.itens.filter(x=>!x.na&&x.ok),faltam=co.itens.filter(x=>!x.na&&!x.ok);
   return `<button type="button" class="itx-btn" data-itview="${r.id}" title="Clique para ver todas as peças e conferência" style="white-space:normal">${levados.map(x=>esc(x.txt)).join(" · ")||"Nenhum item marcado"}</button>${faltam.length?`<div class="mut" style="color:var(--warn)">Não levado: ${faltam.map(x=>esc(x.txt)).join(", ")}</div>`:""}${co.atdNome?`<div class="mut">Conferido por <b>${esc(co.atdNome)}</b>${co.ts?" em "+fdt(co.ts):""}</div>`:""}`;
 };
-const rowRetJa=({data,hora,r})=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td><div class="ctg">${chkTags(r)}</div>${!phs(r,"out")?'<span class="tag inf">Retirado</span>':""}</td><td>${fd(data)}${horaCell("ret",hora,r)}</td><td>#${r.id}</td><td class="td-wrap">${nmSt(r,`<b>${esc(c.nome||"Cliente removido")}</b>`)}<div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${retItemsCell(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
+const rowRetJa=({data,hora,r})=>{const c=C(r.cid)||{},co=r.chk&&r.chk.out,pvTag=(co&&typeof co.provou==="boolean")?(co.provou?'<span class="tag ok">✓ Provou na retirada</span>':'<span class="tag">Não provou</span>'):"";return `<tr class="tr" data-id="${r.id}"><td><div class="ctg">${chkTags(r)}${pvTag}</div>${!phs(r,"out")?'<span class="tag inf">Retirado</span>':""}</td><td>${fd(data)}${horaCell("ret",hora,r)}</td><td>#${r.id}</td><td class="td-wrap">${nmSt(r,`<b>${esc(c.nome||"Cliente removido")}</b>`)}<div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${retItemsCell(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
 const emptyPend=`<tr><td colspan="9" class="mut" style="padding:24px">${retJa.length&&!SCP.st?"Todas as retiradas deste filtro já foram realizadas!":"Nenhuma retirada pendente para este filtro."} ${SCP.data?'<button type="button" class="btn ghost xs" id="scclrdate" style="margin-left:8px">Ver em todas as datas</button>':""}</td></tr>`;
 const emptyStd=`<tr><td colspan="9" class="mut" style="padding:24px">Nenhuma retirada ou devolução programada para este filtro. ${SCP.data?'<button type="button" class="btn ghost xs" id="scclrdate" style="margin-left:8px">Ver em todas as datas</button>':""}</td></tr>`;
 const onlyNao=["aguardando","urgente","atraso_ret","prep","ajuste","lavagem","passagem","pronto","externo","cancelado"].includes(SCP.st);
@@ -753,13 +754,15 @@ ${kpis}
 const PROD_COLS=[["prep","Locado"],["ajuste","Em ajuste"],["lavagem","Em lavagem"],["passagem","Em passagem"],["externo","Manutenção externa"],["pronto","Pronto para retirada"],["retirado","Retirado"],["devolvido","Devolvido"]];
 const PROD_MET_LBL={prep:"locados",ajuste:"ajustados",lavagem:"lavados",passagem:"passados",externo:"manut. externa",pronto:"prontos",retirado:"retiradas",devolvido:"devoluções"};
 const PROD_COL_CLR={prep:"#8a8373",ajuste:"#6b8fd4",lavagem:"#47b0c4",passagem:"#b274d4",externo:"#9a9a9a",pronto:"#27955a",retirado:"#c9a24d",devolvido:"#1e7a49"};
-let homeTab="kanban",HM={modo:"week",data:"",q:"",urgOnly:false},HMF={modo:"week",data:""};
+let homeTab="kanban",HM={modo:"week",data:"",q:"",urgOnly:false,st:""},HMF={modo:"week",data:""};
 const weekRange=ref=>{const dt=new Date((ref||TODAY)+"T12:00:00"),dw=(dt.getDay()+6)%7,s=add(ref||TODAY,-dw),e=add(s,6);return[s,e]};
 const isAutoProdUrg=r=>["prep","ajuste","lavagem","passagem","externo","pronto"].includes(r.st)&&(retUrg(r)||urg(r));
 const isProdUrg=r=>{const m=r.prodTasks&&r.prodTasks._urg;if(m===true)return true;if(m===false)return false;return isAutoProdUrg(r)};
-const hitHomeProd=(r,ignoreUrg)=>{
+const hitHomeSt=(r,k)=>!k||(k==="urgente"?isProdUrg(r):hitRent(r,k));
+const hitHomeProd=(r,ignoreUrg,ignoreSt)=>{
   if(r.st==="cancelado")return false;
   if(!hitLQ(r,HM.q))return false;
+  if(!ignoreSt&&HM.st&&!hitHomeSt(r,HM.st))return false;
   if(!ignoreUrg&&HM.urgOnly&&!isProdUrg(r))return false;
   if(HM.data)return[r.retirada,r.evento,r.devolucao,r.criada].includes(HM.data);
   if(HM.modo==="today")return[r.retirada,r.evento,r.devolucao,r.criada].includes(TODAY);
@@ -850,12 +853,14 @@ const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
 const eyeSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
-const[ws,we]=weekRange(TODAY),basePeriod=RENT.filter(r=>hitHomeProd(r,true)),urgCount=basePeriod.filter(isProdUrg).length,rows=basePeriod.filter(r=>!HM.urgOnly||isProdUrg(r)).sort(sortHomeProd);
+const[ws,we]=weekRange(TODAY),hmStOpts=[...SC_STS.filter(([k])=>k!=="cancelado"),["inc_r","Retirada incompleta"],["inc_d","Devolução incompleta"]];
+const baseNoSt=RENT.filter(r=>hitHomeProd(r,true,true)),basePeriod=HM.st?baseNoSt.filter(r=>hitHomeSt(r,HM.st)):baseNoSt,urgCount=basePeriod.filter(isProdUrg).length,rows=basePeriod.filter(r=>!HM.urgOnly||isProdUrg(r)).sort(sortHomeProd);
+const hmStLbl=HM.st?((hmStOpts.find(x=>x[0]===HM.st)||["",HM.st])[1]):"";
 const kCard=r=>{
   const c=C(r.cid)||{},fin=isFinalizada(r),rInc=incR(r),dInc=incD(r),uOn=isProdUrg(r),f=Math.max(0,r.total-r.pago);
-  const ptMap=r.prodTasks||{},curT=ptMap[r.st]||null,curAtdId=curT?String(curT.atdId||""):"";
-  const doneTags=PROD_COLS.filter(([k])=>k!==r.st&&ptMap[k]&&ptMap[k].atdNome).map(([k,l])=>`<span class="tag">${esc(l)}: <b>${esc(ptMap[k].atdNome.split(" ")[0])}</b>${IS_ADMIN?`<button type="button" class="prod-x" data-ptclr="${r.id}:${k}" title="Excluir responsável desta etapa" aria-label="Excluir responsável de ${esc(l)}">×</button>`:""}</span>`).join("");
-  const ajL=ajTxt(r.aj),disClr=!IS_ADMIN&&!!curAtdId;
+  const ptMap=r.prodTasks||{};
+  const stageTags=PROD_COLS.filter(([k])=>ptMap[k]&&ptMap[k].atdNome).map(([k,l])=>`<span class="tag${k===r.st?" ok":""}">${esc(l)}: <b>${esc(ptMap[k].atdNome.split(" ")[0])}</b>${IS_ADMIN?`<button type="button" class="prod-x" data-ptclr="${r.id}:${k}" title="Excluir responsável desta etapa" aria-label="Excluir responsável de ${esc(l)}">×</button>`:""}</span>`).join("");
+  const ajL=ajTxt(r.aj);
   const urgBtn=(!fin||uOn)?`<button type="button" class="urg-tog${uOn?" on":""}" data-pturg="${r.id}" title="${uOn?"Urgente (clique para desativar)":"Marcar como urgente e subir para o topo"}">${urgIco}<span>${uOn?"Urgente":"+ Urgente"}</span></button>`:"";
   const retHrTxt=r.retHora?(retUrg(r)?`<b style="color:var(--warn)">${esc(fh(r.retHora))}</b>`:esc(fh(r.retHora))):"";
   return `<article class="kcard ${fin?"done":(uOn||rInc||dInc||late(r)||lateR(r))?"urg":""}" draggable="true" data-pkdrag="${r.id}">
@@ -872,15 +877,7 @@ const kCard=r=>{
       <div><b>Ret:</b> ${fd(r.retirada)}${retHrTxt?" "+retHrTxt:""} · <b>Ev:</b> ${fd(r.evento)} · <b>Dev:</b> ${fd(r.devolucao)}</div>
       ${ajL.length?`<div>✂ ${ajL.join(" · ")}</div>`:""}
     </div>
-    ${doneTags?`<div class="prod-tags">${doneTags}</div>`:""}
-    <div class="prod-asg">
-      <select data-ptasg="${r.id}" aria-label="Responsável pela etapa">
-        <option value="" ${!curAtdId?"selected":""} ${disClr?"disabled":""}>${curAtdId&&!IS_ADMIN?"Responsável atribuída":"Responsável…"}</option>
-        ${ATD.map(a=>`<option value="${a.id}" ${curAtdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}
-        ${curT&&curT.atdNome&&!ATD.some(a=>a.id===curAtdId)?`<option value="${esc(curAtdId)}" selected>${esc(curT.atdNome)}</option>`:""}
-      </select>
-      ${IS_ADMIN&&curT?`<button type="button" class="btn ghost xs" data-ptclr="${r.id}:${r.st}" title="Excluir responsável desta etapa" style="color:var(--warn)">×</button>`:""}
-    </div>
+    ${stageTags?`<div class="prod-tags">${stageTags}</div>`:""}
     <div class="kcard-foot">
       ${f>0?`<span class="tag warn">Falta ${brl(f)}</span>`:'<span class="tag ok">Quitado</span>'}
       <a class="wa sm" target="_blank" rel="noopener" href="${wa(c,wmsg(r))}">WhatsApp</a>
@@ -894,8 +891,9 @@ const kbHtml=`<div class="prod-flt">
   <button type="button" class="btn ${HM.urgOnly?"urg-on":"ghost"}" id="hmurg">${urgIco} Urgentes (${urgCount})</button>
   <div class="dtbox prod-dt${HM.data?" has-val":""}"><input type="text" id="hmdt" value="${HM.data?esc(fd(HM.data)):""}" placeholder="12/12/2026" maxlength="10" inputmode="numeric" aria-label="Filtrar por data">${HM.data?`<button type="button" class="in-clr on sc-dtclr" id="hmdtclr" aria-label="Limpar data" title="Limpar data">${clrIco}</button>`:""}${calIco}<input type="date" class="dtcal" id="hmdtp" value="${HM.data||""}" aria-label="Escolher data no calendário" tabindex="-1"></div>
   <div class="in-box srch prod-srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="hmq" type="text" placeholder="Buscar cliente, itens, atendente ou nº" aria-label="Buscar no Kanban" value="${esc(HM.q)}"><button type="button" class="in-clr${HM.q?" on":""}" id="hmqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
+  <select id="hmst" aria-label="Filtrar por status"><option value="" ${!HM.st?"selected":""}>Todos os status (${baseNoSt.length})</option>${hmStOpts.map(([k,l])=>`<option value="${k}" ${HM.st===k?"selected":""}>${esc(l)} (${baseNoSt.filter(r=>hitHomeSt(r,k)).length})</option>`).join("")}</select>
 </div>
-<p class="mut" style="margin:0 0 12px">${HM.data?`Filtrando pela data ${fd(HM.data)}`:HM.modo==="today"?`Locações de hoje (${fd(TODAY)})`:HM.modo==="week"?`Prioridade: locações da semana (${fd(ws)} a ${fd(we)}) e pendências em aberto`:"Todas as locações"}${HM.urgOnly?" · <b>Somente urgentes</b>":""} · <b>${rows.length}</b> ${rows.length===1?"locação":"locações"}</p>
+<p class="mut" style="margin:0 0 12px">${HM.data?`Filtrando pela data ${fd(HM.data)}`:HM.modo==="today"?`Locações de hoje (${fd(TODAY)})`:HM.modo==="week"?`Prioridade: locações da semana (${fd(ws)} a ${fd(we)}) e pendências em aberto`:"Todas as locações"}${hmStLbl?` · Status: <b>${esc(hmStLbl)}</b>`:""}${HM.urgOnly?" · <b>Somente urgentes</b>":""} · <b>${rows.length}</b> ${rows.length===1?"locação":"locações"}</p>
 <div class="kanban prod-kanban">${PROD_COLS.map(([k,l])=>{
   const colRows=rows.filter(r=>r.st===k);
   return `<section class="kcol prod-kcol" data-pkdrop="${k}"><div class="kcol-h"><b>${esc(l)}</b><span class="tag">${colRows.length}</span></div><div class="kcol-body">${colRows.map(kCard).join("")||'<p class="mut" style="margin:6px 2px">Nenhuma locação.</p>'}</div></section>`;
@@ -1692,7 +1690,7 @@ function exportTblCSV(k){const d=getTbl(k);
 const cel=v=>{v=v==null?"":String(v);if(/^[=+@]/.test(v)||/^-[^0-9]/.test(v))v="'"+v;return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
 dlf(d.file+"-"+TODAY+".csv","\uFEFF"+[d.head,...d.body].map(l=>l.map(cel).join(";")).join("\r\n"),"text/csv;charset=utf-8");show("Planilha baixada")}
 
-const REQ_ALERT_MS=600000,SYNC_MS=300000;
+const REQ_ALERT_MS=600000,SYNC_MS=30000;
 let NOTIFS=[],notifModalOpen=false,notifFilter="all",notifTab="acts",lastReqAlertAt=0,reqAlertPending=false;
 let lastSyncAt=0,syncing=false,refreshPending=false,lastUserAct=Date.now(),bgDraw=false;
 ["pointerdown","keydown","input","change"].forEach(ev=>document.addEventListener(ev,()=>{lastUserAct=Date.now()},{passive:true}));
@@ -1746,9 +1744,9 @@ async function openNotifs(tab){
   }catch(_){}
 }
 function notifModal(){
-  const NT={retirada:["Retirada","k-r"],devolucao:["Devolução","k-d"],locacao:["Nova locação","k-e"],edicao:["Edição","k-a"],status:["Status","k-p"],pagamento:["Pagamento","k-e"],estoque:["Estoque","k-a"],solicitacao:["Solicitação / Aviso","k-l"]};
-  const flts=[["all","Todas"],["rd","Retiradas / Devoluções"],["loc","Locações"],["est","Estoque"],["req","Solicitações e avisos"]];
-  const hit=(n,f)=>f==="all"||(f==="rd"?["retirada","devolucao"].includes(n.tipo):f==="loc"?["locacao","edicao","status","pagamento"].includes(n.tipo):f==="est"?n.tipo==="estoque":n.tipo==="solicitacao");
+  const NT={producao:["Produção","k-p"],retirada:["Retirada","k-r"],devolucao:["Devolução","k-d"],locacao:["Nova locação","k-e"],edicao:["Edição","k-a"],status:["Status","k-p"],pagamento:["Pagamento","k-e"],estoque:["Estoque","k-a"],solicitacao:["Solicitação / Aviso","k-l"]};
+  const flts=[["all","Todas"],["prod","Produção"],["rd","Retiradas / Devoluções"],["loc","Locações"],["est","Estoque"],["req","Solicitações e avisos"]];
+  const hit=(n,f)=>f==="all"||(f==="prod"?["producao","status","retirada","devolucao"].includes(n.tipo):f==="rd"?["retirada","devolucao"].includes(n.tipo):f==="loc"?["locacao","edicao","status","pagamento"].includes(n.tipo):f==="est"?n.tipo==="estoque":n.tipo==="solicitacao");
   const rows=NOTIFS.filter(n=>hit(n,notifFilter));
   const openReqs=reqOpenList(),urgN=openReqs.filter(x=>x.urgente).length,solN=openReqs.filter(x=>(x.kind||"solicitacao")!=="aviso").length,avN=openReqs.filter(x=>x.kind==="aviso").length;
   const isOpenTab=notifTab==="open";
@@ -1908,6 +1906,7 @@ on("[data-pturg]",async e=>{
   try{
     await API.updateRentalProdTasks(r.id,nextPT,nextEH);
     r.prodTasks=nextPT;r.editHist=nextEH;
+    await addNotif({tipo:"producao",titulo:`${nextUrg?"Urgência ativada na produção":"Urgência removida na produção"} · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${(PROD_COLS.find(z=>z[0]===r.st)||["",r.st])[1]}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});
     draw();
     show(nextUrg?`Locação #${r.id} marcada como URGENTE e movida para o topo`:`Urgência desativada em #${r.id}`);
   }catch(err){show(err.message)}
@@ -1925,6 +1924,7 @@ if(hmdtp){
   hmdtp.onchange=()=>{HM.data=hmdtp.value||"";draw()};
 }
 const hmq=$("#hmq");if(hmq)hmq.oninput=()=>{HM.q=hmq.value;draw()};
+const hmst=$("#hmst");if(hmst)hmst.onchange=()=>{HM.st=hmst.value;draw()};
 if(view==="home"&&homeTab==="kanban"){
   let pDragId=null;
   document.querySelectorAll("[data-pkdrag]").forEach(c=>{
@@ -1942,24 +1942,31 @@ if(view==="home"&&homeTab==="kanban"){
     };
   });
 }
+on("[data-pted]",e=>{ptEditingId=+e.dataset.pted;draw()});
+on("[data-ptedcan]",()=>{ptEditingId=null;draw()});
 document.querySelectorAll("[data-ptasg]").forEach(sel=>sel.onchange=async()=>{
   const rid=+sel.dataset.ptasg,r=RENT.find(x=>x.id===rid);if(!r)return;
-  const aid=sel.value,a=ATD.find(x=>x.id===aid),nextPT={...(r.prodTasks||{})},oldT=nextPT[r.st];
-  if(!aid){
-    if(!IS_ADMIN){sel.value=oldT?String(oldT.atdId||""):"";return show("Apenas a administração pode remover a responsável da tarefa.")}
-    delete nextPT[r.st];
-  }else if(a){
-    nextPT[r.st]={atdId:a.id,atdNome:a.nome,ts:new Date().toISOString(),by:IS_ADMIN?"Administração":"Atendimento"};
-  }else return;
+  const aid=sel.value,a=ATD.find(x=>x.id===aid);
+  if(!aid||!a)return;
+  const oldT=(r.prodTasks||{})[r.st];
   const stLbl=(PROD_COLS.find(z=>z[0]===r.st)||["",r.st])[1];
-  const nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),aid?"Responsável atribuída na produção":"Responsável removida da produção",[`${stLbl}: ${aid?a.nome:"Removida"}`]);
+  const pin=await askPin({
+    title:"PIN de "+a.nome,
+    sub:`Confirme seu PIN de 4 números para assumir "${stLbl}" na locação #${r.id}.`,
+    check:v=>API.verifyAttendantPin(a.id,v)
+  });
+  if(!pin){sel.value="";ptEditingId=null;return draw()}
+  const nextPT={...(r.prodTasks||{})};
+  nextPT[r.st]={atdId:a.id,atdNome:a.nome,ts:new Date().toISOString(),by:a.nome};
+  const mud=oldT&&oldT.atdNome?[`${stLbl}: ${oldT.atdNome} → ${a.nome}`]:[`${stLbl}: ${a.nome}`];
+  ;const nextEH=addEditLog({...r},a.nome,oldT?"Responsável alterada na produção":"Responsável atribuída na produção",mud);
   try{
     await API.updateRentalProdTasks(r.id,nextPT,nextEH);
-    r.prodTasks=nextPT;r.editHist=nextEH;
+    r.prodTasks=nextPT;r.editHist=nextEH;ptEditingId=null;
     draw();
-    show(aid?`${a.nome} atribuída em ${stLbl}`:`Responsável removida de ${stLbl}`);
-  }catch(err){sel.value=oldT?String(oldT.atdId||""):"";show(err.message)}
-});
+    show(oldT?`Responsável alterada para ${a.nome} em ${stLbl}`:`${a.nome} assumiu ${stLbl}`);
+  }catch(err){sel.value="";ptEditingId=null;draw();show(err.message)}
+})
 on("[data-ptclr]",async e=>{
   if(!IS_ADMIN)return show("Apenas a administração pode excluir a tarefa atribuída.");
   const[ridS,stKey]=e.dataset.ptclr.split(":"),r=RENT.find(x=>x.id===+ridS);if(!r||!(r.prodTasks&&r.prodTasks[stKey]))return;
@@ -1970,6 +1977,7 @@ on("[data-ptclr]",async e=>{
   try{
     await API.updateRentalProdTasks(r.id,nextPT,nextEH);
     r.prodTasks=nextPT;r.editHist=nextEH;
+    await addNotif({tipo:"producao",titulo:`Responsável removida da produção · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${stLbl} (${oldNome})`,autor:"Administração",refId:r.id});
     draw();
     show(`Responsável removida de ${stLbl}`);
   }catch(err){show(err.message)}
@@ -2702,7 +2710,7 @@ if(notifModalOpen){
     const n=NOTIFS.find(x=>x.id===+e.dataset.nf);
     notifModalOpen=false;
     if(!n)return draw();
-    if(["locacao","edicao","retirada","devolucao","status","pagamento"].includes(n.tipo)){
+    if(["locacao","edicao","retirada","devolucao","status","pagamento","producao"].includes(n.tipo)){
       const r=n.refId?RENT.find(x=>x.id===n.refId):null;
       if(!r){go("list");return show("Esta locação não foi encontrada (pode ter sido excluída).")}
       const cli=C(r.cid);
@@ -2832,29 +2840,51 @@ const chkChips=r=>["out","in"].filter(k=>r.chk&&r.chk[k]).map(k=>{const c=r.chk[
 it.forEach(x=>{if(!x.ok)nt.push((k==="out"?"Não levou: ":"Não devolveu: ")+x.txt);else if(x.extra)nt.push("Extra: "+x.txt);else if(x.txt!==x.orig)nt.push(x.orig+" → "+x.txt)});
 return `<div class="chkc"><span class="tag ${ok===it.length?"ok":"warn"}">${k==="out"?"Retirada":"Devolução"} ${ok===it.length?"completa":"incompleta"} · ${ok}/${it.length}</span> <span class="mut">${fdt(c.ts)}</span>${nt.map(t=>` <span class="tag">${esc(t)}</span>`).join("")}</div>`}).join("");
 function askAtdConfirm(title,sub){return new Promise(res=>{
-  if(!ATD.length)return res({atdId:"",atdNome:IS_ADMIN?"Administração":"Atendimento"});
+  if(!ATD.length&&!IS_ADMIN)return res({atdId:"",atdNome:"Atendimento"});
   const ov=document.createElement("div");ov.className="ov";
-  ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:min(400px,100%)"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"")}</p><label for="akad">Atendente responsável *</label><select id="akad" style="margin-bottom:12px"><option value="">Selecione seu nome…</option>${ATD.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("")}</select><label for="akpn">PIN da atendente *</label><input id="akpn" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"><p class="err" id="akerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="akno">Cancelar</button><button class="btn" id="akok">Confirmar</button></div></div>`;
+  ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:min(410px,100%)"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"")}</p><label for="akad">Responsável *</label><select id="akad" style="margin-bottom:12px"><option value="">Selecione quem assumirá…</option>${ATD.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("")}${IS_ADMIN?'<option value="__adm__">Administração (PIN admin)</option>':""}</select><label id="akpnl" for="akpn">PIN *</label><input id="akpn" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"><p class="err" id="akerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="akno" type="button">Cancelar</button><button class="btn" id="akok" type="button">Confirmar</button></div></div>`;
   document.body.appendChild(ov);
-  const sa=ov.querySelector("#akad"),sp=ov.querySelector("#akpn"),er=ov.querySelector("#akerr"),okb=ov.querySelector("#akok");
+  const sa=ov.querySelector("#akad"),sp=ov.querySelector("#akpn"),pl=ov.querySelector("#akpnl"),er=ov.querySelector("#akerr"),okb=ov.querySelector("#akok"),nob=ov.querySelector("#akno");
+  let busy=false;
+  const syncLbl=()=>{const adm=sa.value==="__adm__";pl.textContent=adm?"PIN administração *":"PIN da atendente *";sp.maxLength=adm?6:4;er.textContent=""};
+  sa.onchange=()=>{syncLbl();if(sa.value)sp.focus()};
   sa.focus();
-  const end=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")end(null)};
-  document.addEventListener("keydown",kd);
-  sp.oninput=()=>{sp.value=sp.value.replace(/\D/g,"")};
-  ov.querySelector("#akno").onclick=()=>end(null);
-  okb.onclick=async()=>{
-    const a=ATD.find(x=>x.id===sa.value),p=sp.value.trim();
+  const end=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)};
+  const submit=async()=>{
+    if(busy)return;
+    const isAdm=sa.value==="__adm__",p=sp.value.trim();
+    if(!sa.value){er.textContent="Selecione a responsável.";sa.focus();return}
+    if(isAdm&&IS_ADMIN){
+      if(!/^\d{4,6}$/.test(p)){er.textContent="Informe o PIN da administração (4 a 6 números).";sp.focus();return}
+      busy=true;okb.disabled=true;nob.disabled=true;okb.textContent="Verificando…";er.textContent="";
+      try{
+        const ok=await API.verifyAdminPin(p);
+        if(!ok){er.textContent="PIN administração incorreto.";sp.value="";sp.focus();return}
+        return end({atdId:"",atdNome:"Administração"});
+      }catch(e){er.textContent=e.message||"Erro ao verificar PIN.";return}
+      finally{if(ov.isConnected){busy=false;okb.disabled=false;nob.disabled=false;okb.textContent="Confirmar"}}
+    }
+    const a=ATD.find(x=>x.id===sa.value);
     if(!a){er.textContent="Selecione a atendente responsável.";sa.focus();return}
-    if(!/^\d{4}$/.test(p)){er.textContent="Informe o PIN de 4 números.";sp.focus();return}
-    okb.disabled=true;okb.textContent="Verificando…";
-    try{const ok=await API.verifyAttendantPin(a.id,p);if(!ok){er.textContent="PIN incorreto.";sp.value="";sp.focus();okb.disabled=false;okb.textContent="Confirmar";return}end({atdId:a.id,atdNome:a.nome})}
-    catch(e){er.textContent=e.message||"Erro ao verificar PIN.";okb.disabled=false;okb.textContent="Confirmar"}
+    if(!/^\d{4}$/.test(p)){er.textContent="Informe o PIN de 4 números da atendente.";sp.focus();return}
+    busy=true;okb.disabled=true;nob.disabled=true;okb.textContent="Verificando…";er.textContent="";
+    try{
+      const ok=await API.verifyAttendantPin(a.id,p);
+      if(!ok){er.textContent="PIN incorreto.";sp.value="";sp.focus();return}
+      return end({atdId:a.id,atdNome:a.nome});
+    }catch(e){er.textContent=e.message||"Erro ao verificar PIN.";return}
+    finally{if(ov.isConnected){busy=false;okb.disabled=false;nob.disabled=false;okb.textContent="Confirmar"}}
   };
+  const kd=e=>{if(e.key==="Escape"&&!busy){e.stopPropagation();end(null)}if(e.key==="Enter"&&!busy&&document.activeElement===sp){e.preventDefault();submit()}};
+  document.addEventListener("keydown",kd);
+  sp.oninput=()=>{sp.value=sp.value.replace(/\D/g,"");er.textContent=""};
+  nob.onclick=()=>{if(!busy)end(null)};
+  okb.onclick=submit;
 })}
-function askChk({title,sub,items,label,verb}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0,atdId=IS_ADMIN?"__adm__":"",pin="",err="";
+function askChk({title,sub,items,label,verb,askProva,provouInit}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0,atdId=IS_ADMIN?"__adm__":"",pin="",err="",provou=!!provouInit;
 const done=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")done(null)};document.addEventListener("keydown",kd);
 const sum=()=>{const it=L.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,el=ov.querySelector("#csum");el.innerHTML=`<b>${ok} de ${it.length}</b> itens marcados`+(ok<it.length?` · ${it.length-ok} ficará como pendente (${verb})`:"");el.className=ok<it.length?"err":"mut"};
-const draw2=()=>{const isAdm=atdId==="__adm__";ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button><p id="csum"></p>
+const draw2=()=>{const isAdm=atdId==="__adm__";ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button>${askProva?`<label class="ck-prova${provou?" on":""}" for="ckprova"><input type="checkbox" id="ckprova" ${provou?"checked":""}><span><b>Cliente experimentou as peças antes de retirar</b><small class="mut">Marque se o cliente vestiu o traje na loja antes de levar</small></span></label>`:""}<p id="csum"></p>
 ${(ATD.length||IS_ADMIN)?`<div class="ck-atd"><div><label for="ckatd">Responsável *</label><select id="ckatd">${IS_ADMIN?`<option value="__adm__" ${isAdm?"selected":""}>Administração (PIN admin)</option>`:`<option value="">Selecione seu nome…</option>`}${ATD.map(a=>`<option value="${a.id}" ${atdId===a.id?"selected":""}>${esc(a.nome)}</option>`).join("")}</select></div><div><label for="ckpin">${isAdm?"PIN administração *":"PIN da atendente *"}</label><input id="ckpin" type="password" inputmode="numeric" maxlength="${isAdm?6:4}" value="${esc(pin)}" placeholder="••••" autocomplete="off"></div></div>`:'<p class="mut" style="margin:10px 0 0">Nenhuma atendente cadastrada em Configurações.</p>'}
 <p class="err" id="ckerr" role="alert">${esc(err)}</p>
 <div class="pinbt"><button class="btn ghost" id="cno">Cancelar</button><button class="btn" id="cok">${label}</button></div></div>`;
@@ -2863,6 +2893,7 @@ ov.querySelectorAll("[data-ct]").forEach(b=>b.onchange=()=>{L[+b.dataset.ct].txt
 ov.querySelectorAll("[data-cx]").forEach(b=>b.onclick=()=>{L.splice(+b.dataset.cx,1);draw2()});
 ov.querySelector("#cadd").onclick=()=>{L.push({k:"x"+Date.now()+xn++,txt:"",orig:"",ok:true,extra:true});draw2();const t=ov.querySelectorAll(".ckt");t[t.length-1].focus()};
 ov.querySelector("#call").onclick=()=>{L.forEach(x=>{if(!x.na)x.ok=true});draw2()};
+const pv=ov.querySelector("#ckprova");if(pv)pv.onchange=()=>{provou=pv.checked;const lb=pv.closest(".ck-prova");if(lb)lb.classList.toggle("on",provou)};
 const sa=ov.querySelector("#ckatd"),sp=ov.querySelector("#ckpin"),er=ov.querySelector("#ckerr");
 if(sa)sa.onchange=()=>{atdId=sa.value;pin="";err="";draw2()};
 if(sp)sp.oninput=()=>{sp.value=sp.value.replace(/\D/g,"");pin=sp.value;err="";if(er)er.textContent=""};
@@ -2882,12 +2913,12 @@ ov.querySelector("#cok").onclick=async()=>{
     try{const ok=await API.verifyAttendantPin(a.id,pin);if(!ok){err="PIN da atendente incorreto.";er.textContent=err;pin="";if(sp){sp.value="";sp.focus()}btn.disabled=false;btn.textContent=label;return}aNome=a.nome;realAtdId=a.id}
     catch(e){err=e.message||"Erro ao verificar PIN.";er.textContent=err;btn.disabled=false;btn.textContent=label;return}
   }
-  done({items:L.filter(x=>!(x.extra&&!x.txt.trim())).map(x=>({k:x.k,txt:x.txt.trim()||x.orig,orig:x.orig,ok:!!x.ok&&!x.na,na:!!x.na,extra:!!x.extra})),atdId:realAtdId,atdNome:aNome});
+  done({items:L.filter(x=>!(x.extra&&!x.txt.trim())).map(x=>({k:x.k,txt:x.txt.trim()||x.orig,orig:x.orig,ok:!!x.ok&&!x.na,na:!!x.na,extra:!!x.extra})),atdId:realAtdId,atdNome:aNome,...(askProva?{provou:!!provou}:{})});
 };sum()};
 document.body.appendChild(ov);draw2()})}
-async function openChk(r,kind,k){const out=kind==="out",res=await askChk({title:(out?"Conferência de retirada":"Conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+(out?"Marque o que o cliente está levando. Se trocou tamanho ou cor, edite a descrição.":"Marque o que o cliente está devolvendo. Edite se algo voltou diferente."),items:chkBase(r,kind),label:out?"Confirmar retirada":"Confirmar devolução",verb:out?"não levado":"não devolvido"});
-if(!res)return;const it=res.items,next=JSON.parse(JSON.stringify(r.chk||{}));next[kind]={ts:new Date().toISOString(),itens:it,atdId:res.atdId,atdNome:res.atdNome};const t=it.filter(x=>!x.na),ok=t.filter(x=>x.ok).length,nextEH=addEditLog({...r},res.atdNome,out?"Conferência de retirada":"Conferência de devolução",[`${ok}/${t.length} itens conferidos`]);
-try{await API.updateRentalChk(r.id,next,k,nextEH);r.chk=next;r.st=k;r.editHist=nextEH;
+async function openChk(r,kind,k){const out=kind==="out",res=await askChk({title:(out?"Conferência de retirada":"Conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+(out?"Marque o que o cliente está levando. Se trocou tamanho ou cor, edite a descrição.":"Marque o que o cliente está devolvendo. Edite se algo voltou diferente."),items:chkBase(r,kind),label:out?"Confirmar retirada":"Confirmar devolução",verb:out?"não levado":"não devolvido",askProva:out,provouInit:false});
+if(!res)return;const it=res.items,next=JSON.parse(JSON.stringify(r.chk||{}));next[kind]={ts:new Date().toISOString(),itens:it,atdId:res.atdId,atdNome:res.atdNome,...(out?{provou:!!res.provou}:{})};const nextPT={...(r.prodTasks||{})};if(res.atdId)nextPT[k]={atdId:res.atdId,atdNome:res.atdNome,ts:new Date().toISOString(),by:res.atdNome};const t=it.filter(x=>!x.na),ok=t.filter(x=>x.ok).length,mud=[`${ok}/${t.length} itens conferidos`];if(out)mud.push(res.provou?"Prova antes de retirar: Sim":"Prova antes de retirar: Não");const nextEH=addEditLog({...r},res.atdNome,out?"Conferência de retirada":"Conferência de devolução",mud);
+try{await API.updateRentalChk(r.id,next,k,nextEH,nextPT);r.chk=next;r.st=k;r.prodTasks=nextPT;r.editHist=nextEH;
 await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} ${ok===t.length?"confirmada":"parcial"} · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${t.length} itens`,autor:res.atdNome,refId:r.id});
 if(!out)postModal={kind:"devolucao",id:r.id,ok,total:t.length};draw();show((out?"Retirada":"Devolução")+" confirmada: "+ok+"/"+t.length+" itens")}catch(e){show(e.message)}}
 const phs=(r,k)=>{const c=r.chk&&r.chk[k];if(!c)return null;const it=c.itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length;return{c,it,ok,inc:ok<it.length}};
@@ -2895,17 +2926,17 @@ const incR=r=>{if(r.st==="cancelado")return false;const p=phs(r,"out");return !!
 const chkTags=r=>["out","in"].map(k=>{const p=phs(r,k);if(!p)return"";const lb=k==="out"?"Retirada":"Devolução";return `<span class="tag ${p.inc?"warn":"ok"}" title="${lb} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}">${k==="out"?"Ret.":"Dev."} ${p.ok}/${p.it.length}${p.inc?" ⚠":""}</span>`}).join("")||'<span class="mut">—</span>';
 const chkPanel=r=>{const hasIn=r.st==="devolvido"||!!phs(r,"in"),hasOut=hasIn||r.st==="retirado"||!!phs(r,"out");const ph=k=>{const lab=k==="out"?"Retirada":"Devolução",p=phs(r,k),doneK=k==="out"?hasOut:hasIn,canRev=k==="in"?hasIn:(hasOut&&!hasIn);
 if(!p)return `<div class="ckp"><div class="ckh"><b>${lab}</b><span class="tag">${doneK?"sem conferência":"aguardando"}</span></div>${doneK?`<div class="cka"><button class="btn ghost xs" data-chkedit="${r.id}:${k}">Editar ${k==="out"?"retirada":"devolução"}</button>${canRev?`<button class="btn ghost xs" data-chkrev="${r.id}:${k}" style="color:var(--warn)">Reverter ${k==="out"?"retirada":"devolução"}</button>`:""}</div>`:""}</div>`;
-const c=p.c;return `<div class="ckp ${p.inc?"inc":""}"><div class="ckh"><b>${lab}</b><span class="tag ${p.inc?"warn":"ok"}">${lab} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span></div><div class="mut" style="font-size:12px">${fdt(c.ts)}${c.atdNome?` · Por <b>${esc(c.atdNome)}</b>`:""}${c.upd?" · editada em "+fdt(c.upd)+(c.updBy?" por <b>"+esc(c.updBy)+"</b>":""):""}</div>
+const c=p.c,pvTag=(k==="out"&&typeof c.provou==="boolean")?(c.provou?'<span class="tag ok">✓ Provou na retirada</span>':'<span class="tag">Não provou na retirada</span>'):"";return `<div class="ckp ${p.inc?"inc":""}"><div class="ckh"><b>${lab}</b><span class="tag ${p.inc?"warn":"ok"}">${lab} ${p.inc?"incompleta":"completa"} · ${p.ok}/${p.it.length}</span></div>${pvTag?`<div style="margin:4px 0">${pvTag}</div>`:""}<div class="mut" style="font-size:12px">${fdt(c.ts)}${c.atdNome?` · Por <b>${esc(c.atdNome)}</b>`:""}${c.upd?" · editada em "+fdt(c.upd)+(c.updBy?" por <b>"+esc(c.updBy)+"</b>":""):""}</div>
 <ul class="cki">${c.itens.map(x=>`<li class="${x.na?"na":x.ok?"y":"n"}"><span class="ico">${x.na?"–":x.ok?"✓":"✗"}</span><span>${esc(x.txt)}${x.extra?' <span class="tag inf">extra</span>':!x.na&&x.ok&&x.txt!==x.orig?' <span class="tag warn">alterado</span>':""}${x.na?' <span class="mut">(não retirado)</span>':!x.na&&!x.ok?` <span class="mut">(${k==="out"?"ainda não retirado":"ainda não devolvido"})</span>`:""}</span></li>`).join("")}</ul>
 <div class="cka">${p.inc?`<button class="btn xs" data-chkall="${r.id}:${k}">${k==="out"?"Retirou o restante":"Devolveu o restante"}</button>`:""}<button class="btn ghost xs" data-chkedit="${r.id}:${k}">${k==="out"?"Editar retirada":"Editar devolução"}</button>${canRev?`<button class="btn ghost xs" data-chkrev="${r.id}:${k}" style="color:var(--warn)">${k==="out"?"Reverter retirada":"Reverter devolução"}</button>`:""}</div></div>`};
 return `<div class="itl chkw"><b>Conferência</b><div class="ckg">${ph("out")}${ph("in")}</div></div>`};
 const chkCascObj=chk=>{if(!(chk&&chk.out&&chk.in))return;chk.in.itens.forEach(x=>{const o=chk.out.itens.find(z=>z.k===x.k);if(o){if(o.ok&&x.na){x.na=false;x.ok=false}else if(!o.ok&&!x.na){x.na=true;x.ok=false}}})};
 async function chkMore(r,k){const out=k==="out",c=r.chk&&r.chk[k],items=c?c.itens.map(x=>({...x})):chkBase(r,k);
-const res=await askChk({title:(out?"Editar conferência de retirada":"Editar conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+"Marque, desmarque ou edite os itens desta "+(out?"retirada":"devolução")+".",items,label:"Salvar alterações",verb:out?"não levado":"não devolvido"});if(!res)return;
+const res=await askChk({title:(out?"Editar conferência de retirada":"Editar conferência de devolução")+" · #"+r.id,sub:(C(r.cid)?C(r.cid).nome+" · ":"")+"Marque, desmarque ou edite os itens desta "+(out?"retirada":"devolução")+".",items,label:"Salvar alterações",verb:out?"não levado":"não devolvido",askProva:out,provouInit:!!(c&&c.provou)});if(!res)return;
 const next=JSON.parse(JSON.stringify(r.chk||{}));
-next[k]={ts:c&&c.ts?c.ts:new Date().toISOString(),atdId:c&&c.atdId?c.atdId:res.atdId,atdNome:c&&c.atdNome?c.atdNome:res.atdNome,itens:res.items,upd:new Date().toISOString(),updBy:res.atdNome};
+next[k]={ts:c&&c.ts?c.ts:new Date().toISOString(),atdId:c&&c.atdId?c.atdId:res.atdId,atdNome:c&&c.atdNome?c.atdNome:res.atdNome,itens:res.items,upd:new Date().toISOString(),updBy:res.atdNome,...(out?{provou:!!res.provou}:{})};
 if(out)chkCascObj(next);
-const it=next[k].itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,nextEH=addEditLog({...r},res.atdNome,(out?"Retirada":"Devolução")+" editada",[`${ok}/${it.length} itens conferidos`]);
+const it=next[k].itens.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,mud=[`${ok}/${it.length} itens conferidos`];if(out)mud.push(res.provou?"Prova antes de retirar: Sim":"Prova antes de retirar: Não");const nextEH=addEditLog({...r},res.atdNome,(out?"Retirada":"Devolução")+" editada",mud);
 try{await API.updateRentalChk(r.id,next,null,nextEH);r.chk=next;r.editHist=nextEH;
 await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} editada · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${it.length} itens`,autor:res.atdNome,refId:r.id});
 if(!out&&ok===it.length)postModal={kind:"devolucao",id:r.id,ok,total:it.length};draw();show("Conferência de "+(out?"retirada":"devolução")+" atualizada")}catch(e){show(e.message)}}
@@ -2956,7 +2987,15 @@ try{await API.updateRentalChk(r.id,next,res.stNew,nextEH);
 r.chk=Object.keys(next).length?next:undefined;r.st=res.stNew;r.editHist=nextEH;
 await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} revertida · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${oldLbl} → ${newLbl}`,autor:res.by,refId:r.id});
 draw();show((out?"Retirada":"Devolução")+" revertida: "+newLbl)}catch(e){show(e.message)}}
-async function setSt(r,k){if(k===r.st){draw();return}if(k==="cancelado"){draw();openCancelModal(r.id);return}const pre=["prep","ajuste","lavagem","passagem","pronto","externo"];if(r.st==="devolvido"&&pre.includes(k)){draw();return show("Reverta a devolução primeiro antes de voltar para antes da retirada.")}if(r.st==="devolvido"&&k==="retirado"){draw();return revertChk(r,"in","retirado")}if(r.st==="retirado"&&pre.includes(k)){draw();return revertChk(r,"out",k)}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}const oldLbl=(ST.find(z=>z[0]===r.st)||["","Cancelado"])[1],newLbl=(ST.find(z=>z[0]===k)||["",k])[1],nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),"Alteração de status",[`${oldLbl} → ${newLbl}`]);try{await API.updateRentalStatus(r.id,k,nextEH);r.st=k;r.editHist=nextEH;await addNotif({tipo:"status",titulo:`Status alterado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} → ${newLbl}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});show("Status: "+newLbl)}catch(e){draw();show(e.message)}}
+async function setSt(r,k){if(k===r.st){draw();return}if(k==="cancelado"){draw();openCancelModal(r.id);return}const pre=["prep","ajuste","lavagem","passagem","pronto","externo"];if(r.st==="devolvido"&&pre.includes(k)){draw();return show("Reverta a devolução primeiro antes de voltar para antes da retirada.")}if(r.st==="devolvido"&&k==="retirado"){draw();return revertChk(r,"in","retirado")}if(r.st==="retirado"&&pre.includes(k)){draw();return revertChk(r,"out",k)}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}
+const oldLbl=(ST.find(z=>z[0]===r.st)||["","Cancelado"])[1],newLbl=(ST.find(z=>z[0]===k)||["",k])[1];
+const oldIdx=PROD_COLS.findIndex(z=>z[0]===r.st),newIdx=PROD_COLS.findIndex(z=>z[0]===k),backMove=oldIdx>=0&&newIdx>=0&&newIdx<oldIdx;
+const atd=await askAtdConfirm((backMove?"Voltar para ":"Mover para ")+`"${newLbl}" · #${r.id}`,`${(C(r.cid)||{}).nome||"Cliente"} · ${oldLbl} → ${newLbl}. Selecione quem assumirá e confirme o PIN.`);
+if(!atd){draw();return}
+const nextPT={...(r.prodTasks||{})};
+if(atd.atdId)nextPT[k]={atdId:atd.atdId,atdNome:atd.atdNome,ts:new Date().toISOString(),by:atd.atdNome};
+const nextEH=addEditLog({...r},atd.atdNome,backMove?"Retorno de etapa":"Alteração de status",[`${oldLbl} → ${newLbl}`,`Responsável: ${atd.atdNome}`]);
+try{await API.updateRentalStatus(r.id,k,nextEH,nextPT);r.st=k;r.prodTasks=nextPT;r.editHist=nextEH;await addNotif({tipo:"producao",titulo:`${backMove?"Retorno na produção":"Produção"} · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${oldLbl} → ${newLbl}`,autor:atd.atdNome,refId:r.id});draw();show(`${newLbl} · ${atd.atdNome}`)}catch(e){draw();show(e.message)}}
 const urgH=()=>{if(!D.evento||D.edit||!D.itens.length||D.evento>add(TODAY,7))return"";return `<div class="hint">⚠ Evento em até 7 dias: o contrato prevê taxa de urgência de R$ 50,00. Para incluir, digite <b>${brl(soma(D.itens)+50)}</b> em Valor total.</div>`};
 let LOGGED=false,fails=0,lockUntil=0;
 const applyAllAdjs=allAdjs=>{STOCK.forEach(s=>{s.hist=allAdjs.filter(a=>Number(a.stock_id)===Number(s.id)).map(a=>({id:Number(a.id),d:a.data,tipo:a.tipo,onde:a.onde,desc:a.descr||"",custo:a.custo!=null?Number(a.custo):null,rid:a.rental_id?Number(a.rental_id):null}))})};
@@ -3189,7 +3228,7 @@ setInterval(async()=>{
 },30000);
 document.addEventListener("visibilitychange",async()=>{
   if(document.hidden||!LOGGED)return;
-  if(refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=60000)){
+  if(refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=5000)){
     const ok=await softRefresh();
     if(ok)return;
   }

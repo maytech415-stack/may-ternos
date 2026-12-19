@@ -402,15 +402,17 @@
       await must(sb.from("rentals").update(upd).eq("id", Number(id)));
       await must(sb.from("stock_adjustments").delete().eq("rental_id", Number(id)));
     },
-    async updateRentalStatus(id, st, editHist){
+    async updateRentalStatus(id, st, editHist, prodTasks){
       const upd = { st };
       if(editHist) upd.edit_hist = editHist;
+      if(prodTasks !== undefined) upd.prod_tasks = prodTasks || {};
       await must(sb.from("rentals").update(upd).eq("id", Number(id)));
     },
-    async updateRentalChk(id, chk, st, editHist){
+    async updateRentalChk(id, chk, st, editHist, prodTasks){
       const upd = { chk: chk || {} };
       if(st) upd.st = st;
       if(editHist) upd.edit_hist = editHist;
+      if(prodTasks !== undefined) upd.prod_tasks = prodTasks || {};
       await must(sb.from("rentals").update(upd).eq("id", Number(id)));
     },
     async updateRentalProdTasks(id, prodTasks, editHist){
