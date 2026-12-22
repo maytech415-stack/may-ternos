@@ -94,6 +94,7 @@
     ajHist: Array.isArray(r.aj_hist) ? r.aj_hist : [],
     editHist: Array.isArray(r.edit_hist) ? r.edit_hist : [],
     suitLinks: Array.isArray(r.suit_links) ? r.suit_links : [],
+    itensSnap: Array.isArray(r.itens_snap) ? r.itens_snap : [],
     chk: r.chk && Object.keys(r.chk).length ? r.chk : undefined,
     prodTasks: (r.prod_tasks && typeof r.prod_tasks === "object" && !Array.isArray(r.prod_tasks)) ? r.prod_tasks : {},
     atend: r.attendant_nome || "",
@@ -306,7 +307,10 @@
       return mapped;
     },
     async deleteStock(id){
-      await must(sb.from("stock").delete().eq("id", Number(id)));
+      await must(sb.rpc("force_delete_stock", { p_stock_id: Number(id) }));
+    },
+    async cleanupTempStock(rentalId){
+      return (await must(sb.rpc("cleanup_temp_stock_on_return", { p_rental_id: Number(rentalId) }))) || [];
     },
 
     async addStockAdj(stockId, a){
@@ -341,6 +345,7 @@
         aj_hist: dados.ajHist || [],
         edit_hist: dados.editHist || [],
         suit_links: Array.isArray(dados.suitLinks) ? dados.suitLinks : [],
+        itens_snap: Array.isArray(dados.itensSnap) ? dados.itensSnap : [],
         attendant_id: dados.atendId ? Number(dados.atendId) : null,
         attendant_nome: dados.atend || "",
         attended_at: dados.atendTs || null
