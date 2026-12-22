@@ -825,14 +825,11 @@ tr.req-done td b{color:var(--mut)}
 .prod-flt .prod-srch{flex:1;min-width:230px}
 .prod-flt #hmst{width:auto;min-width:215px;max-width:280px}
 @media(max-width:760px){.prod-flt .prod-srch,.prod-flt #hmst{flex:1 1 100%;max-width:none}}
-.prod-kanban{display:grid;grid-template-columns:repeat(8,minmax(265px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:10px}
+.prod-kanban{display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:12px;align-items:start;overflow-x:auto;padding-bottom:10px}
 .prod-kcol{min-height:260px}
 .prod-kcol .kcol-body{max-height:66vh;overflow-y:auto;padding-right:3px}
 .prod-kcol[data-pkdrop="prep"] .kcol-h{border-bottom-color:var(--mut)}
-.prod-kcol[data-pkdrop="ajuste"] .kcol-h{border-bottom-color:#8aa4e0}
 .prod-kcol[data-pkdrop="lavagem"] .kcol-h{border-bottom-color:#5fc3d6}
-.prod-kcol[data-pkdrop="passagem"] .kcol-h{border-bottom-color:#c58be0}
-.prod-kcol[data-pkdrop="externo"] .kcol-h{border-bottom-color:#9a9a9a}
 .prod-kcol[data-pkdrop="pronto"] .kcol-h{border-bottom-color:var(--ok)}
 .prod-kcol[data-pkdrop="retirado"] .kcol-h{border-bottom-color:var(--gold)}
 .prod-kcol[data-pkdrop="devolvido"] .kcol-h{border-bottom-color:#1e7a49}
