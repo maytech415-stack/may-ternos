@@ -477,6 +477,7 @@
     },
     async deleteRequest(id){
       await must(sb.from("requests").delete().eq("id", Number(id)));
+      try{ await sb.from("activity_logs").delete().eq("tipo", "solicitacao").eq("ref_id", Number(id)); }catch(_){}
     },
 
     async verifyAttendantPin(id, pin){

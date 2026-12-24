@@ -191,7 +191,7 @@ const isFinalizada=r=>!!r&&r.st==="devolvido"&&!incD(r);
 const nmSt=(r,inner)=>{const txt=inner!=null?inner:`<b>${nm(r)}</b>`;return isFinalizada(r)?`<span class="cli-ret" title="Locação finalizada (todos os itens devolvidos)">${chkIco}<span>${txt}</span></span>`:txt};
 const rowH=(r,sub,pre="")=>`<div class="row tr" data-id="${r.id}" style="align-items:center"><div style="min-width:0">${pre}${nmSt(r)}<div class="mut">${sub}</div></div><div class="ra col">${stag(r)}${act(r.id)}</div></div>`;
 const show=(t,u,cls="")=>{toast=t;toastU=u||null;toastCls=cls;draw();clearTimeout(tt);tt=setTimeout(()=>{toast="";toastU=null;toastCls="";draw()},u?6000:(t.length>45?4500:2600))};
-function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;if(v==="home"&&IS_ADMIN&&LOGGED&&!notifModalOpen&&(reqAlertPending||Date.now()-lastReqAlertAt>=REQ_ALERT_MS)){if(reqOpenList().length>0){notifTab="open";notifModalOpen=true;lastReqAlertAt=Date.now();reqAlertPending=false}else{lastReqAlertAt=Date.now();reqAlertPending=false}}draw();window.scrollTo(0,0);if(LOGGED&&(refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=SYNC_MS))&&!["new","sform","contract","cfg","shist"].includes(v))softRefresh()}
+function go(v){if(!IS_ADMIN&&(v==="dash"||v==="cfg"||v==="pontoadm"))return show("Acesso restrito à administração");if(v!=="ponto"){ptAuth=null;ptConfirm=null}else if(LOGGED){API.listPonto().then(rows=>{PONTO=rows;if(view==="ponto")draw()}).catch(()=>{})}rentView=null;view=v;menu=null;if(v==="home"&&IS_ADMIN&&LOGGED&&!notifModalOpen&&(reqAlertPending||Date.now()-lastReqAlertAt>=REQ_ALERT_MS)){lastReqAlertAt=Date.now();reqAlertPending=false;if(reqOpenList().length>0){openNotifs("open");window.scrollTo(0,0);return}}draw();window.scrollTo(0,0);if(LOGGED&&(refreshPending||(lastSyncAt&&Date.now()-lastSyncAt>=SYNC_MS))&&!["new","sform","contract","cfg","shist"].includes(v))softRefresh()}
 function newR(cli,preset){back=view;rentView=null;D=blank();if(cli)D.cli={...cli};if(preset){if(Array.isArray(preset.itens))D.itens=[...preset.itens];if(Array.isArray(preset.suitLinks))D.suitLinks=preset.suitLinks.map(l=>({...l}));if(preset.lkOpen)D.lkOpen=true}view="new";tab=(preset&&preset.tab)||"Terno";gtab="all";itLinha=(preset&&preset.linha)||"all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");rentView=null;if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;rentView=null;D={open:id};view="contract";draw();window.scrollTo(0,0)}
@@ -1746,11 +1746,17 @@ async function softRefresh(){
     syncing=false;
   }
 }
-const reqOpenList=()=>REQ.filter(x=>!["Solicitação concluída","Concluído","Cancelado"].includes(x.st)).slice().sort((a,b)=>(b.urgente?1:0)-(a.urgente?1:0)||(a.prazo||"9999").localeCompare(b.prazo||"9999")||b.id-a.id);
+const isReqOpen=x=>!!x&&!["solicitacao concluida","concluido","concluida","cancelado","cancelada","finalizado","finalizada","excluido","excluida"].includes(normTxt(x.st).trim());
+const isReqNotifOpen=n=>{
+  if(!n||n.tipo!=="solicitacao")return true;
+  if(!n.refId)return false;
+  return isReqOpen(REQ.find(z=>z.id===Number(n.refId)));
+};
+const reqOpenList=()=>REQ.filter(isReqOpen).slice().sort((a,b)=>(b.urgente?1:0)-(a.urgente?1:0)||(a.prazo||"9999").localeCompare(b.prazo||"9999")||b.id-a.id);
 const notifSeenKey=()=>"notif_seen_"+(USER_EMAIL||"default");
 function updNotifBadge(){
   const seen=stor(notifSeenKey())||"";
-  const unread=LOGGED?NOTIFS.filter(n=>n.ts>seen).length:0;
+  const unread=LOGGED?NOTIFS.filter(n=>n.ts>seen&&isReqNotifOpen(n)).length:0;
   document.querySelectorAll(".nbadge").forEach(el=>{el.hidden=!unread;el.textContent=unread>99?"99+":String(unread)});
 }
 async function addNotif(n){
@@ -1777,15 +1783,16 @@ function notifModal(){
   const NT={producao:["Produção","k-p"],retirada:["Retirada","k-r"],devolucao:["Devolução","k-d"],locacao:["Nova locação","k-e"],edicao:["Edição","k-a"],status:["Status","k-p"],pagamento:["Pagamento","k-e"],estoque:["Estoque","k-a"],solicitacao:["Solicitação / Aviso","k-l"]};
   const flts=[["all","Todas"],["prod","Produção"],["rd","Retiradas / Devoluções"],["loc","Locações"],["est","Estoque"],["req","Solicitações e avisos"]];
   const hit=(n,f)=>f==="all"||(f==="prod"?["producao","status","retirada","devolucao"].includes(n.tipo):f==="rd"?["retirada","devolucao"].includes(n.tipo):f==="loc"?["locacao","edicao","status","pagamento"].includes(n.tipo):f==="est"?n.tipo==="estoque":n.tipo==="solicitacao");
-  const rows=NOTIFS.filter(n=>hit(n,notifFilter));
+  const actNotifs=NOTIFS.filter(isReqNotifOpen);
+  const rows=actNotifs.filter(n=>hit(n,notifFilter));
   const openReqs=reqOpenList(),urgN=openReqs.filter(x=>x.urgente).length,solN=openReqs.filter(x=>(x.kind||"solicitacao")!=="aviso").length,avN=openReqs.filter(x=>x.kind==="aviso").length;
   const isOpenTab=notifTab==="open";
   const openBody=openReqs.length?`<div class="nf-sum">${urgN?`<span class="urg-pill">${urgIco} ${urgN} ${urgN===1?"urgente":"urgentes"}</span>`:""}<span><b>${solN}</b> ${solN===1?"solicitação":"solicitações"}</span><span><b>${avN}</b> ${avN===1?"aviso":"avisos"}</span></div><div class="nf-list">${openReqs.map(x=>{const av=x.kind==="aviso",lateP=!!(x.prazo&&x.prazo<TODAY);return`<button type="button" class="nf-card${x.urgente?" urg":lateP?" late":""}" data-nfopen="${x.id}"><div class="nf-top"><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span class="pill ${av?"k-p":"k-l"}">${av?"Aviso":"Solicitação"} #${x.id}</span><span class="tag ${reqStCls(x.st)}">${esc(x.st)}</span>${urgBadge(x)}</span><span class="mut"${lateP?' style="color:var(--warn);font-weight:600"':""}>${x.prazo?`Prazo: ${fd(x.prazo)}${lateP?" (atrasado)":""}`:`Em ${fd(x.em)}`}</span></div><b>${esc(x.cat)}${x.desc&&x.desc!==x.cat?" — "+esc(x.desc):""}</b><div class="mut">${x.quem?"Cliente: ":"Origem: "}<b>${qwho(x)}</b>${!av?` · Qtde ${x.qtd}`:""}${x.rid?` · Locação #${x.rid}`:""}</div>${x.obs?`<div class="mut">Obs.: ${esc(x.obs)}</div>`:""}</button>`}).join("")}</div>`:'<p class="mut" style="padding:18px 0">Tudo em dia! Nenhuma solicitação ou aviso em aberto no momento.</p>';
-  const actsBody=`<div class="tabs" style="margin:0 0 10px">${flts.map(([k,l])=>`<button type="button" data-nflt="${k}" class="${notifFilter===k?"on":""}">${l} (${NOTIFS.filter(n=>hit(n,k)).length})</button>`).join("")}</div><div class="nf-list">${rows.map(n=>{const[lb,cl]=NT[n.tipo]||[n.tipo,"k-a"];return`<button type="button" class="nf-it" data-nf="${n.id}"><div class="nf-top"><span class="pill ${cl}">${esc(lb)}</span><span class="mut">${fdt(n.ts)}</span></div><b>${esc(n.titulo)}</b>${n.detalhe?`<div class="mut">${esc(n.detalhe)}</div>`:""}${n.autor?`<div class="mut">Por: <b>${esc(n.autor)}</b></div>`:""}</button>`}).join("")||'<p class="mut" style="padding:14px 0">Nenhuma atividade registrada neste filtro ainda.</p>'}</div>`;
+  const actsBody=`<div class="tabs" style="margin:0 0 10px">${flts.map(([k,l])=>`<button type="button" data-nflt="${k}" class="${notifFilter===k?"on":""}">${l} (${actNotifs.filter(n=>hit(n,k)).length})</button>`).join("")}</div><div class="nf-list">${rows.map(n=>{const[lb,cl]=NT[n.tipo]||[n.tipo,"k-a"];return`<button type="button" class="nf-it" data-nf="${n.id}"><div class="nf-top"><span class="pill ${cl}">${esc(lb)}</span><span class="mut">${fdt(n.ts)}</span></div><b>${esc(n.titulo)}</b>${n.detalhe?`<div class="mut">${esc(n.detalhe)}</div>`:""}${n.autor?`<div class="mut">Por: <b>${esc(n.autor)}</b></div>`:""}</button>`}).join("")||'<p class="mut" style="padding:14px 0">Nenhuma atividade registrada neste filtro ainda.</p>'}</div>`;
   return `<div class="ov"><div class="chkbox" role="dialog" aria-modal="true" aria-label="${isOpenTab?"Solicitações e avisos em aberto":"Notificações e atividades"}">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>${isOpenTab?"Solicitações e avisos em aberto":"Notificações e atividades"}</h2><div style="display:flex;align-items:center;gap:8px"><button class="btn ghost xs" id="nfref" type="button">Atualizar</button><button class="xb" id="nfclosex" type="button" title="Fechar notificações" aria-label="Fechar notificações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div></div>
     <p class="mut" style="margin:4px 0 10px">${isOpenTab?"Lembrete dos pedidos e avisos que ainda aguardam conclusão no sistema.":"Últimos registros feitos no sistema (retiradas, devoluções, locações, estoque e solicitações e avisos)."}</p>
-    <div class="tabs" style="margin:0 0 12px"><button type="button" data-nftab="open" class="${isOpenTab?"on":urgN?"hot":""}">Em aberto (${openReqs.length})${urgN?" ⚠":""}</button><button type="button" data-nftab="acts" class="${!isOpenTab?"on":""}">Atividades (${NOTIFS.length})</button></div>
+    <div class="tabs" style="margin:0 0 12px"><button type="button" data-nftab="open" class="${isOpenTab?"on":urgN?"hot":""}">Em aberto (${openReqs.length})${urgN?" ⚠":""}</button><button type="button" data-nftab="acts" class="${!isOpenTab?"on":""}">Atividades (${actNotifs.length})</button></div>
     ${isOpenTab?openBody:actsBody}
     <div class="nf-foot">${IS_ADMIN?'<span class="mut" style="font-size:12px">Lembrete automático a cada 10 min</span>':""}<div style="display:flex;gap:8px;margin-left:auto;flex-wrap:wrap"><button class="btn ghost" id="nfgoreq" type="button">Ver solicitações</button><button class="btn" id="nfclose" type="button">Fechar</button></div></div>
   </div></div>`;
@@ -2193,7 +2200,7 @@ else if(a==="cancel"){
   if(!IS_ADMIN)return show("Apenas a administração pode excluir solicitações.");
   const rAtv=reqActiveRent(x);
   if(rAtv)return show(`Não é possível excluir: existe vínculo com a locação ativa #${rAtv.id}. Cancele ou finalize a locação primeiro.`);
-  confirmAdminDelete({title:`Tem certeza que deseja excluir ${x.kind==="aviso"?"o aviso":"a solicitação"} #${x.id}?`,sub:`${x.cat} — ${x.desc}. Essa ação não pode ser desfeita.`,onConfirm:async()=>{await API.deleteRequest(x.id);const idx=REQ.findIndex(z=>z.id===x.id);if(idx>=0)REQ.splice(idx,1);D.reqIds=(D.reqIds||[]).filter(rid0=>rid0!==x.id);show("Registro excluído")}});
+  confirmAdminDelete({title:`Tem certeza que deseja excluir ${x.kind==="aviso"?"o aviso":"a solicitação"} #${x.id}?`,sub:`${x.cat} — ${x.desc}. Essa ação não pode ser desfeita.`,onConfirm:async()=>{await API.deleteRequest(x.id);const idx=REQ.findIndex(z=>z.id===x.id);if(idx>=0)REQ.splice(idx,1);NOTIFS=NOTIFS.filter(n=>!(n.tipo==="solicitacao"&&Number(n.refId)===x.id));D.reqIds=(D.reqIds||[]).filter(rid0=>rid0!==x.id);updNotifBadge();show("Registro excluído")}});
 }});
 on("#logout",()=>lock());
 on("#csave",()=>busyRun("#csave",async()=>{const em=$("#ce").value.trim().toLowerCase(),p0=$("#cp0").value,p1=$("#cp1").value,p2=$("#cp2").value,er=$("#cerr");
@@ -2443,7 +2450,7 @@ on("[data-qardel]",e=>{
   const rAtv=reqActiveRent(x);
   if(rAtv)return show(`Não é possível excluir: existe vínculo com a locação ativa #${rAtv.id}.`);
   if(IS_ADMIN){
-    confirmAdminDelete({title:`Excluir a solicitação #${x.id}?`,sub:`${x.cat} — ${x.desc}. Essa ação remove do sistema e não pode ser desfeita.`,onConfirm:async()=>{await API.deleteRequest(x.id);const idx=REQ.findIndex(z=>z.id===x.id);if(idx>=0)REQ.splice(idx,1);D.reqIds=(D.reqIds||[]).filter(z=>z!==id);show(`Solicitação #${id} excluída`)}});
+    confirmAdminDelete({title:`Excluir a solicitação #${x.id}?`,sub:`${x.cat} — ${x.desc}. Essa ação remove do sistema e não pode ser desfeita.`,onConfirm:async()=>{await API.deleteRequest(x.id);const idx=REQ.findIndex(z=>z.id===x.id);if(idx>=0)REQ.splice(idx,1);NOTIFS=NOTIFS.filter(n=>!(n.tipo==="solicitacao"&&Number(n.refId)===x.id));D.reqIds=(D.reqIds||[]).filter(z=>z!==id);updNotifBadge();show(`Solicitação #${id} excluída`)}});
   }else{
     if(!confirm(`Cancelar e desvincular a solicitação #${id}?`))return;
     API.updateRequestStatus(x.id,"Cancelado").then(()=>{x.st="Cancelado";D.reqIds=(D.reqIds||[]).filter(z=>z!==id);show(`Solicitação #${id} cancelada`)}).catch(err=>show(err.message));
