@@ -637,14 +637,22 @@ const match=r=>{
   }
   return false;
 };
-const retBase=RENT.filter(r=>inSCP(r.retirada,SCP)&&match(r)).map(r=>({tipo:"ret",data:r.retirada,hora:r.retHora||"",r}));
-const devBase=RENT.filter(r=>inSCP(r.devolucao,SCP)&&match(r)).map(r=>({tipo:"dev",data:r.devolucao,hora:r.devHora||"",r}));
+const retBase=RENT.filter(r=>(inSCP(r.retirada,SCP)||(SCP.data===TODAY&&lateR(r)))&&match(r)).map(r=>({tipo:"ret",data:r.retirada,hora:r.retHora||"",r}));
+const devBase=RENT.filter(r=>(inSCP(r.devolucao,SCP)||(SCP.data===TODAY&&late(r)))&&match(r)).map(r=>({tipo:"dev",data:r.devolucao,hora:r.devHora||"",r}));
 const cliN0=r=>((C(r.cid)||{}).nome||"Cliente removido");
-const sortAlpha=(a,b)=>cliN0(a.r).localeCompare(cliN0(b.r),"pt-BR",{sensitivity:"base"})||a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||a.r.id-b.r.id;
+const isOv=x=>(x.tipo==="ret"&&lateR(x.r))||(x.tipo==="dev"&&late(x.r));
+const sortAlpha=(a,b)=>{
+  const oa=isOv(a)?0:1,ob=isOv(b)?0:1;
+  if(oa!==ob)return oa-ob;
+  if(oa===0&&a.data!==b.data)return a.data.localeCompare(b.data);
+  return cliN0(a.r).localeCompare(cliN0(b.r),"pt-BR",{sensitivity:"base"})||a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||a.r.id-b.r.id;
+};
 const sortQueue=(a,b)=>a.data.localeCompare(b.data)||(a.hora||"99:99").localeCompare(b.hora||"99:99")||cliN0(a.r).localeCompare(cliN0(b.r),"pt-BR",{sensitivity:"base"})||a.r.id-b.r.id;
 const sortFn=SCP.st==="urgente"?sortQueue:sortAlpha;
 const sortAll=(a,b)=>{
   if(SCP.st==="urgente")return sortQueue(a,b);
+  const oa=isOv(a)?0:1,ob=isOv(b)?0:1;
+  if(oa!==ob)return oa-ob;
   const pa=(a.tipo==="ret"&&!["retirado","devolvido","cancelado"].includes(a.r.st))?0:1;
   const pb=(b.tipo==="ret"&&!["retirado","devolvido","cancelado"].includes(b.r.st))?0:1;
   return pa-pb||sortAlpha(a,b);
@@ -674,7 +682,7 @@ const horaCell=(tipo,hora,r)=>{
   const u=tipo==="ret"&&retUrg(r);
   return u?`<div class="mut sc-hr urg" title="Horário de retirada urgente (antes das 17h)">${urgExcl}<span>${esc(fh(hora))}</span></div>`:`<div class="mut">${esc(fh(hora))}</div>`;
 };
-const rowStd=({tipo,data,hora,r},idx)=>{const c=C(r.cid)||{};return `<tr class="tr" data-id="${r.id}"><td>${isQ?`<span class="sc-qnum" title="Posição na fila por horário">${idx+1}º</span>`:""}<span class="pill ${tipo==="ret"?"k-r":"k-d"}">${tipo==="ret"?"Retirada":"Devolução"}</span></td><td>${fd(data)}${horaCell(tipo,hora,r)}</td><td>#${r.id}</td><td class="td-wrap">${nmSt(r,`<b>${esc(c.nome||"Cliente removido")}</b>`)}<div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${itx(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
+const rowStd=({tipo,data,hora,r},idx)=>{const c=C(r.cid)||{},ov=(tipo==="ret"&&lateR(r))||(tipo==="dev"&&late(r)),dAt=ov?daysLate(data):0;return `<tr class="tr" data-id="${r.id}"><td>${isQ?`<span class="sc-qnum" title="Posição na fila por horário">${idx+1}º</span>`:""}<span class="pill ${tipo==="ret"?"k-r":"k-d"}">${tipo==="ret"?"Retirada":"Devolução"}</span></td><td>${fd(data)}${horaCell(tipo,hora,r)}${ov?`<div class="mut" style="color:var(--warn);font-weight:600">${dAt} ${dAt===1?"dia":"dias"} de atraso</div>`:""}</td><td>#${r.id}</td><td class="td-wrap">${nmSt(r,`<b>${esc(c.nome||"Cliente removido")}</b>`)}<div class="mut">${esc(c.tel||"—")}</div></td><td class="td-wrap">${itx(r)}</td><td>${fd(r.evento)}</td><td>${stag(r)}</td><td>${r.total-r.pago>0?`<span class="tag warn">${brl(r.total-r.pago)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${act(r.id)}</td></tr>`};
 const retItemsCell=r=>{
   const co=r.chk&&r.chk.out;
   if(!co)return itx(r)+'<div class="mut">Sem conferência de retirada</div>';
@@ -700,13 +708,13 @@ return `<div class="tbl-screen"><div class="top"><h1>${ttl}</h1><div class="top-
 <div class="in-box srch sc-srch"><span class="in-ico" aria-hidden="true">${srchIco}</span><input id="scq" type="text" placeholder="Buscar cliente, itens (ex: sapato 42, gravata, terno azul), atendente ou nº" aria-label="Buscar por cliente, itens ou atendente" value="${esc(SCP.q)}"><button type="button" class="in-clr${SCP.q?" on":""}" id="scqclr" aria-label="Limpar busca" title="Limpar">${clrIco}</button></div>
 <select id="scst" aria-label="Filtrar por status"><option value="" ${!SCP.st?"selected":""}>Todos os status (${stBase.length})</option>${SC_STS.map(([k,l])=>`<option value="${k}" ${SCP.st===k?"selected":""}>${l} (${stBase.filter(x=>hitSchedSt(x.r,k)).length})</option>`).join("")}</select>
 </div>
-<div class="stats sc5">
+${(()=>{const retAtN=retBaseNao.filter(x=>lateR(x.r)).length,devAtN=devBase.filter(x=>late(x.r)).length,devPendN=devBase.filter(x=>x.r.st!=="devolvido"&&x.r.st!=="cancelado").length;return`<div class="stats sc5">
 <div class="stat"><div class="stat-top"><span class="mut">Retiradas no período</span><b>${retBase.length}</b></div><div class="vrow"><span class="mut">no período</span><button class="btn ghost xs" data-scv="ret" type="button">Ver mais</button></div></div>
-<div class="stat"><div class="stat-top"><span class="mut">Aguardando retirada</span><b>${retBaseNao.length}</b></div><div class="vrow"><span class="mut">${retBaseNao.length===1?"pendente":"pendentes"}</span><button class="btn ghost xs" data-scv="aguardando" type="button">Ver mais</button></div></div>
+<div class="stat ${retAtN?"bad":""}"><div class="stat-top"><span class="mut">Aguardando retirada</span><b>${retBaseNao.length}</b></div><div class="vrow"><span class="mut">${retBaseNao.length===1?"pendente":"pendentes"}${retAtN?` · ${retAtN} atraso`:""}</span><button class="btn ghost xs" data-scv="aguardando" type="button">Ver mais</button></div></div>
 <div class="stat"><div class="stat-top"><span class="mut">Já retiradas</span><b>${retBaseJa.length}</b></div><div class="vrow"><span class="mut">${retBaseJa.length===1?"realizada":"realizadas"}</span><button class="btn ghost xs" data-scv="ja_retiradas" type="button">Ver mais</button></div></div>
-<div class="stat"><div class="stat-top"><span class="mut">Devoluções no período</span><b>${devBase.length}</b></div><div class="vrow"><span class="mut">no período</span><button class="btn ghost xs" data-scv="dev" type="button">Ver mais</button></div></div>
+<div class="stat ${devAtN?"bad":""}"><div class="stat-top"><span class="mut">Devoluções no período</span><b>${devBase.length}</b></div><div class="vrow"><span class="mut">${devPendN} ${devPendN===1?"pendente":"pendentes"}${devAtN?` · ${devAtN} atraso`:""}</span><button class="btn ghost xs" data-scv="dev" type="button">Ver mais</button></div></div>
 <div class="stat ${pend>0?"bad":""}"><div class="stat-top"><span class="mut">A receber (listadas)</span><b>${brl(pend)}</b></div><div class="vrow"><span class="mut">${pendN} ${pendN===1?"locação":"locações"}</span><button class="btn ghost xs" data-scv="a_receber" type="button">Ver mais</button></div></div>
-</div>
+</div>`})()}
 <div id="sc-tables">${tablesHtml}</div></div>${tblReport(getTbl("sched"))}`}
 
 let HDT={kind:"dev_atraso",q:""};
