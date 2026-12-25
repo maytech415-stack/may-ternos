@@ -856,6 +856,7 @@ const srchIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const clrIco='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
 const calIco='<span class="dtico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></span>';
 const eyeSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const scisSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"/></svg>';
 const[ws,we]=weekRange(TODAY),hmStOpts=[...SC_STS.filter(([k])=>k!=="cancelado"),["inc_r","Retirada incompleta"],["inc_d","Devolução incompleta"]];
 const baseNoSt=RENT.filter(r=>hitHomeProd(r,true,true)),basePeriod=HM.st?baseNoSt.filter(r=>hitHomeSt(r,HM.st)):baseNoSt,urgCount=basePeriod.filter(isProdUrg).length,rows=basePeriod.filter(r=>!HM.urgOnly||isProdUrg(r)).sort(sortHomeProd);
 const hmStLbl=HM.st?((hmStOpts.find(x=>x[0]===HM.st)||["",HM.st])[1]):"";
@@ -869,7 +870,7 @@ const kCard=r=>{
   return `<article class="kcard ${fin?"done":(uOn||rInc||dInc||late(r)||lateR(r))?"urg":""}" draggable="true" data-pkdrag="${r.id}">
     <div class="kcard-top">
       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>#${r.id}</b>${urgBtn}${stag(r)}</div>
-      <div style="display:flex;align-items:center;gap:4px"><button type="button" class="xb" data-eye="${r.id}" title="Ver detalhes" aria-label="Ver locação #${r.id}">${eyeSvg}</button>${act(r.id)}</div>
+      <div style="display:flex;align-items:center;gap:4px"><button type="button" class="xb" data-eye="${r.id}" title="Ver detalhes" aria-label="Ver locação #${r.id}">${eyeSvg}</button><button type="button" class="xb ${ajL.length?"has-aj":"no-aj"}" data-ajm="${r.id}" title="${ajL.length?`Ver ajustes (${ajL.length})`:"Sem ajustes (clique para abrir/editar)"}" aria-label="Ajustes da locação #${r.id}">${scisSvg}</button>${act(r.id)}</div>
     </div>
     ${rInc?'<div class="prod-obs warn">⚠ Retirada incompleta</div>':""}
     ${dInc?'<div class="prod-obs warn">⚠ Devolução incompleta</div>':""}
@@ -878,7 +879,6 @@ const kCard=r=>{
     <div class="kcard-meta">
       <div>${itx(r)}</div>
       <div><b>Ret:</b> ${fd(r.retirada)}${retHrTxt?" "+retHrTxt:""} · <b>Ev:</b> ${fd(r.evento)} · <b>Dev:</b> ${fd(r.devolucao)}</div>
-      ${ajL.length?`<div>✂ ${ajL.join(" · ")}</div>`:""}
     </div>
     ${stageTags?`<div class="prod-tags">${stageTags}</div>`:""}
     <div class="kcard-foot">
@@ -1338,6 +1338,7 @@ ${(()=>{const clrSvg='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
 </div>`})()}
 <div class="cat-grid">${CATS().map(k=>`<button data-t="${k}" class="${k===tab?"on":""}">${esc(k)}${D.itens.filter(i=>(STOCK.find(s=>s.id===i)||{}).cat===k).length?" ✓":""}</button>`).join("")}</div>
 ${tab==="Gravata"?`<div class="subtabs" role="tablist" aria-label="Tipo de gravata"><button type="button" data-gt="all" class="${gtab==="all"?"on":""}">Todas</button><button type="button" data-gt="norm" class="${gtab==="norm"?"on":""}">Gravatas normais</button><button type="button" data-gt="borb" class="${gtab==="borb"?"on":""}">Gravata borboleta</button></div>`:""}
+${(()=>{const selIts=D.itens.map(i=>STOCK.find(x=>x.id===i)).filter(Boolean);if(!selIts.length)return"";return`<div class="sel-bar"><div class="sel-head"><span><b>Itens selecionados (${selIts.length})</b> <span class="mut">· ${brl(soma(D.itens))}</span></span>${selIts.length>1?'<button type="button" class="btn ghost xs" id="clrits">Limpar todos</button>':""}</div><div class="sel-chips">${selIts.map(s=>`<span class="sel-chip${busy(s.id)?" bad":""}"><span class="dotc" style="background:${s.hex||"#999"}"></span><button type="button" class="sel-go" data-selgo="${esc(s.cat)}" title="Ir para ${esc(s.cat)}"><b>${esc(s.nome)}</b>${s.cod!=null?" nº "+s.cod:""} · ${esc(cr(s))} · Tam. ${esc(s.tam)}</button>${busy(s.id)?'<span class="tag warn" style="padding:1px 6px;font-size:11px">conflito</span>':""}<button type="button" class="sel-x" data-remit="${s.id}" title="Descartar ${esc(s.nome)}" aria-label="Descartar ${esc(s.nome)}">×</button></span>`).join("")}</div></div>`})()}
 <div class="items">${its.map(s=>{const b=busy(s.id),sel=D.itens.includes(s.id),u=usedN(s.id);return `<button class="it ${sel?"sel":""}" data-i="${s.id}"><div class="sw" style="background:${s.hex||"#999"}"></div><b>${esc(s.nome)}</b>${s.linha==="Infantil"?' <span class="tag ok">Infantil</span>':""}<div class="mut">${s.cod!=null?"Nº "+s.cod+" · ":""}${esc(cr(s))} · Tam. ${esc(s.tam)}</div><div>${brl(s.preco)}${b?'<div><span class="tag warn">conflito de data</span></div>':""}${s.qty>1?`<div class="mut">${Math.max(0,s.qty-u)} de ${s.qty} disponíveis</div>`:""}</div></button>`}).join("")||'<p class="mut">Nenhum item com esse filtro.</p>'}</div>
 <div style="margin-top:14px"><button type="button" class="btn ghost" id="qatog">${QADD.open?"− Fechar item na hora":"+ Adicionar item na hora"}</button></div>
 ${QADD.open?`<div class="qadd"><div class="sub" style="margin-top:0">Adicionar peça na hora (entra no estoque e nesta locação)</div><div class="g2">
@@ -2055,7 +2056,7 @@ if(view==="home"&&IS_ADMIN&&homeTab==="metrics"){
 }
 document.querySelectorAll(".wa").forEach(a=>a.onclick=e=>{e.stopPropagation();if(a.getAttribute("href")==="#semtel"){e.preventDefault();show("Cliente sem telefone cadastrado")}});
 document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=e=>{e.stopPropagation();openPay(+b.dataset.pay)});
-on("[data-ajm]",e=>{ajView=+e.dataset.ajm;draw()});
+on("[data-ajm]",e=>{menu=null;ajView=+e.dataset.ajm;draw()});
 on("#ajclose",()=>{ajView=null;draw()});
 on("#ajedit",()=>{const id=ajView;ajView=null;startEdit(id)});
 on("[data-ehm]",e=>{editView=+e.dataset.ehm;draw()});
@@ -2458,6 +2459,8 @@ on("[data-qardel]",e=>{
 });
 on("#qacan",()=>{QADD.open=false;QADD.err="";draw()});
 on("[data-remit]",e=>{const id=e.dataset.remit;D.itens=D.itens.filter(x=>x!==id);draw()});
+on("[data-selgo]",e=>{tab=e.dataset.selgo;gtab="all";sz="";corF="";draw()});
+on("#clrits",()=>{D.itens=[];draw()});
 on("#lktog",()=>{D.lkOpen=!D.lkOpen;draw()});
 on("[data-lkdel]",e=>{D.suitLinks.splice(+e.dataset.lkdel,1);D.lkSwap=null;draw();show("Vínculo removido")});
 document.querySelectorAll("[data-lkit]").forEach(c=>c.onchange=()=>{const[,pid]=c.dataset.lkit.split(":");if(c.checked){if(!D.itens.includes(pid))D.itens=[...D.itens,pid]}else{D.itens=D.itens.filter(x=>x!==pid)}draw()});
