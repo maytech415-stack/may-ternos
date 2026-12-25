@@ -232,7 +232,7 @@ ${cardsH}
 const stor=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(_){return null}};
 let ATD=[],SIGN={rotulo:"MAY TERNOS · Atendente"},IS_ADMIN=false,ADM_DEFAULT=true,USER_EMAIL="",ADM={until:0},ADMV=null,VPREV="home",pinFails=0,pinLock=0,adming=false;
 const admOK=()=>IS_ADMIN&&ADM.until>Date.now(),fdt=i=>{try{return new Date(i).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"}).replace(", "," às ")}catch(_){return""}};
-function askPin({title,sub,check}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"")}</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" aria-label="PIN"><p class="err" id="pinerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="pinx" type="button">Cancelar</button><button class="btn" id="pinok" type="button">Confirmar</button></div></div>`;document.body.appendChild(ov);
+function askPin({title,sub,check}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov ov-top";ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"")}</p><input id="pinin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" aria-label="PIN"><p class="err" id="pinerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="pinx" type="button">Cancelar</button><button class="btn" id="pinok" type="button">Confirmar</button></div></div>`;document.body.appendChild(ov);
 const i=ov.querySelector("#pinin"),er=ov.querySelector("#pinerr"),okb=ov.querySelector("#pinok"),nob=ov.querySelector("#pinx");i.focus();let busy=false;
 const end=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)};
 const ok=async()=>{if(busy)return;const v=i.value.trim();if(!/^\d{4,6}$/.test(v)){er.textContent="Digite o PIN (4 a 6 números).";i.focus();return}
@@ -255,7 +255,7 @@ function confirmAdminDelete({title,sub,onConfirm}){
   if(!IS_ADMIN)return show("Apenas a administração pode excluir registros.");
   return new Promise(res=>{
     const ov=document.createElement("div");
-    ov.className="ov";
+    ov.className="ov ov-top";
     ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:min(420px,100%)"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"Essa ação não pode ser desfeita.")}</p><label for="delpin">PIN administração *</label><input id="delpin" type="password" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="••••" aria-label="PIN administração"><p class="err" id="delerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="delno" type="button">Cancelar</button><button class="btn" id="delok" type="button" style="background:var(--warn);color:#fff">Excluir</button></div></div>`;
     document.body.appendChild(ov);
     const inp=ov.querySelector("#delpin"),er=ov.querySelector("#delerr"),okb=ov.querySelector("#delok"),nob=ov.querySelector("#delno");
@@ -1927,7 +1927,7 @@ if(postModal){
     const w=$("#wpdf");if(w)w.click();
   });
 }
-on("[data-s]",e=>{const r=RENT.find(x=>x.id===menu.id),k=e.dataset.s;menu=null;setSt(r,k)});
+on("[data-s]",e=>{const r=RENT.find(x=>x.id===menu.id),k=e.dataset.s;menu=null;draw();setSt(r,k)});
 on("[data-eye]",e=>{const id=+e.dataset.eye;if(!RENT.find(x=>x.id===id))return;rentView=id;rentTab="cli";rentExp=new Set([id]);menu=null;draw()});
 if(rentView){
   on("#rmclosex",()=>{rentView=null;draw()});
@@ -2894,7 +2894,7 @@ it.forEach(x=>{if(!x.ok)nt.push((k==="out"?"Não levou: ":"Não devolveu: ")+x.t
 return `<div class="chkc"><span class="tag ${ok===it.length?"ok":"warn"}">${k==="out"?"Retirada":"Devolução"} ${ok===it.length?"completa":"incompleta"} · ${ok}/${it.length}</span> <span class="mut">${fdt(c.ts)}</span>${nt.map(t=>` <span class="tag">${esc(t)}</span>`).join("")}</div>`}).join("");
 function askAtdConfirm(title,sub){return new Promise(res=>{
   if(!ATD.length&&!IS_ADMIN)return res({atdId:"",atdNome:"Atendimento"});
-  const ov=document.createElement("div");ov.className="ov";
+  const ov=document.createElement("div");ov.className="ov ov-top";
   ov.innerHTML=`<div class="pinbox" role="dialog" aria-modal="true" aria-label="${esc(title)}" style="width:min(410px,100%)"><h2>${esc(title)}</h2><p class="mut" style="margin:6px 0 14px">${esc(sub||"")}</p><label for="akad">Responsável *</label><select id="akad" style="margin-bottom:12px"><option value="">Selecione quem assumirá…</option>${ATD.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("")}${IS_ADMIN?'<option value="__adm__">Administração (PIN admin)</option>':""}</select><label id="akpnl" for="akpn">PIN *</label><input id="akpn" type="password" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="off"><p class="err" id="akerr" role="alert"></p><div class="pinbt"><button class="btn ghost" id="akno" type="button">Cancelar</button><button class="btn" id="akok" type="button">Confirmar</button></div></div>`;
   document.body.appendChild(ov);
   const sa=ov.querySelector("#akad"),sp=ov.querySelector("#akpn"),pl=ov.querySelector("#akpnl"),er=ov.querySelector("#akerr"),okb=ov.querySelector("#akok"),nob=ov.querySelector("#akno");
@@ -2934,7 +2934,7 @@ function askAtdConfirm(title,sub){return new Promise(res=>{
   nob.onclick=()=>{if(!busy)end(null)};
   okb.onclick=submit;
 })}
-function askChk({title,sub,items,label,verb,askProva,provouInit}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov";let L=items.map(x=>({...x})),xn=0,atdId=IS_ADMIN?"__adm__":"",pin="",err="",provou=!!provouInit;
+function askChk({title,sub,items,label,verb,askProva,provouInit}){return new Promise(res=>{const ov=document.createElement("div");ov.className="ov ov-top";let L=items.map(x=>({...x})),xn=0,atdId=IS_ADMIN?"__adm__":"",pin="",err="",provou=!!provouInit;
 const done=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")done(null)};document.addEventListener("keydown",kd);
 const sum=()=>{const it=L.filter(x=>!x.na),ok=it.filter(x=>x.ok).length,el=ov.querySelector("#csum");el.innerHTML=`<b>${ok} de ${it.length}</b> itens marcados`+(ok<it.length?` · ${it.length-ok} ficará como pendente (${verb})`:"");el.className=ok<it.length?"err":"mut"};
 const draw2=()=>{const isAdm=atdId==="__adm__";ov.innerHTML=`<div class="chkbox" role="dialog" aria-modal="true" aria-label="${esc(title)}"><h2>${esc(title)}</h2><p class="mut" style="margin:4px 0 12px">${esc(sub)}</p><div class="chkl">${L.map((x,i)=>`<div class="ckr${x.na?" na":""}"><input type="checkbox" data-ci="${i}" ${x.ok?"checked":""} ${x.na?"disabled":""} aria-label="Conferido"><input class="ckt" data-ct="${i}" value="${esc(x.txt)}" ${x.na?"disabled":""} placeholder="Descreva o item" aria-label="Descrição do item">${x.na?'<span class="tag">não retirado</span>':x.extra?`<span class="tag inf">extra</span><button class="btn ghost xs" data-cx="${i}" aria-label="Remover item">✕</button>`:x.txt!==x.orig?'<span class="tag warn">alterado</span>':""}</div>`).join("")}</div><button class="btn ghost xs" id="cadd" style="margin:12px 0 8px">+ Adicionar item</button><button class="btn ghost xs" id="call" style="margin:12px 0 8px 6px">Marcar todos</button>${askProva?`<label class="ck-prova${provou?" on":""}" for="ckprova"><input type="checkbox" id="ckprova" ${provou?"checked":""}><span><b>Cliente experimentou as peças antes de retirar</b><small class="mut">Marque se o cliente vestiu o traje na loja antes de levar</small></span></label>`:""}<p id="csum"></p>
@@ -3016,7 +3016,7 @@ try{await API.updateRentalChk(r.id,next,null,nextEH);r.chk=next;r.editHist=nextE
 let tempRem=[];if(!out)tempRem=await maybeCleanupTempStock(r);
 await addNotif({tipo:out?"retirada":"devolucao",titulo:`${out?"Retirada":"Devolução"} editada · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${ok}/${it.length} itens`,autor:res.atdNome,refId:r.id});
 if(!out&&ok===it.length)postModal={kind:"devolucao",id:r.id,ok,total:it.length};draw();show("Conferência de "+(out?"retirada":"devolução")+" atualizada"+(tempRem.length?" · item temporário removido do estoque":""))}catch(e){show(e.message)}}
-function askRevert({r,k,targetSt}){return new Promise(res=>{const out=k==="out",ov=document.createElement("div");ov.className="ov";
+function askRevert({r,k,targetSt}){return new Promise(res=>{const out=k==="out",ov=document.createElement("div");ov.className="ov ov-top";
 let stNew=out?(targetSt||"pronto"):"retirado",motivo="",atdId=IS_ADMIN?"__adm__":"",pin="",err="";
 const preSts=ST.filter(([s])=>!["retirado","devolvido"].includes(s));
 const done=v=>{ov.remove();document.removeEventListener("keydown",kd);res(v)},kd=e=>{if(e.key==="Escape")done(null)};document.addEventListener("keydown",kd);
@@ -3066,6 +3066,7 @@ draw();show((out?"Retirada":"Devolução")+" revertida: "+newLbl)}catch(e){show(
 async function setSt(r,k){if(k===r.st){draw();return}if(k==="cancelado"){draw();openCancelModal(r.id);return}const pre=["prep","lavagem","pronto"];if(r.st==="devolvido"&&pre.includes(k)){draw();return show("Reverta a devolução primeiro antes de voltar para antes da retirada.")}if(r.st==="devolvido"&&k==="retirado"){draw();return revertChk(r,"in","retirado")}if(r.st==="retirado"&&pre.includes(k)){draw();return revertChk(r,"out",k)}if(k==="retirado"&&r.total-r.pago>.001){draw();return show("Pagamento integral é exigido antes da retirada: falta "+brl(r.total-r.pago)+". Use Registrar pagamento.")}if(k==="retirado"||k==="devolvido"){draw();openChk(r,k==="retirado"?"out":"in",k);return}
 const oldLbl=(ST.find(z=>z[0]===r.st)||["","Cancelado"])[1],newLbl=(ST.find(z=>z[0]===k)||["",k])[1];
 const oldIdx=PROD_COLS.findIndex(z=>z[0]===r.st),newIdx=PROD_COLS.findIndex(z=>z[0]===k),backMove=oldIdx>=0&&newIdx>=0&&newIdx<oldIdx;
+menu=null;draw();
 const atd=await askAtdConfirm((backMove?"Voltar para ":"Mover para ")+`"${newLbl}" · #${r.id}`,`${(C(r.cid)||{}).nome||"Cliente"} · ${oldLbl} → ${newLbl}. Selecione quem assumirá e confirme o PIN.`);
 if(!atd){draw();return}
 const nextPT={...(r.prodTasks||{})};
