@@ -121,7 +121,7 @@ const DEF_MSG={
   devolucao:["*MAY TERNOS - Comprovante de devolução nº {numero}*","","Olá, {primeiro_nome}! Confirmamos a devolução das peças da sua locação em {data_hoje}:","{conferencia}","","Conferido por: {atendente}","","Obrigado por alugar com a May Ternos! Esperamos vê-lo novamente em breve."].join("\n")
 };
 const cloneMsg=t=>({locacao:(t&&t.locacao!=null)?String(t.locacao):DEF_MSG.locacao,devolucao:(t&&t.devolucao!=null)?String(t.devolucao):DEF_MSG.devolucao});
-let MSG_TPL=cloneMsg(DEF_MSG),MSG_ED=null,postModal=null,cancelM=null;
+let MSG_TPL=cloneMsg(DEF_MSG),MSG_ED=null,postModal=null,cancelM=null,kShare=null;
 function renderWaMsg(tpl,r,cliObj,itsList){
   const c=cliObj||C(r.cid)||{},its=itsList||itensOf(r);
   const f=Math.max(0,r.total-r.pago),nome=c.nome||"Cliente",pnome=nome.split(" ")[0];
@@ -201,7 +201,7 @@ view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linh
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
 document.addEventListener("click",()=>{if(menu){menu=null;draw()}});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||ajView||editView||itemsView||qaReq||cEdit||ptEdit||notifModalOpen){if(notifModalOpen){lastReqAlertAt=Date.now();reqAlertPending=false}del=null;pay=null;cancelM=null;postModal=null;ajView=null;editView=null;itemsView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){closeNav();if(menu){menu=null;draw()}else if(del||pay||cancelM||postModal||kShare||ajView||editView||itemsView||qaReq||cEdit||ptEdit||notifModalOpen){if(notifModalOpen){lastReqAlertAt=Date.now();reqAlertPending=false}del=null;pay=null;cancelM=null;postModal=null;kShare=null;ajView=null;editView=null;itemsView=null;qaReq=null;cEdit=null;ptEdit=null;notifModalOpen=false;draw()}else if(rentView){rentView=null;draw()}}});
 
 const tblBtns=k=>`<button class="btn ghost noprint" data-tcsv="${k}">Exportar planilha (.csv)</button><button class="btn ghost noprint" data-tpdf="${k}">Gerar PDF</button>`;
 const tblReport=d=>{const ns=new Set(d.numCols||[]),now=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
@@ -338,6 +338,52 @@ function postActionModal(){
     <button class="btn ghost" id="pmclose" type="button">Fechar</button>
     ${!isDev?`<button class="btn ghost" id="pmpdf" type="button">Enviar PDF + mensagem</button>`:""}
     <button class="btn" id="pmwa" type="button" style="background:#1c8a4c;color:#fff">${isDev?"Enviar comprovante de devolução":"Enviar comprovante no WhatsApp"}</button>
+  </div>
+  </div></div>`;
+}
+function cardShareTxt(r){
+  const c=C(r.cid)||{},its=(typeof itensOf==="function"?itensOf(r):r.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean));
+  const f=Math.max(0,r.total-r.pago),aj=ajPlain(r.aj),ptMap=r.prodTasks||{};
+  const stg=PROD_COLS.filter(([k])=>ptMap[k]&&ptMap[k].atdNome).map(([k,l])=>`• ${l}: ${ptMap[k].atdNome}`);
+  const obs=[];
+  if(incR(r))obs.push("⚠ Retirada incompleta");
+  if(incD(r))obs.push("⚠ Devolução incompleta");
+  if(isFinalizada(r))obs.push("✓ Locação finalizada");
+  const lines=[`*Locação #${r.id}*${isProdUrg(r)?" · URGENTE":""}`,`*Status:* ${stl(r)[0]}`];
+  if(obs.length)lines.push(obs.join(" · "));
+  lines.push(`*Cliente:* ${c.nome||"Cliente removido"}`);
+  if(c.tel)lines.push(`*Telefone:* ${c.tel}`);
+  lines.push("");
+  lines.push("*Peças:*");
+  if(its.length)its.forEach(s=>lines.push(`• ${s.nome}${s.cod!=null?" nº "+s.cod:""}${s.temp?" (item temporário)":""} · ${cr(s)} · Tam. ${s.tam}`));
+  else lines.push("• Sem peças registradas");
+  lines.push("");
+  lines.push("*Datas:*");
+  lines.push(`• Retirada: ${fd(r.retirada)}${r.retHora?" às "+fh(r.retHora):""}`);
+  lines.push(`• Evento: ${fd(r.evento)}`);
+  lines.push(`• Devolução: ${fd(r.devolucao)}${r.devHora?" às "+fh(r.devHora):""}`);
+  if(aj.length){lines.push("");lines.push("*Ajustes:*");aj.forEach(a=>lines.push(`• ${a}`))}
+  if(stg.length){lines.push("");lines.push("*Produção:*");stg.forEach(s=>lines.push(s))}
+  lines.push("");
+  lines.push(`*Financeiro:* ${f>0?"Falta pagar "+brl(f):"Quitado"}`);
+  return lines.join("\n");
+}
+function kShareModal(){
+  const r=RENT.find(x=>x.id===kShare.id);if(!r)return"";
+  const c=C(r.cid)||{};
+  return `<div class="ov ov-top"><div class="mod" role="dialog" aria-modal="true" aria-label="Compartilhar locação #${r.id}" style="max-width:500px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+    <div><h2>Compartilhar · #${r.id}</h2><p class="mut" style="margin:4px 0 12px">${esc(c.nome||"Cliente")}${c.tel?" · "+esc(c.tel):""}</p></div>
+    <button class="xb" id="ksclosex" type="button" title="Fechar" aria-label="Fechar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <label for="ks-txt">Resumo do card</label>
+  <textarea id="ks-txt" style="min-height:220px;font-size:13px;margin-bottom:14px">${esc(kShare.txt)}</textarea>
+  <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+    <button class="btn ghost" id="ksclose" type="button">Fechar</button>
+    <button class="btn ghost" id="kscopy" type="button">Copiar texto</button>
+    ${navigator.share?'<button class="btn ghost" id="ksother" type="button">Outros apps</button>':""}
+    <button class="btn ghost" id="kswa" type="button">WhatsApp (outros)</button>
+    <button class="btn" id="kscli" type="button" style="background:#1c8a4c;color:#fff">Contato do cliente</button>
   </div>
   </div></div>`;
 }
@@ -868,6 +914,7 @@ const scisSvg='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" strok
 const[ws,we]=weekRange(TODAY),hmStOpts=[...SC_STS.filter(([k])=>k!=="cancelado"),["inc_r","Retirada incompleta"],["inc_d","Devolução incompleta"]];
 const baseNoSt=RENT.filter(r=>hitHomeProd(r,true,true)),basePeriod=HM.st?baseNoSt.filter(r=>hitHomeSt(r,HM.st)):baseNoSt,urgCount=basePeriod.filter(isProdUrg).length,rows=basePeriod.filter(r=>!HM.urgOnly||isProdUrg(r)).sort(sortHomeProd);
 const hmStLbl=HM.st?((hmStOpts.find(x=>x[0]===HM.st)||["",HM.st])[1]):"";
+const shareSvg='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>';
 const kCard=r=>{
   const c=C(r.cid)||{},fin=isFinalizada(r),rInc=incR(r),dInc=incD(r),uOn=isProdUrg(r),f=Math.max(0,r.total-r.pago);
   const ptMap=r.prodTasks||{};
@@ -891,7 +938,7 @@ const kCard=r=>{
     ${stageTags?`<div class="prod-tags">${stageTags}</div>`:""}
     <div class="kcard-foot">
       ${f>0?`<span class="tag warn">Falta ${brl(f)}</span>`:'<span class="tag ok">Quitado</span>'}
-      <a class="wa sm" target="_blank" rel="noopener" href="${wa(c,wmsg(r))}">WhatsApp</a>
+      <button type="button" class="btn ghost xs" data-kshare="${r.id}">${shareSvg}<span>Compartilhar</span></button>
     </div>
   </article>`;
 };
@@ -1844,7 +1891,7 @@ const MI={
 const mr=menu&&menu.k==="c"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-mc="cli">${MI.cli}<span>Ver perfil</span></button>${IS_ADMIN?`<hr><button data-mc="del" class="dng">${MI.del}<span>Excluir cliente</span></button>`:""}</div>`:menu&&menu.k==="s"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px"><button data-ms="hist">${MI.aj}<span>Histórico de ajustes</span></button>${IS_ADMIN?`<button data-ms="edit">${MI.edit}<span>Editar peça</span></button><button data-ms="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}</div>`:menu&&menu.k==="r"?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const x=REQ.find(z=>z.id===menu.id),c=x&&x.quem?C(x.quem):null;return `<button data-mr="ver">${MI.ver}<span>Ver contrato</span></button><button data-mr="wa" class="m-wa">${MI.wa}<span>WhatsApp</span></button>${c?`<button data-mr="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}${IS_ADMIN&&x?`<hr>${x.st!=="Cancelado"?`<button data-mr="cancel" class="dng">${MI.cancel}<span>Cancelar</span></button>`:""}<button data-mr="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:menu?`<div class="menu" style="left:${menu.x}px;top:${menu.y}px">${(()=>{const q=RENT.find(r=>r.id===menu.id),cur=(ST.find(z=>z[0]===q.st)||["","Cancelado"])[1],hasOut=!!(q.chk&&q.chk.out)||q.st==="retirado"||q.st==="devolvido",hasIn=!!(q.chk&&q.chk.in)||q.st==="devolvido";return `<button data-wasub class="m-wa" aria-expanded="${menu.waSub?"true":"false"}">${MI.wa}<span>WhatsApp</span>${MI.chev}</button>${menu.waSub?`<div class="m-sub"><button data-mwa="chat">${MI.send}<span>Enviar mensagem</span></button><button data-mwa="pronto">${MI.ready}<span>Pronto para retirada</span></button><button data-mwa="dev">${MI.rec}<span>Comprovante de devolução</span></button></div>`:""}${view!=="hist"?`<button data-m="cli">${MI.cli}<span>Perfil do cliente</span></button>`:""}<button data-m="ver">${MI.ver}<span>Ver contrato</span></button><button data-m="ajh">${MI.aj}<span>Histórico de ajustes</span></button><button data-m="edith">${MI.hist}<span>Histórico de edição</span></button><button data-m="edit">${MI.edit}<span>Editar</span></button>${hasOut?`<button data-m="edout">${MI.edit}<span>Editar retirada</span></button>`:""}${hasIn?`<button data-m="edin">${MI.edit}<span>Editar devolução</span></button>`:""}${q.total-q.pago>0?`<button data-m="pay">${MI.pay}<span>Registrar pagamento</span></button>`:""}<hr><button data-sub aria-expanded="${menu.sub?"true":"false"}">${MI.st}<span>Status: ${cur}</span>${MI.chev}</button>${menu.sub?`<div class="m-sub">${ST.filter(([k])=>IS_ADMIN||k!=="cancelado").map(([k,l])=>`<button data-s="${k}" class="${q.st===k?"on":""}">${q.st===k?MI.chk:MI.dot}<span>${l}</span></button>`).join("")}</div>`:""}${hasIn||hasOut?`<hr>${hasIn?`<button data-m="revin" class="dng">${MI.hist}<span>Reverter devolução</span></button>`:`<button data-m="revout" class="dng">${MI.hist}<span>Reverter retirada</span></button>`}`:""}${IS_ADMIN?`<hr>${q.st!=="cancelado"?`<button data-m="cancel" class="dng">${MI.cancel}<span>Cancelar / Estornar</span></button>`:""}<button data-m="del" class="dng">${MI.del}<span>Excluir</span></button>`:""}`})()}</div>`:"";
 const dr=del?RENT.find(r=>r.id===del):null;
 const md=dr?`<div class="ov"><div class="mod"><h2>Excluir locação #${dr.id}?</h2><p class="mut">${nm(dr)} · evento em ${fd(dr.evento)}. Essa ação não pode ser desfeita.</p><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" id="nao">Cancelar</button><button class="btn" id="sim" style="background:var(--warn)">Excluir</button></div></div></div>`:"";
-m.innerHTML=cur+(rentView?rentModal():"")+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(itemsView?itemsModal(itemsView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
+m.innerHTML=cur+(rentView?rentModal():"")+mr+md+(pay?payModal():"")+(cancelM?cancelModal():"")+(postModal?postActionModal():"")+(kShare?kShareModal():"")+(ajView?ajHistModal(ajView):"")+(editView?editHistModal(editView):"")+(itemsView?itemsModal(itemsView):"")+(qaReq?qaReqModal():"")+(cEdit?cEditModal():"")+(ptEdit?ptEditModal():"")+(notifModalOpen?notifModal():"")+(toast?`<div class="toast ${toastCls||""}" role="status">${toast}${toastU?'<button data-undo>Desfazer</button>':""}</div>`:"");updNotifBadge();bind();
 rentScrId=rentView;rentScrTab=rentTab;
 if(kbScr){const kb=$(".prod-kanban");if(kb)kb.scrollLeft=kbScr}
 if(rmScr){const rb=$(".rm-body");if(rb)rb.scrollTop=rmScr}
@@ -1945,6 +1992,16 @@ document.querySelectorAll("[data-ss]").forEach(x=>x.onchange=()=>{const r=RENT.f
 on("[data-hometab]",e=>{homeTab=e.dataset.hometab;draw()});
 on("[data-hm]",e=>{HM.modo=e.dataset.hm;HM.data="";draw()});
 on("#hmurg",()=>{HM.urgOnly=!HM.urgOnly;draw()});
+on("[data-kshare]",e=>{menu=null;const r=RENT.find(x=>x.id===+e.dataset.kshare);if(!r)return;kShare={id:r.id,txt:cardShareTxt(r)};draw()});
+if(kShare){
+  const kst=$("#ks-txt");if(kst)kst.oninput=()=>{kShare.txt=kst.value};
+  on("#ksclose",()=>{kShare=null;draw()});
+  on("#ksclosex",()=>{kShare=null;draw()});
+  on("#kscopy",async()=>{try{await navigator.clipboard.writeText(kShare.txt);show("Texto copiado!")}catch(_){const el=$("#ks-txt");if(el){el.select();document.execCommand("copy");show("Texto copiado!")}}});
+  on("#ksother",async()=>{try{await navigator.share({title:"Locação #"+kShare.id,text:kShare.txt});kShare=null;draw()}catch(err){if(err&&err.name!=="AbortError")show("Não foi possível abrir o compartilhamento")}});
+  on("#kswa",()=>{const txt=kShare.txt;kShare=null;draw();window.open("https://wa.me/?text="+encodeURIComponent(txt),"_blank","noopener")});
+  on("#kscli",()=>{const r=RENT.find(x=>x.id===kShare.id),c=r?C(r.cid):null,u=wa(c,kShare.txt);if(u==="#semtel")return show("Cliente sem telefone cadastrado");kShare=null;draw();window.open(u,"_blank","noopener")});
+}
 on("[data-pturg]",async e=>{
   const rid=+e.dataset.pturg,r=RENT.find(x=>x.id===rid);if(!r)return;
   const nextUrg=!isProdUrg(r),nextPT={...(r.prodTasks||{}),_urg:nextUrg};
