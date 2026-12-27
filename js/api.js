@@ -128,6 +128,17 @@
     manual: !!p.manual
   });
 
+  const mapBankFromDB = b => ({
+    id: Number(b.id),
+    atdId: b.attendant_id ? String(b.attendant_id) : "",
+    atdNome: b.attendant_nome,
+    d: b.data,
+    min: Number(b.minutos || 0),
+    tipo: b.tipo,
+    obs: b.obs || "",
+    ts: b.created_at
+  });
+
   const mapNotifFromDB = n => ({
     id: Number(n.id),
     tipo: n.tipo,
@@ -222,6 +233,7 @@
         reqs,
         atds,
         ponto,
+        hourBank,
         signRow,
         tplRow,
         msgRow,
@@ -238,6 +250,7 @@
         must(sb.from("requests").select("*").order("id", { ascending: false })),
         must(sb.rpc("list_attendants")),
         must(sb.from("time_entries").select("*").order("data", { ascending: false }).order("hora", { ascending: false })),
+        must(sb.from("hour_bank_adjustments").select("*").order("data", { ascending: false }).order("id", { ascending: false })),
         must(sb.from("app_settings").select("valor").eq("chave", "contract_sign").maybeSingle()),
         must(sb.from("app_settings").select("valor").eq("chave", "contract_template").maybeSingle()),
         must(sb.from("app_settings").select("valor").eq("chave", "whatsapp_templates").maybeSingle()),
@@ -253,6 +266,7 @@
         requests: reqs.map(mapReqFromDB),
         attendants: (atds || []).map(a => ({ id: String(a.id), nome: a.nome })),
         ponto: ponto.map(mapPontoFromDB),
+        hourBank: (hourBank || []).map(mapBankFromDB),
         sign: (signRow && signRow.valor && signRow.valor.rotulo) ? signRow.valor : { rotulo: "MAY TERNOS · Atendente" },
         contractTpl: (tplRow && tplRow.valor) ? tplRow.valor : null,
         msgTpl: (msgRow && msgRow.valor) ? msgRow.valor : null,
@@ -536,6 +550,20 @@
     },
     async deletePonto(id){
       await must(sb.from("time_entries").delete().eq("id", Number(id)));
+    },
+    async addHourBank(item){
+      const row = await must(sb.from("hour_bank_adjustments").insert({
+        attendant_id: item.atdId ? Number(item.atdId) : null,
+        attendant_nome: item.atdNome,
+        data: item.d,
+        minutos: Number(item.min),
+        tipo: item.tipo,
+        obs: item.obs || ""
+      }).select().single());
+      return mapBankFromDB(row);
+    },
+    async deleteHourBank(id){
+      await must(sb.from("hour_bank_adjustments").delete().eq("id", Number(id)));
     },
     async saveSign(sign){
       await must(sb.from("app_settings").upsert({
