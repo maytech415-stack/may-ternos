@@ -1591,10 +1591,11 @@ return`<div class="lk-box${lks.length?" has":""}">
     <div><b style="font-size:14px">Vincular terno a um cliente</b>${lks.length?` <span class="tag inf">${lks.length}</span>`:""}<div class="mut">Escolha o cliente já locado e a data vinculada para ver automaticamente a ordem de retiradas.</div></div>
     <button type="button" class="btn ghost xs" id="lktog">${D.lkOpen?"− Fechar":"+ Vincular a um cliente"}</button>
   </div>
-  ${D.lkOpen?`<div class="g2" style="margin-top:12px">
+  ${D.lkOpen?`<div class="g2" style="margin-top:12px;align-items:start">
     <div><label for="lkws">Cliente com o terno</label><input id="lkws" autocomplete="off" value="${esc(D.lkQ||"")}" placeholder="Buscar por nome, CPF ou celular">${refClients.length?"":'<div class="mut" style="margin-top:4px">Nenhuma locação ativa para vincular.</div>'}<div id="lksug"></div></div>
     <div><label for="lkrid">Locação do cliente</label><select id="lkrid" ${D.lkCid?"":"disabled"}>${D.lkCid?(`<option value="">Selecione a locação…</option>`+refRentals.map(x=>{const mp=mainPieces(x),pTxt=mp.items.length?mp.items.map(s=>s.nome+(s.cod!=null?" nº "+s.cod:"")+" · "+s.cor+" · "+s.tam).join(", "):itx(x).replace(/<[^>]+>/g,"");return`<option value="${x.id}" ${D.lkRid===x.id?"selected":""}>#${x.id} · ${esc(mp.label?mp.label+": ":"")}${esc(pTxt)} · Ret. ${fd(x.retirada)} / Dev. ${fd(x.devolucao)}</option>`}).join("")):'<option value="">Selecione o cliente ao lado</option>'}</select></div>
     <div><label for="lkdate">Data vinculada (evento desta locação)</label><div class="dtbox"><input type="text" id="lkdate" value="${D.evento?esc(fd(D.evento)):""}" placeholder="dd/mm/aaaa" maxlength="10" inputmode="numeric">${calIco}<input type="date" class="dtcal" id="lkdatep" value="${D.evento||""}" aria-label="Escolher data vinculada no calendário" tabindex="-1"></div></div>
+    <div><label>&nbsp;</label><button type="button" class="btn" id="lkadd" style="width:100%" ${D.lkRid?"":"disabled"}>Confirmar vínculo</button></div>
   </div>`:""}
   ${chainPreview}
   ${lks.length?`<div class="lk-list">${lks.map((l,idx)=>{const rx=RENT.find(z=>z.id===Number(l.rid)),cx=rx?C(rx.cid):C(l.cid),sx=l.stockId?STOCK.find(s=>s.id===String(l.stockId)):null,mp=rx?mainPieces(rx):{label:"",items:sx?[sx]:[]},rxIts=rx?(rx.itens||[]).map(i=>STOCK.find(s=>s.id===i)).filter(Boolean):(sx?[sx]:[]);
@@ -2751,20 +2752,29 @@ const lkws=$("#lkws");
 if(lkws){
   const sg=$("#lksug");
   const refClis=CLIENTS.filter(cli=>RENT.some(x=>x.cid===cli.id&&x.id!==D.edit&&x.st!=="cancelado"));
+  const pickClient=cid=>{
+    D.lkCid=cid;
+    const cli=C(cid);
+    D.lkQ=cli?cli.nome:"";
+    const cliRents=RENT.filter(x=>x.cid===cid&&x.id!==D.edit&&x.st!=="cancelado").slice().sort((a,b)=>(b.criada||"").localeCompare(a.criada||"")||b.id-a.id);
+    D.lkRid=cliRents.length===1?cliRents[0].id:0;
+    draw();
+  };
   const lst=all=>{
     const t=all?"":normTxt(lkws.value).trim(),dig=t.replace(/\D/g,"");
     const hits=refClis.filter(x=>!t||normTxt(x.nome+" "+x.cpf+" "+x.tel).includes(t)||(dig&&((x.cpf||"")+" "+(x.tel||"")).replace(/\D/g,"").includes(dig)));
     sg.innerHTML=hits.length?`<div class="sug">${hits.slice(0,8).map(x=>{const nR=RENT.filter(r=>r.cid===x.id&&r.id!==D.edit&&r.st!=="cancelado").length;return`<button type="button" data-lkw="${x.id}"><span>${esc(x.nome)}</span><span class="mut">${nR} ${nR===1?"locação":"locações"}</span></button>`}).join("")}${hits.length>8?`<div class="mut" style="padding:8px 14px;border-top:1px solid var(--line)">+${hits.length-8} clientes: continue digitando</div>`:""}</div>`:'<p class="mut" style="margin:6px 0 0">Nenhum cliente com locação encontrado.</p>';
-    sg.querySelectorAll("[data-lkw]").forEach(b=>b.onclick=()=>{D.lkCid=+b.dataset.lkw;D.lkRid=0;const cli=C(D.lkCid);D.lkQ=cli?cli.nome:"";draw()});
+    sg.querySelectorAll("[data-lkw]").forEach(b=>b.onmousedown=e=>{e.preventDefault();pickClient(+b.dataset.lkw)});
   };
   lkws.onfocus=()=>{lkws.select();lst(true)};
-  lkws.oninput=()=>{D.lkQ=lkws.value;lst(false)};
+  lkws.oninput=()=>{D.lkQ=lkws.value;D.lkCid=0;D.lkRid=0;lst(false)};
   lkws.onblur=()=>setTimeout(()=>{if(sg)sg.innerHTML=""},200);
-  lkws.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=sg.querySelector("[data-lkw]");if(b)b.click()}};
+  lkws.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();const b=sg.querySelector("[data-lkw]");if(b)pickClient(+b.dataset.lkw)}};
 }
 const lkrid=$("#lkrid");
-if(lkrid)lkrid.onchange=()=>{
-  const rid=+lkrid.value;if(!rid)return;
+if(lkrid)lkrid.onchange=()=>{D.lkRid=+lkrid.value||0;draw()};
+on("#lkadd",()=>{
+  const rid=+D.lkRid;if(!rid)return show("Selecione uma locação do cliente primeiro.");
   const refR=RENT.find(z=>z.id===rid);if(!refR)return;
   const mp=mainPieces(refR),added=[];
   if(mp.items.length){
@@ -2781,8 +2791,8 @@ if(lkrid)lkrid.onchange=()=>{
   }
   D.lkCid=0;D.lkRid=0;D.lkQ="";
   const rc=C(refR.cid);
-  show(`Vinculado a ${rc?rc.nome:"locação"} (#${refR.id})${added.length?" · "+added.map(s=>s.nome).join(", ")+" adicionado(s)":""}`);
-};
+  show(`Vínculo confirmado com ${rc?rc.nome:"locação"} (#${refR.id})${added.length?" · "+added.map(s=>s.nome).join(", ")+" adicionado(s)":""}`,null,"ok");
+});
 document.querySelectorAll("[data-qa]").forEach(i=>{const k=i.dataset.qa;if(k==="cat")i.onchange=()=>{QADD.cat=i.value;draw()};else{i.oninput=()=>{QADD[k]=i.value;if(k==="cor"&&COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}};if(k==="cor")i.onchange=()=>{if(COLORS[i.value]){QADD.hex=COLORS[i.value];const h=$('[data-qa="hex"]');if(h)h.value=QADD.hex}}}});
 on("#qasave",()=>busyRun("#qasave",async()=>{const cat=QADD.cat||tab,linha=QADD.linha||"Adulto",mod=QADD.modelo.trim(),cor=QADD.cor.trim(),tam=QADD.tam.trim(),preco=parseFloat(QADD.preco);
 if(!cor){QADD.err="Informe a cor da peça.";return draw()}
