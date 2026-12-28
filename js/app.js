@@ -388,7 +388,7 @@ function kShareModal(){
   </div></div>`;
 }
 
-let DBG={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00"},DBT={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00"},DBC={y:TODAY.slice(0,4),m:"00",d:"00"},dbs={l:1,c:1,v:1},dbv={open:false,f:"all",q:""},dbBy="criada";
+let DBG={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00"},DBT={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00"},DBC={y:TODAY.slice(0,4),m:"00",d:"00"},dbs={l:1,c:1,v:1},dbv={open:false,f:"all",q:""};
 const MN=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"],sm=a=>a.reduce((t,x)=>t+x,0);
 const PAYS=()=>RENT.flatMap(r=>r.pgs&&r.pgs.length?r.pgs.map(p=>({m:p.m,v:+p.v,d:p.d||r.retirada||r.criada,n:p.n})):r.pago>0?[{m:String(r.pagto||"Pix").split(" + ")[0],v:+r.pago,d:r.retirada||r.criada}]:[]);
 const inF=(d,f)=>!!d&&d.slice(0,4)===f.y&&(f.m==="00"||d.slice(5,7)===f.m)&&(f.d==="00"||d.slice(8,10)===f.d);
@@ -631,7 +631,7 @@ function dash(){
 const P=PAYS();
 const yrs=[...new Set([TODAY.slice(0,4),DBG.y,DBT.y,DBC.y,SVD.y,...RENT.flatMap(r=>[r.evento,r.criada].filter(Boolean).map(d=>d.slice(0,4))),...P.map(p=>p.d?p.d.slice(0,4):"").filter(Boolean)])].sort();
 const lb=fShort(DBG),payIn=P.filter(p=>inF(p.d,DBG)),estIn=RENT.filter(r=>r.st==="cancelado"&&r.cancel&&r.cancel.estorno&&inF(r.cancel.data,DBG)),recT=Math.max(0,sm(payIn.map(p=>p.v))-sm(estIn.map(r=>+r.cancel.valorEstorno||0)));
-const rm=RENT.filter(r=>r.st!=="cancelado"&&inF(r.evento,DBG)),prev=sm(rm.map(r=>+r.total)),pg=sm(rm.map(r=>Math.min(+r.pago,+r.total))),fm=Math.max(0,prev-pg);
+const rm=RENT.filter(r=>r.st!=="cancelado"&&inF(r.criada,DBG)),prev=sm(rm.map(r=>+r.total)),pg=sm(rm.map(r=>Math.min(+r.pago,+r.total))),fm=Math.max(0,prev-pg);
 
 const nCli=new Set(rm.map(r=>r.cid)).size,ps=prev?Math.min(100,Math.round(pg/prev*100)):0;
 
@@ -647,27 +647,27 @@ const lVend=RENT.filter(r=>saleIn(r,SVD)).sort((a,b)=>b.criada.localeCompare(a.c
 const cDayOnly=DBC.m!=="00"&&DBC.d!=="00",cMonthDays=DBC.m!=="00"&&DBC.d==="00";
 let labels=[],L=[],K=[],V=[],tblC=[];
 if(cDayOnly){
-  const iso=`${DBC.y}-${DBC.m}-${DBC.d}`,rx=RENT.filter(r=>r[dbBy]===iso),vx=RENT.filter(r=>r.criada===iso);
+  const iso=`${DBC.y}-${DBC.m}-${DBC.d}`,rx=RENT.filter(r=>r.criada===iso),vx=rx;
   labels=[fd(iso)];L=[rx.length];K=[new Set(rx.map(r=>r.cid)).size];V=[vx.length];
   tblC=[{lbl:fd(iso),l:L[0],c:K[0],v:V[0],vt:sm(vx.map(r=>+r.total))}];
 }else if(cMonthDays){
   const dim=new Date(+DBC.y,+DBC.m,0).getDate();
   for(let dd=1;dd<=dim;dd++){
-    const iso=`${DBC.y}-${DBC.m}-${pad(dd)}`,rx=RENT.filter(r=>r[dbBy]===iso),vx=RENT.filter(r=>r.criada===iso);
+    const iso=`${DBC.y}-${DBC.m}-${pad(dd)}`,rx=RENT.filter(r=>r.criada===iso),vx=rx;
     const l0=rx.length,c0=new Set(rx.map(r=>r.cid)).size,v0=vx.length;
     labels.push(String(dd));L.push(l0);K.push(c0);V.push(v0);
     if(l0||c0||v0)tblC.push({lbl:`${pad(dd)}/${DBC.m}/${DBC.y}`,l:l0,c:c0,v:v0,vt:sm(vx.map(r=>+r.total))});
   }
 }else{
   for(let m=1;m<=12;m++){
-    const ym=DBC.y+"-"+pad(m),rx=RENT.filter(r=>r[dbBy]&&r[dbBy].slice(0,7)===ym&&(DBC.d==="00"||r[dbBy].slice(8,10)===DBC.d));
-    const vx=RENT.filter(r=>r.criada&&r.criada.slice(0,7)===ym&&(DBC.d==="00"||r.criada.slice(8,10)===DBC.d));
+    const ym=DBC.y+"-"+pad(m),rx=RENT.filter(r=>r.criada&&r.criada.slice(0,7)===ym&&(DBC.d==="00"||r.criada.slice(8,10)===DBC.d));
+    const vx=rx;
     const l0=rx.length,c0=new Set(rx.map(r=>r.cid)).size,v0=vx.length;
     labels.push(MN[m-1].slice(0,3).toUpperCase());L.push(l0);K.push(c0);V.push(v0);
     tblC.push({lbl:MN[m-1]+(DBC.d!=="00"?" (dia "+DBC.d+")":""),l:l0,c:c0,v:v0,vt:sm(vx.map(r=>+r.total))});
   }
 }
-const totCL=sm(L),totCK=new Set(RENT.filter(r=>inF(r[dbBy],DBC)).map(r=>r.cid)).size,totCV=sm(V);
+const totCL=sm(L),totCK=new Set(RENT.filter(r=>inF(r.criada,DBC)).map(r=>r.cid)).size,totCV=sm(V);
 const mkChart=(forPrint)=>{
   const cGold=forPrint?"#b8902f":"var(--gold)",cInk=forPrint?"#111111":"var(--ink)",cOk=forPrint?"#1e7a49":"var(--ok)",cLine=forPrint?"#d8d2c5":"var(--line)",cMut=forPrint?"#555555":"var(--mut)";
   if(cDayOnly){
@@ -698,9 +698,9 @@ const open=rm.filter(r=>r.total-r.pago>.001).sort((a,b)=>(b.total-b.pago)-(a.tot
 const nowStr=new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
 
 const screenHTML=`<div class="db-screen">
-<div class="top"><h1>Dashboard · Geral</h1><div class="dbf"><select id="dbby" aria-label="Critério do período"><option value="criada" ${dbBy==="criada"?"selected":""}>Por: Contratação</option><option value="evento" ${dbBy==="evento"?"selected":""}>Por: Evento</option></select>${dbF("g",DBG,yrs)}<button class="btn ghost noprint" id="dpdf">Gerar PDF</button></div></div>
+<div class="top"><h1>Dashboard · Geral</h1><div class="dbf">${dbF("g",DBG,yrs)}<button class="btn ghost noprint" id="dpdf">Gerar PDF</button></div></div>
 <div class="stats"><div class="stat"><span>Valores recebidos · ${lb}</span><div class="dbv">${ic("$")}<b>${brl(recT)}</b></div></div><div class="stat bad"><span>Valores a receber · ${lb}</span><div class="dbv">${ic("$",1)}<b>${brl(fm)}</b></div></div><div class="stat"><span>Locações · ${lb}</span><div class="dbv">${ic("#")}<b>${rm.length}</b></div></div><div class="stat"><span>Clientes atendidos · ${lb}</span><div class="dbv">${ic("●")}<b>${nCli}</b></div></div></div>
-${(()=>{const rmPaid=rm.filter(r=>r.total-r.pago<=.001),rmDue=rm.filter(r=>r.total-r.pago>.001),dbvq=dbv.q.trim().toLowerCase(),dbvRows=(dbv.f==="paid"?rmPaid:dbv.f==="due"?rmDue:rm).filter(r=>!dbvq||((C(r.cid)?C(r.cid).nome+" "+C(r.cid).tel:"")+" "+r.id).toLowerCase().includes(dbvq)).slice().sort((a,b)=>a.retirada.localeCompare(b.retirada)||a.id-b.id);return`<section class="card dbc"><div class="dbh"><h2>Valores (pagos e a pagar)</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="mut">${fLbl(DBG)}</span><button type="button" class="btn ghost xs noprint" id="dbvmore">${dbv.open?"Ocultar":"Ver mais"}</button></div></div><div class="dbp"><u style="width:${ps}%"></u></div><div class="dbl"><span><i class="dot" style="background:#c9a24d"></i>Pago ${brl(pg)}</span><span><i class="dot" style="background:var(--line)"></i>A pagar ${brl(fm)}</span><span>${ps}% do previsto (${brl(prev)}) já foi pago</span></div>${dbv.open?`<div class="dbv-box noprint"><div class="dbv-bar"><div class="tabs"><button type="button" data-dbvf="all" class="${dbv.f==="all"?"on":""}">Todos (${rm.length})</button><button type="button" data-dbvf="paid" class="${dbv.f==="paid"?"on":""}">Pagos (${rmPaid.length})</button><button type="button" data-dbvf="due" class="${dbv.f==="due"?"on":""}">A pagar (${rmDue.length})</button></div><input id="dbvq" placeholder="Buscar por nome, telefone ou nº" value="${esc(dbv.q)}"></div><div class="dbv-scroll"><table><thead><tr><th>Nº</th><th>Nome</th><th>Retirada</th><th>Devolução</th><th>Pago</th><th>A pagar</th><th>Status</th><th></th></tr></thead><tbody>${dbvRows.map(r=>{const c=C(r.cid)||{},f=Math.max(0,r.total-r.pago),p0=Math.min(r.pago,r.total);return`<tr class="tr" data-id="${r.id}"><td>#${r.id}</td><td class="td-wrap">${nmSt(r,C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}">${esc(c.nome||"Cliente removido")}</button>`:esc(c.nome||"Cliente removido"))}<div class="mut">${esc(c.tel||"—")}</div></td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${brl(p0)}</td><td>${f>0?`<span class="tag warn">${brl(f)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${stag(r)}</td><td>${act(r.id)}</td></tr>`}).join("")||'<tr><td colspan="8" class="mut" style="padding:20px">Nenhum registro encontrado para este filtro.</td></tr>'}</tbody></table></div></div>`:""}</section>`})()}
+${(()=>{const rmPaid=rm.filter(r=>r.total-r.pago<=.001),rmDue=rm.filter(r=>r.total-r.pago>.001),dbvq=dbv.q.trim().toLowerCase(),dbvRows=(dbv.f==="paid"?rmPaid:dbv.f==="due"?rmDue:rm).filter(r=>!dbvq||((C(r.cid)?C(r.cid).nome+" "+C(r.cid).tel:"")+" "+r.id).toLowerCase().includes(dbvq)).slice().sort((a,b)=>a.retirada.localeCompare(b.retirada)||a.id-b.id),payTot=sm(payIn.map(p=>p.v)),pmKeys=[...PM,...Object.keys(pmMap).filter(k=>!PM.includes(k))],pmH=`<div class="db-pm">${pmKeys.map(k=>{const o=pmMap[k]||{n:0,v:0},pct=payTot?Math.round(o.v/payTot*100):0;return`<div class="db-pm-it"><div class="db-pm-top"><span>${esc(k)}</span><span>${pct}%</span></div><b>${o.n} ${o.n===1?"pagamento":"pagamentos"}</b><small>${brl(o.v)}</small></div>`}).join("")}</div>`;return`<section class="card dbc"><div class="dbh"><h2>Valores (pagos e a pagar)</h2><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><span class="mut">${fLbl(DBG)}</span><button type="button" class="btn ghost xs noprint" id="dbvmore">${dbv.open?"Ocultar":"Ver mais"}</button></div></div><div class="dbp"><u style="width:${ps}%"></u></div><div class="dbl"><span><i class="dot" style="background:#c9a24d"></i>Pago ${brl(pg)}</span><span><i class="dot" style="background:var(--line)"></i>A pagar ${brl(fm)}</span><span>${ps}% do previsto (${brl(prev)}) já foi pago</span></div>${pmH}${dbv.open?`<div class="dbv-box noprint"><div class="dbv-bar"><div class="tabs"><button type="button" data-dbvf="all" class="${dbv.f==="all"?"on":""}">Todos (${rm.length})</button><button type="button" data-dbvf="paid" class="${dbv.f==="paid"?"on":""}">Pagos (${rmPaid.length})</button><button type="button" data-dbvf="due" class="${dbv.f==="due"?"on":""}">A pagar (${rmDue.length})</button></div><input id="dbvq" placeholder="Buscar por nome, telefone ou nº" value="${esc(dbv.q)}"></div><div class="dbv-scroll"><table><thead><tr><th>Nº</th><th>Nome</th><th>Retirada</th><th>Devolução</th><th>Pago</th><th>A pagar</th><th>Status</th><th></th></tr></thead><tbody>${dbvRows.map(r=>{const c=C(r.cid)||{},f=Math.max(0,r.total-r.pago),p0=Math.min(r.pago,r.total);return`<tr class="tr" data-id="${r.id}"><td>#${r.id}</td><td class="td-wrap">${nmSt(r,C(r.cid)?`<button type="button" class="cli-link" data-h="${r.cid}">${esc(c.nome||"Cliente removido")}</button>`:esc(c.nome||"Cliente removido"))}<div class="mut">${esc(c.tel||"—")}</div></td><td>${fd(r.retirada)}${r.retHora?`<div class="mut">${esc(fh(r.retHora))}</div>`:""}</td><td>${fd(r.devolucao)}${r.devHora?`<div class="mut">${esc(fh(r.devHora))}</div>`:""}</td><td>${brl(p0)}</td><td>${f>0?`<span class="tag warn">${brl(f)}</span><button class="rcv" data-pay="${r.id}">Receber</button>`:'<span class="tag ok">quitado</span>'}</td><td>${stag(r)}</td><td>${act(r.id)}</td></tr>`}).join("")||'<tr><td colspan="8" class="mut" style="padding:20px">Nenhum registro encontrado para este filtro.</td></tr>'}</tbody></table></div></div>`:""}</section>`})()}
 <div class="dbg2"><section class="card dbc"><div class="dbh"><h2>Ternos mais alugados</h2>${dbF("t",DBT,yrs)}</div><div class="dbd">${donut}</div></section>
 <section class="card dbc"><div class="dbh"><h2>Vendas realizadas</h2>${svF("d",SVD)}</div><div class="dbl" style="margin:0 0 10px"><span><b>${SV.n}</b> ${SV.n===1?"venda":"vendas"}</span><span>Vendido <b>${brl(SV.t)}</b></span><span>Recebido <b>${brl(SV.p)}</b></span></div><div class="rv">${lVend.map(r=>`<div><span>${fd(r.criada)}${r.criadaHora?" "+esc(fh(r.criadaHora)):""} · #${r.id} · ${cliN(r)}</span><b>${brl(r.total)}</b></div>`).join("")||'<p class="mut">Nenhuma venda neste período.</p>'}</div></section></div>
 <section class="card dbc"><div class="dbh"><h2>Locações, clientes e vendas · ${fShort(DBC)}</h2><div class="dbf">${dbF("c",DBC,yrs)}<div class="dbt noprint"><button data-ds="l" class="${dbs.l?"":"off"}"><i class="dot" style="background:var(--gold)"></i>Locações</button><button data-ds="c" class="${dbs.c?"":"off"}"><i class="dot" style="background:var(--ink)"></i>Clientes</button><button data-ds="v" class="${dbs.v?"":"off"}"><i class="dot" style="background:var(--ok)"></i>Vendas</button></div></div></div><div class="db-sum"><span>Locações: <b>${totCL}</b></span><span>Clientes únicos: <b>${totCK}</b></span><span>Vendas realizadas: <b>${totCV}</b></span></div>${mkChart(false)}</section>
@@ -2618,7 +2618,6 @@ on("[data-chkall]",async e=>{const[id,k]=e.dataset.chkall.split(":"),r=RENT.find
 on("[data-chkedit]",e=>{const[id,k]=e.dataset.chkedit.split(":"),r=RENT.find(x=>x.id===+id);if(r)chkMore(r,k)});
 on("[data-chkrev]",e=>{const[id,k]=e.dataset.chkrev.split(":"),r=RENT.find(x=>x.id===+id);if(r)revertChk(r,k)});
 on("[data-ds]",e=>{dbs[e.dataset.ds]=!dbs[e.dataset.ds];draw()});
-const dby=$("#dbby");if(dby)dby.onchange=()=>{dbBy=dby.value;draw()};
 on("#dbvmore",()=>{dbv.open=!dbv.open;draw()});
 on("[data-dbvf]",e=>{dbv.f=e.dataset.dbvf;draw()});
 const dbvqI=$("#dbvq");if(dbvqI)dbvqI.oninput=()=>{dbv.q=dbvqI.value;draw()};

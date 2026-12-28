@@ -452,6 +452,12 @@ input[type=color]{padding:4px 6px;cursor:pointer}
 .dbt{display:flex;gap:8px;flex-wrap:wrap}.dbt button{border:1px solid var(--line);background:var(--sf2);border-radius:20px;padding:6px 14px;font-size:13px;cursor:pointer;display:flex;align-items:center}.dbt button.off{opacity:.45}
 .dbc>svg{width:100%;height:auto;display:block}
 .db-sum{display:flex;gap:8px 20px;flex-wrap:wrap;margin:-4px 0 12px;font-size:13px;color:var(--mut)}.db-sum b{color:var(--ink)}
+.db-pm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.db-pm-it{background:var(--sf2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.db-pm-top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12.5px;color:var(--mut)}
+.db-pm-it b{font:600 16px/1.2 "Instrument Sans",system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.db-pm-it small{font-size:11.5px;color:var(--mut)}
+@media(max-width:760px){.db-pm{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 /* ===== Relatórios PDF (Dashboard e Tabelas em fundo branco nítido) ===== */
 .db-report,.tbl-report{display:none;background:#fff;color:#111;--ink:#111;--mut:#555;--line:#d8d2c5;--sf:#fff;--sf2:#f6f3eb;--gold:#b8902f;--ok:#1e7a49;--warn:#b04a28;font:11.5px/1.4 Arial,Helvetica,sans-serif}
