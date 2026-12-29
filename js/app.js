@@ -399,7 +399,7 @@ const dbF=(k,f,yrs)=>{const dim=f.m==="00"?31:new Date(+(f.y==="00"?TODAY.slice(
 return `<div class="dbf noprint"><select data-dbf="${k}:d" aria-label="Dia"><option value="00" ${f.d==="00"?"selected":""}>Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===f.d?"selected":""}>${d}</option>`).join("")}</select><select data-dbf="${k}:m" aria-label="Mês"><option value="00" ${f.m==="00"?"selected":""}>Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===f.m?"selected":""}>${m}</option>`).join("")}</select><select data-dbf="${k}:y" aria-label="Ano">${yrs.map(y=>`<option value="${y}" ${y===f.y?"selected":""}>${y}</option>`).join("")}</select></div>`};
 
 let PONTO=[],ptAuth=null,ptConfirm=null,ptEdit=null,PTF={y:TODAY.slice(0,4),m:TODAY.slice(5,7),d:"00",atd:""},ptSumF="all";
-let HOUR_BANK=[],ptAdmTab="resumo",ptMetaModo="mes",ptSumModo="all";
+let HOUR_BANK=[],ptAdmTab="resumo",ptSumModo="all";
 const PT_SEM_SEC=42*3600,PT_MES_SEC=220*3600;
 const todayStr=()=>{const d=new Date();return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())};
 const nowTime=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())+":"+pad(d.getSeconds())};
@@ -465,12 +465,12 @@ function pontoCalc(list){
   return{res,ord,shifts};
 }
 const addHoursHM=(hm,mins)=>{const[h=0,m=0]=String(hm||"00:00").split(":").map(Number);const tot=(h*60+m+mins)%1440;return pad(Math.floor(tot/60))+":"+pad(tot%60)};
-const ptBankSummary=(a,modo=ptMetaModo)=>{
+const ptBankSummary=a=>{
   const myP=PONTO.filter(p=>ptMatch(p,a)).map(p=>({...p,atdId:a.id}));
   const{res}=pontoCalc(myP),r=res[0]||{sec:0,extraSem:0,extraMes:0,hit42:0,hit210:0,byWeek:{},byMonth:{}};
   const curWk=weekRange(TODAY)[0],curYm=TODAY.slice(0,7);
   const wkSec=r.byWeek[curWk]||0,moSec=r.byMonth[curYm]||0;
-  const generated=modo==="mes"?r.extraMes:r.extraSem;
+  const generated=r.extraMes;
   const adjs=HOUR_BANK.filter(b=>ptMatch(b,a));
   const plusSec=sm(adjs.filter(b=>b.min>0).map(b=>b.min*60));
   const minusSec=sm(adjs.filter(b=>b.min<0).map(b=>b.min*60));
@@ -536,8 +536,8 @@ const sumRows=[...allNames.entries()].filter(([id])=>!PTF.atd||id===PTF.atd).map
   const r=resSum.find(x=>x.id===id||x.nome===nome)||{id,nome,dias:0,inN:0,outN:0,lunchN:0,sec:0,lunchSec:0,abertos:0,extraSem:0,extraMes:0,hit42:0,hit210:0};
   const hojeP=PONTO.filter(p=>(p.atdId===id||normTxt(p.atdNome)===normTxt(nome))&&p.d===TODAY).sort((a,b)=>a.hora.localeCompare(b.hora));
   const{shifts:hShifts}=pontoCalc(hojeP),openH=hShifts.find(s=>s.in&&!s.out),ult=hojeP[hojeP.length-1];
-  const bk=ptBankSummary({id,nome},ptMetaModo);
-  const extPeriodo=ptMetaModo==="mes"?r.extraMes:r.extraSem;
+  const bk=ptBankSummary({id,nome});
+  const extPeriodo=r.extraMes;
   let sitHtml='<span class="mut">Sem registro hoje</span>';
   if(openH&&openH.lunchIn&&!openH.lunchOut)sitHtml=`<span class="tag inf">Em almoço desde ${openH.lunchIn.hora.slice(0,5)}</span>`;
   else if(openH&&openH.lunchOut)sitHtml=`<span class="tag ok">Voltou às ${openH.lunchOut.hora.slice(0,5)}</span>`;
@@ -545,7 +545,7 @@ const sumRows=[...allNames.entries()].filter(([id])=>!PTF.atd||id===PTF.atd).map
   else if(ult)sitHtml=`<span class="tag">Saiu às ${ult.hora.slice(0,5)}</span>`;
   return{...r,nome,sitHtml,bk,extPeriodo};
 });
-const bankRows=[...allNames.entries()].filter(([id])=>!PTF.atd||id===PTF.atd).map(([id,nome])=>({id,nome,...ptBankSummary({id,nome},ptMetaModo)}));
+const bankRows=[...allNames.entries()].filter(([id])=>!PTF.atd||id===PTF.atd).map(([id,nome])=>({id,nome,...ptBankSummary({id,nome})}));
 const totSec=sm(res.map(x=>x.sec)),totExtra=sm(sumRows.map(x=>x.extPeriodo)),totOpen=sm(res.map(x=>x.abertos)),totMetas=sumRows.filter(x=>x.hit42>0||x.hit210>0).length;
 const ci=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const ptTabs=[
@@ -554,33 +554,22 @@ const ptTabs=[
   ["historico","Histórico de batidas",ci('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/>')],
   ["manual","Lançamento manual",ci('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>')]
 ];
-const metaSw=`<div class="tabs" style="margin:0" role="group" aria-label="Critério de hora extra"><button type="button" data-ptmeta="mes" class="${ptMetaModo==="mes"?"on":""}">Base: 220h mensais</button><button type="button" data-ptmeta="sem" class="${ptMetaModo==="sem"?"on":""}">Base: 42h semanais</button></div>`;
-const metaHint=`<p class="mut" style="margin:-6px 0 12px;font-size:12.5px">${ptMetaModo==="mes"?"Contando horas extras apenas do que exceder <b>220h no mês</b>.":"Contando horas extras do que exceder <b>42h em cada semana</b> (4 sem. × 42h = 168h)."}</p>`;
-
-const secResumo=`<div class="dbf" style="margin-bottom:14px;justify-content:space-between">
-  <div class="dbf">
-    <select data-ptf="d" aria-label="Dia"><option value="00">Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===PTF.d?"selected":""}>${d}</option>`).join("")}</select>
-    <select data-ptf="m" aria-label="Mês"><option value="00">Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===PTF.m?"selected":""}>${m}</option>`).join("")}</select>
-    <select data-ptf="y" aria-label="Ano">${yrs.map(y=>`<option ${y===PTF.y?"selected":""}>${y}</option>`).join("")}</select>
-    <select data-ptf="atd" aria-label="Filtrar por atendente"><option value="">Todas as atendentes</option>${[...allNames.entries()].map(([id,n])=>`<option value="${esc(id)}" ${PTF.atd===id?"selected":""}>${esc(n)}</option>`).join("")}</select>
-  </div>
-  ${metaSw}
+const secResumo=`<div class="dbf" style="margin-bottom:14px">
+  <select data-ptf="d" aria-label="Dia"><option value="00">Todos os dias</option>${Array.from({length:dim},(_,i)=>pad(i+1)).map(d=>`<option value="${d}" ${d===PTF.d?"selected":""}>${d}</option>`).join("")}</select>
+  <select data-ptf="m" aria-label="Mês"><option value="00">Todos os meses</option>${MN.map((m,i)=>`<option value="${pad(i+1)}" ${pad(i+1)===PTF.m?"selected":""}>${m}</option>`).join("")}</select>
+  <select data-ptf="y" aria-label="Ano">${yrs.map(y=>`<option ${y===PTF.y?"selected":""}>${y}</option>`).join("")}</select>
+  <select data-ptf="atd" aria-label="Filtrar por atendente"><option value="">Todas as atendentes</option>${[...allNames.entries()].map(([id,n])=>`<option value="${esc(id)}" ${PTF.atd===id?"selected":""}>${esc(n)}</option>`).join("")}</select>
 </div>
-${metaHint}
 <div class="stats">
   <div class="stat"><span>Total líquido trabalhado</span><b>${fmtDur(totSec)}</b></div>
-  <div class="stat"><span>Extras (${ptMetaModo==="mes"?"acima de 220h/mês":"acima de 42h/sem"})</span><b>${fmtDur(totExtra)}</b></div>
+  <div class="stat"><span>Extras (acima de 220h/mês)</span><b>${fmtDur(totExtra)}</b></div>
   <div class="stat"><span>Metas atingidas (42h / 220h)</span><b>${totMetas}</b></div>
   <div class="stat ${totOpen>0?"bad":""}"><span>Batidas em aberto</span><b>${totOpen}</b></div>
 </div>
-<section class="card scroll"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 14px 8px"><h2>Horas trabalhadas por atendente</h2><div class="tabs" style="margin:0" role="group" aria-label="Filtro de dias da tabela"><button type="button" data-ptsum="all" class="${ptSumModo==="all"?"on":""}">Todo</button><button type="button" data-ptsum="1a15" class="${ptSumModo==="1a15"?"on":""}">1 a 15 dias</button></div></div><table><thead><tr><th>Atendente</th><th>Dias</th><th>Entr./Saídas</th><th>Almoço</th><th>Total líquido</th><th>Metas (42h / 220h)</th><th>Extras (${ptMetaModo==="mes"?"220h":"42h"})</th><th>Situação hoje</th></tr></thead><tbody>${sumRows.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${x.dias}</td><td>${x.inN} / ${x.outN}</td><td>${x.lunchSec?fmtDur(x.lunchSec):'<span class="mut">—</span>'}</td><td><b>${fmtDur(x.sec)}</b>${x.abertos?` <span class="tag warn">${x.abertos} em aberto</span>`:""}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${x.hit42?`<span class="tag ok">42h/sem (${x.hit42}×)</span>`:""}${x.hit210?`<span class="tag ok">220h/mês</span>`:""}${!x.hit42&&!x.hit210?'<span class="mut">—</span>':""}</div></td><td>${x.extPeriodo>0?`<span class="tag inf">+${fmtDur(x.extPeriodo)}</span>`:'<span class="mut">0s</span>'}</td><td>${x.sitHtml}</td></tr>`).join("")||'<tr><td colspan="8" class="mut" style="padding:20px">Nenhuma atendente cadastrada.</td></tr>'}</tbody></table></section>`;
+<section class="card scroll"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:16px 14px 8px"><h2>Horas trabalhadas por atendente</h2><div class="tabs" style="margin:0" role="group" aria-label="Filtro de dias da tabela"><button type="button" data-ptsum="all" class="${ptSumModo==="all"?"on":""}">Todo</button><button type="button" data-ptsum="1a15" class="${ptSumModo==="1a15"?"on":""}">1 a 15 dias</button></div></div><table><thead><tr><th>Atendente</th><th>Dias</th><th>Entr./Saídas</th><th>Almoço</th><th>Total líquido</th><th>Metas (42h / 220h)</th><th>Extras (220h)</th><th>Situação hoje</th></tr></thead><tbody>${sumRows.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${x.dias}</td><td>${x.inN} / ${x.outN}</td><td>${x.lunchSec?fmtDur(x.lunchSec):'<span class="mut">—</span>'}</td><td><b>${fmtDur(x.sec)}</b>${x.abertos?` <span class="tag warn">${x.abertos} em aberto</span>`:""}</td><td><div style="display:flex;gap:4px;flex-wrap:wrap">${x.hit42?`<span class="tag ok">42h/sem (${x.hit42}×)</span>`:""}${x.hit210?`<span class="tag ok">220h/mês</span>`:""}${!x.hit42&&!x.hit210?'<span class="mut">—</span>':""}</div></td><td>${x.extPeriodo>0?`<span class="tag inf">+${fmtDur(x.extPeriodo)}</span>`:'<span class="mut">0s</span>'}</td><td>${x.sitHtml}</td></tr>`).join("")||'<tr><td colspan="8" class="mut" style="padding:20px">Nenhuma atendente cadastrada.</td></tr>'}</tbody></table></section>`;
 
-const secBanco=`<div class="dbf" style="margin-bottom:14px;justify-content:space-between">
-  <p class="mut" style="margin:0">Saldo acumulado considerando todas as horas desde o início menos folgas compensadas e pagamentos.</p>
-  ${metaSw}
-</div>
-${metaHint}
-<section class="card scroll" style="margin-bottom:16px"><div style="padding:16px 14px 8px"><h2>Saldo do Banco de Horas · ${ptMetaModo==="mes"?"Base 220h mensais":"Base 42h semanais"}</h2></div><table><thead><tr><th>Atendente</th><th>Semana atual</th><th>Mês atual</th><th>Extras geradas</th><th>Ajustes (+)</th><th>Compensado / Pago (−)</th><th>Saldo atual</th></tr></thead><tbody>${bankRows.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${fmtDur(x.wkSec)}${x.wkSec>=PT_SEM_SEC?' <span class="tag ok">42h ✓</span>':""}</td><td>${fmtDur(x.moSec)}${x.moSec>=PT_MES_SEC?' <span class="tag ok">220h ✓</span>':""}</td><td><b>${fmtDur(x.generated)}</b></td><td>${x.plusSec?`<span class="tag ok">+${fmtDur(x.plusSec)}</span>`:'<span class="mut">0s</span>'}</td><td>${x.minusSec?`<span class="tag inf">${fmtSignedDur(x.minusSec)}</span>`:'<span class="mut">0s</span>'}</td><td><span class="tag ${x.saldoSec>0?"ok":x.saldoSec<0?"warn":""}"><b>${fmtSignedDur(x.saldoSec)}</b></span></td></tr>`).join("")||'<tr><td colspan="7" class="mut" style="padding:20px">Nenhuma atendente cadastrada.</td></tr>'}</tbody></table></section>
+const secBanco=`<p class="mut" style="margin:0 0 12px">Saldo acumulado considerando todas as horas extras acima de <b>220h mensais</b> menos folgas compensadas e pagamentos.</p>
+<section class="card scroll" style="margin-bottom:16px"><div style="padding:16px 14px 8px"><h2>Saldo do Banco de Horas · Meta 220h mensais</h2></div><table><thead><tr><th>Atendente</th><th>Semana atual</th><th>Mês atual</th><th>Extras geradas</th><th>Ajustes (+)</th><th>Compensado / Pago (−)</th><th>Saldo atual</th></tr></thead><tbody>${bankRows.map(x=>`<tr><td><b>${esc(x.nome)}</b></td><td>${fmtDur(x.wkSec)}${x.wkSec>=PT_SEM_SEC?' <span class="tag ok">42h ✓</span>':""}</td><td>${fmtDur(x.moSec)}${x.moSec>=PT_MES_SEC?' <span class="tag ok">220h ✓</span>':""}</td><td><b>${fmtDur(x.generated)}</b></td><td>${x.plusSec?`<span class="tag ok">+${fmtDur(x.plusSec)}</span>`:'<span class="mut">0s</span>'}</td><td>${x.minusSec?`<span class="tag inf">${fmtSignedDur(x.minusSec)}</span>`:'<span class="mut">0s</span>'}</td><td><span class="tag ${x.saldoSec>0?"ok":x.saldoSec<0?"warn":""}"><b>${fmtSignedDur(x.saldoSec)}</b></span></td></tr>`).join("")||'<tr><td colspan="7" class="mut" style="padding:20px">Nenhuma atendente cadastrada.</td></tr>'}</tbody></table></section>
 <section class="card dbc" style="margin-bottom:16px"><h2 style="margin:0 0 12px">Lançar movimentação no Banco de Horas</h2><div class="g2">
   <div><label for="hb-atd">Atendente</label><select id="hb-atd">${ATD.map(a=>`<option value="${a.id}">${esc(a.nome)}</option>`).join("")||'<option value="">Sem atendentes</option>'}</select></div>
   <div><label for="hb-d">Data</label><input id="hb-d" type="date" value="${TODAY}"></div>
@@ -1945,7 +1934,7 @@ if(k==="ponto"){
   const isAtv=p=>p.atdId?atdIds.has(p.atdId):atdNomes.has(normTxt(p.atdNome));
   const base=PONTO.filter(p=>isAtv(p)&&ptInF(p.d,PTF)&&(!PTF.atd||p.atdId===PTF.atd));
   const{res,ord,shifts}=pontoCalc(base),totSec=sm(res.map(x=>x.sec));
-  return{title:"Relatório de Controle de Ponto",file:"controle-de-ponto",meta:[`Período: ${fLbl(PTF)}`,`Critério de extras: ${ptMetaModo==="mes"?"220h mensais":"42h semanais"}`,`Resumo por atendente: ${res.map(x=>x.nome+" ("+fmtDur(x.sec)+")").join(" · ")||"—"}`],kpis:[{l:"Total líquido",v:fmtDur(totSec)},{l:"Registros",v:ord.length},{l:"Atendentes",v:res.length}],head:["Data","Atendente","Entrada","Almoço","Retorno","Saída","Pausa","Trabalhado","Origem"],body:shifts.map(s=>[fd(s.d),s.atdNome,s.in?s.in.hora:"—",s.lunchIn?s.lunchIn.hora:"—",s.lunchOut?s.lunchOut.hora:"—",s.out?s.out.hora:"Em aberto",s.lunchSec?fmtDur(s.lunchSec):"—",s.dur!=null?fmtDur(s.dur):"—",ptOrig(s)]),numCols:[]};
+  return{title:"Relatório de Controle de Ponto",file:"controle-de-ponto",meta:[`Período: ${fLbl(PTF)}`,"Critério de extras: acima de 220h mensais",`Resumo por atendente: ${res.map(x=>x.nome+" ("+fmtDur(x.sec)+")").join(" · ")||"—"}`],kpis:[{l:"Total líquido",v:fmtDur(totSec)},{l:"Registros",v:ord.length},{l:"Atendentes",v:res.length}],head:["Data","Atendente","Entrada","Almoço","Retorno","Saída","Pausa","Trabalhado","Origem"],body:shifts.map(s=>[fd(s.d),s.atdNome,s.in?s.in.hora:"—",s.lunchIn?s.lunchIn.hora:"—",s.lunchOut?s.lunchOut.hora:"—",s.out?s.out.hora:"Em aberto",s.lunchSec?fmtDur(s.lunchSec):"—",s.dur!=null?fmtDur(s.dur):"—",ptOrig(s)]),numCols:[]};
 }
 if(k==="stock"){
   const rows=stockRows(),uso=id=>RENT.filter(r=>r.itens.includes(id)&&r.st!=="devolvido").length;
@@ -2847,7 +2836,6 @@ else{if(D.reqIds&&D.reqIds.length){for(const reqId of D.reqIds){try{await API.li
 on("#ptadmbtn",()=>go("pontoadm"));
 on("#ptout",()=>{ptAuth=null;ptConfirm=null;draw()});
 on("[data-ptadmtab]",e=>{ptAdmTab=e.dataset.ptadmtab;draw();window.scrollTo(0,0)});
-on("[data-ptmeta]",e=>{ptMetaModo=e.dataset.ptmeta;draw()});
 on("[data-ptsum]",e=>{ptSumModo=e.dataset.ptsum;draw()});
 const ptAtd=$("#ptatd");if(ptAtd)ptAtd.onchange=async()=>{const a=ATD.find(x=>x.id===ptAtd.value);if(!a){ptAuth=null;ptConfirm=null;draw();return}const p=await askPin({title:"PIN de "+a.nome,sub:"Informe seu PIN de 4 números para registrar o ponto.",check:v=>API.verifyAttendantPin(a.id,v)});if(p){try{PONTO=await API.listPonto()}catch(_){}ptAuth={id:a.id,nome:a.nome,pin:p};ptConfirm=null}else{ptAuth=null}draw()};
 on("[data-ptpunch]",el=>busyRun(el,async()=>{
