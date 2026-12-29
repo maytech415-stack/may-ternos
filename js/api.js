@@ -87,6 +87,7 @@
       d: p.data,
       n: Number(p.parcelas || 1)
     })),
+    pgsPlan: Array.isArray(r.pgs_plan) ? r.pgs_plan : [],
     assin: !!r.assin,
     st: r.st,
     cancel: (r.cancel_info && Object.keys(r.cancel_info).length) ? r.cancel_info : null,
@@ -360,6 +361,7 @@
         edit_hist: dados.editHist || [],
         suit_links: Array.isArray(dados.suitLinks) ? dados.suitLinks : [],
         itens_snap: Array.isArray(dados.itensSnap) ? dados.itensSnap : [],
+        pgs_plan: Array.isArray(dados.pgsPlan) ? dados.pgsPlan : [],
         attendant_id: dados.atendId ? Number(dados.atendId) : null,
         attendant_nome: dados.atend || "",
         attended_at: dados.atendTs || null
@@ -439,7 +441,7 @@
       if(editHist) upd.edit_hist = editHist;
       await must(sb.from("rentals").update(upd).eq("id", Number(id)));
     },
-    async addPayment(rentalId, p, editHist){
+    async addPayment(rentalId, p, editHist, pgsPlan){
       await must(sb.from("payments").insert({
         rental_id: Number(rentalId),
         metodo: p.m,
@@ -447,8 +449,11 @@
         data: p.d,
         parcelas: Number(p.n || 1)
       }));
-      if(editHist){
-        await must(sb.from("rentals").update({ edit_hist: editHist }).eq("id", Number(rentalId)));
+      const rUpd = {};
+      if(editHist) rUpd.edit_hist = editHist;
+      if(pgsPlan !== undefined) rUpd.pgs_plan = pgsPlan;
+      if(Object.keys(rUpd).length){
+        await must(sb.from("rentals").update(rUpd).eq("id", Number(rentalId)));
       }
       const [freshR, items, pays] = await Promise.all([
         must(sb.from("rentals").select("*").eq("id", Number(rentalId)).single()),

@@ -37,7 +37,7 @@ const hasCliReq=x=>!!(x&&(x.nome||"").trim().split(/\s+/).length>=2&&(x.cpf||"")
 const findDupCli=(nome,cpfd,teld,exId)=>CLIENTS.find(x=>{if(exId!=null&&x.id===exId)return false;const xCpf=(x.cpf||"").replace(/\D/g,"");if(cpfd&&xCpf&&xCpf===cpfd)return true;const xTel=(x.tel||"").replace(/\D/g,"");return !!(nome&&teld&&xTel===teld&&normTxt(x.nome).trim()===normTxt(nome).trim())});
 const C=id=>CLIENTS.find(x=>x.id===id),nm=r=>esc((C(r.cid)||{}).nome||"Cliente removido"),fn=r=>esc(((C(r.cid)||{}).nome||"—").split(" ")[0]);
 const nowHM=()=>{const d=new Date();return pad(d.getHours())+":"+pad(d.getMinutes())};
-const blank=()=>({edit:null,cli:null,cliOk:false,novo:false,nc:{},ncDup:null,ncErr:"",criada:TODAY,criadaHora:nowHM(),evento:"",retirada:"",retHora:"17:00",devolucao:"",devHora:"10:00",itens:[],keepSnaps:[],pgs:[{m:"Pix",v:"",d:TODAY}],tm:"",aj:{},atd:"",atdNome:"",atdTs:"",reqIds:[],suitLinks:[],lkOpen:false,lkQ:"",lkCid:0,lkRid:0,lkSwap:null});
+const blank=()=>({edit:null,cli:null,cliOk:false,novo:false,nc:{},ncDup:null,ncErr:"",criada:TODAY,criadaHora:nowHM(),evento:"",retirada:"",retHora:"17:00",devolucao:"",devHora:"10:00",itens:[],keepSnaps:[],pgs:[{m:"Pix",v:"",d:TODAY,pago:true}],tm:"",aj:{},atd:"",atdNome:"",atdTs:"",reqIds:[],suitLinks:[],lkOpen:false,lkQ:"",lkCid:0,lkRid:0,lkSwap:null});
 D=blank();
 const usedN=id=>D.retirada?RENT.filter(r=>r.id!==D.edit&&r.st!=="devolvido"&&r.st!=="cancelado"&&r.itens.includes(id)&&r.retirada<=D.devolucao&&r.devolucao>=D.retirada).length:0;
 const busy=id=>{const p=STOCK.find(x=>x.id===id);return !p||usedN(id)>=p.qty};
@@ -196,7 +196,8 @@ function newR(cli,preset){back=view;rentView=null;D=blank();if(cli)D.cli={...cli
 function goCli(cid){if(!C(cid))return show("Cliente não encontrado");rentView=null;if(view!=="hist")hback={v:view,open:D&&D.open};hid=cid;menu=null;go("hist")}
 function openC(id){if(view!=="new")back=view;rentView=null;D={open:id};view="contract";draw();window.scrollTo(0,0)}
 function startEdit(id){const r=RENT.find(x=>x.id===id),aCur=ATD.find(x=>x.id===(r.atendId||""));rentView=null;if(view!=="contract")back=view;
-D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",criada:r.criada||TODAY,criadaHora:r.criadaHora||"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,devHora:r.devHora||"",itens:r.itens.filter(i=>STOCK.some(s=>s.id===i)),keepSnaps:(r.itensSnap||[]).filter(sn=>!STOCK.some(s=>s.id===String(sn.id))),pgs:pgsOf(r).length?pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY})):[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||(aCur?aCur.nome:""),atdTs:r.atendTs||"",reqIds:[],suitLinks:Array.isArray(r.suitLinks)?r.suitLinks.map(l=>({...l})):[],lkOpen:!!(r.suitLinks&&r.suitLinks.length),lkQ:"",lkCid:0,lkRid:0,lkSwap:null};
+const edPaid=pgsOf(r).map(p=>({...p,d:p.d||r.criada||TODAY,pago:true})),edPlan=Array.isArray(r.pgsPlan)?r.pgsPlan.map(p=>({m:p.m||"Pix",v:String(p.v??""),d:p.d||r.retirada||TODAY,n:p.n||1,pago:false})):[],edPgs=[...edPaid,...edPlan];
+D={edit:id,cli:{...C(r.cid)},novo:false,nc:{},ncDup:null,ncErr:"",criada:r.criada||TODAY,criadaHora:r.criadaHora||"",evento:r.evento,retirada:r.retirada,retHora:r.retHora||"",devolucao:r.devolucao,devHora:r.devHora||"",itens:r.itens.filter(i=>STOCK.some(s=>s.id===i)),keepSnaps:(r.itensSnap||[]).filter(sn=>!STOCK.some(s=>s.id===String(sn.id))),pgs:edPgs.length?edPgs:[{m:PM.includes(r.pagto)?r.pagto:"Pix",v:String(r.pago),d:r.criada||TODAY,pago:true}],tm:r.total!==baseOf(r)?String(r.total):"",aj:{...(r.aj||{})},atd:r.atendId||"",atdNome:r.atend||(aCur?aCur.nome:""),atdTs:r.atendTs||"",reqIds:[],suitLinks:Array.isArray(r.suitLinks)?r.suitLinks.map(l=>({...l})):[],lkOpen:!!(r.suitLinks&&r.suitLinks.length),lkQ:"",lkCid:0,lkRid:0,lkSwap:null};
 view="new";tab="Terno";gtab="all";itLinha="all";QADD={open:false,auth:false,linha:"Adulto",cat:"Terno",modelo:"",cor:"",hex:"#c9a24d",tam:"",preco:"",err:""};q="";sz="";corF="";wcq="";draw();window.scrollTo(0,0)}
 const closeNav=()=>{const n=$("#nav"),o=$("#navov"),m=$("#mmenu");if(n)n.classList.remove("open");if(o)o.classList.remove("open");if(m)m.setAttribute("aria-expanded","false")};
 document.querySelectorAll("nav [data-v]").forEach(b=>b.onclick=()=>{closeNav();go(b.dataset.v)});
@@ -1151,6 +1152,9 @@ const diffRental=(oldR,newD,newL)=>{
   const oldPgs=pgsOf(oldR).map(p=>`${p.m}${NP(p.n)} ${brl(p.v)} (${fd(p.d||oldR.criada)})`).join(" + ")||"Nenhum";
   const newPgs=(newL||[]).map(p=>`${p.m}${NP(p.n)} ${brl(p.v)} (${fd(p.d||newD.criada)})`).join(" + ")||"Nenhum";
   if(Math.abs(Number(oldR.pago)-Number(newD.pago))>0.001||oldPgs!==newPgs)ch.push(`Pagamentos: ${oldPgs} → ${newPgs}`);
+  const oldPlan=(Array.isArray(oldR.pgsPlan)?oldR.pgsPlan:[]).map(p=>`${p.m}${NP(p.n)} ${brl(p.v)} (${fd(p.d)})`).join(" + ")||"Nenhum";
+  const newPlan=(Array.isArray(newD.pgsPlan)?newD.pgsPlan:[]).map(p=>`${p.m}${NP(p.n)} ${brl(p.v)} (${fd(p.d)})`).join(" + ")||"Nenhum";
+  if(oldPlan!==newPlan)ch.push(`A pagar (agendado): ${oldPlan} → ${newPlan}`);
   const oAj=ajPlain(oldR.aj).join(" · "),nAj=ajPlain(newD.aj).join(" · ");
   if(oAj!==nAj)ch.push(`Ajustes: ${oAj||"Nenhum"} → ${nAj||"Nenhum"}`);
   const oLk=(oldR.suitLinks||[]).map(l=>"#"+l.rid).join(", "),nLk=(newD.suitLinks||[]).map(l=>"#"+l.rid).join(", ");
@@ -1185,8 +1189,8 @@ ${ph.length?ph.map(({p,h})=>`<div class="row" style="padding:10px 0"><div style=
 </div></div>`}
 
 const pgsOf=r=>r.pgs&&r.pgs.length?r.pgs:(r.pago>0?[{m:r.pagto.split(" + ")[0],v:String(r.pago)}]:[]);
-const pgBox=r=>{const ps=pgsOf(r),f=Math.max(0,r.total-r.pago);return `<div class="itl"><b>Pagamentos</b>${ps.map(p=>`<span class="tag">${p.m}${NP(p.n)} ${brl(p.v)}${p.d?" · "+fd(p.d):""}</span>`).join(" ")||'<span class="mut">nenhum ainda</span>'}${f>0?`<span class="tag warn">falta ${brl(f)}</span><button class="rcv" data-pay="${r.id}">Registrar pagamento</button>`:'<span class="tag ok">quitado</span>'}</div>`};
-function openPay(id){const r=RENT.find(x=>x.id===id);menu=null;pay={id,m:"Pix",v:String(Math.max(0,r.total-r.pago)),d:TODAY,err:""};draw()}
+const pgBox=r=>{const ps=pgsOf(r),pl=Array.isArray(r.pgsPlan)?r.pgsPlan:[],f=Math.max(0,r.total-r.pago);return `<div class="itl"><b>Pagamentos</b>${ps.map(p=>`<span class="tag ok">✓ ${p.m}${NP(p.n)} ${brl(p.v)}${p.d?" · "+fd(p.d):""}</span>`).join(" ")}${pl.map((p,idx)=>`<span class="tag inf">A pagar: ${p.m}${NP(p.n)} ${brl(p.v)}${p.d?" · "+fd(p.d):""}</span><button class="rcv" data-payplan="${r.id}:${idx}">Dar baixa</button>`).join(" ")}${!ps.length&&!pl.length?'<span class="mut">nenhum ainda</span>':""}${f>0?`<span class="tag warn">falta ${brl(f)}</span><button class="rcv" data-pay="${r.id}">Registrar pagamento</button>`:'<span class="tag ok">quitado</span>'}</div>`};
+function openPay(id,planIdx=null){const r=RENT.find(x=>x.id===id);if(!r)return;const pl=Array.isArray(r.pgsPlan)?r.pgsPlan:[],it=planIdx!=null?pl[planIdx]:null;menu=null;pay={id,planIdx,m:it&&PM.includes(it.m)?it.m:"Pix",v:String(it?it.v:Math.max(0,r.total-r.pago)),d:TODAY,n:it&&it.n?it.n:1,err:""};draw()}
 const payModal=()=>{const r=RENT.find(x=>x.id===pay.id),f=Math.max(0,r.total-r.pago);
 return `<div class="ov"><div class="mod" role="dialog" aria-modal="true" aria-label="Registrar pagamento"><h2>Registrar pagamento</h2>
 <p class="mut" style="margin:6px 0 16px">#${r.id} · ${nm(r)}<br>Total ${brl(r.total)} · Pago ${brl(r.pago)} · <b>Falta ${brl(f)}</b></p>
@@ -1508,7 +1512,7 @@ ${reqsC.length?`<section class="card" style="margin-top:16px"><h2 style="margin-
 
 const lastCliAj=cid=>RENT.filter(r=>r.cid===cid&&r.id!==D.edit&&ajPlain(r.aj).length).sort((a,b)=>b.evento.localeCompare(a.evento))[0];
 function wiz(){
-const c=D.cli,okC=!!c,okD=!!D.evento,okI=D.itens.length>0,okA=D.edit?!!D.atdNome:!!(D.atd&&D.atdNome),t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),over=D.pgs.reduce((s,p)=>s+(p.v!==""?+p.v:0),0)>t+.001;
+const c=D.cli,okC=!!c,okD=!!D.evento,okI=D.itens.length>0,okA=D.edit?!!D.atdNome:!!(D.atd&&D.atdNome),t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((s,v,i)=>s+(D.pgs[i]&&D.pgs[i].pago!==false?v:0),0)),apg=ef.reduce((s,v,i)=>s+(D.pgs[i]&&D.pgs[i].pago===false?v:0),0),over=ef.reduce((a,b)=>a+b,0)>t+.001;
 const sug=wcq&&!c?CLIENTS.filter(x=>normTxt(x.nome+" "+x.cpf+" "+x.tel).includes(normTxt(wcq))||(wcq.replace(/\D/g,"").length>=3&&((x.cpf||"")+" "+(x.tel||"")).replace(/\D/g,"").includes(wcq.replace(/\D/g,"")))):[];
 const catIts=STOCK.filter(s=>s.cat===tab&&(itLinha==="all"||(s.linha||"Adulto")===itLinha)&&(tab!=="Gravata"||gtab==="all"||(gtab==="borb"?isBorb(s):!isBorb(s))));
 const corQ=normTxt(corF).trim(),szQ=normTxt(sz).trim();
@@ -1609,9 +1613,9 @@ return`<div class="lk-box${lks.length?" has":""}">
 <section class="card sec"><h2>${dt(4,okI&&okC&&okD)}Pagamento</h2>
 <div style="max-width:240px"><label>Valor total (R$)</label><input type="number" id="tm" min="0" value="${D.tm}" placeholder="${soma(D.itens).toFixed(2)}"></div>
 <div class="sub">Formas de pagamento</div>
-${D.pgs.map((p,i)=>`<div class="pl"><select data-pm="${i}" aria-label="Forma de pagamento">${PM.map(m=>`<option ${p.m===m?"selected":""}>${m}</option>`).join("")}</select><input type="number" min="0" data-pv="${i}" value="${p.v}" placeholder="${ef[i].toFixed(2)}" aria-label="Valor em ${p.m}"><input type="date" data-pd="${i}" value="${esc(p.d||TODAY)}" aria-label="Data do pagamento">${D.pgs.length>1?`<button class="btn ghost" data-pr="${i}" aria-label="Remover forma de pagamento">×</button>`:"<span></span>"}${p.m==="Crédito"?`<select data-pn="${i}" aria-label="Parcelas" style="grid-column:1/-1;max-width:220px">${Array.from({length:12},(_,k)=>k+1).map(n=>`<option value="${n}" ${(+p.n||1)===n?"selected":""}>${n===1?"À vista (1x)":n+"x"+(ef[i]>0?" de "+brl(ef[i]/n):"")}</option>`).join("")}</select>`:""}</div>`).join("")}
-<button class="btn ghost" id="padd">+ Adicionar forma de pagamento</button>
-<p class="mut" style="margin:10px 0 0">Pago agora: <b>${brl(pg)}</b> · Falta: <b>${brl(Math.max(0,t-pg))}</b>${over?' <span class="tag warn">soma acima do total</span>':""}</p>
+${D.pgs.map((p,i)=>{const isPd=p.pago!==false;return`<div class="pl"><select data-pm="${i}" aria-label="Forma de pagamento">${PM.map(m=>`<option ${p.m===m?"selected":""}>${m}</option>`).join("")}</select><input type="number" min="0" data-pv="${i}" value="${p.v}" placeholder="${ef[i].toFixed(2)}" aria-label="Valor em ${p.m}"><input type="date" data-pd="${i}" value="${esc(p.d||TODAY)}" aria-label="Data do pagamento"><label class="pl-chk ${isPd?"ok":"pend"}" title="${isPd?"Valor já recebido":"Valor agendado como a pagar"}"><input type="checkbox" data-ppago="${i}" ${isPd?"checked":""}><span>${isPd?"Pago":"A pagar"}</span></label>${D.pgs.length>1?`<button class="btn ghost" data-pr="${i}" aria-label="Remover forma de pagamento">×</button>`:"<span></span>"}${p.m==="Crédito"?`<select data-pn="${i}" aria-label="Parcelas" style="grid-column:1/-1;max-width:220px">${Array.from({length:12},(_,k)=>k+1).map(n=>`<option value="${n}" ${(+p.n||1)===n?"selected":""}>${n===1?"À vista (1x)":n+"x"+(ef[i]>0?" de "+brl(ef[i]/n):"")}</option>`).join("")}</select>`:""}</div>`}).join("")}
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="padd" type="button">+ Adicionar forma de pagamento</button>${D.retirada&&D.retirada>TODAY?`<button class="btn ghost" id="paddret" type="button">+ A pagar na retirada (${fd(D.retirada)})</button>`:""}</div>
+<p class="mut" style="margin:10px 0 0">Pago agora: <b>${brl(pg)}</b>${apg>0?` · A pagar (agendado): <b>${brl(apg)}</b>`:""} · Falta: <b>${brl(Math.max(0,t-pg))}</b>${over?' <span class="tag warn">soma acima do total</span>':""}</p>
 ${urgH()}<div class="hint">Soma das peças: <b>${brl(soma(D.itens))}</b>. ${D.tm!==""?`Valor promocional ativo (${brl(Math.abs(soma(D.itens)-t))} ${t<soma(D.itens)?"abaixo":"acima"} da soma). <button class="btn ghost" id="tmr" style="padding:4px 10px;margin-left:6px">Voltar ao valor calculado</button>`:"Para aplicar um preço promocional ou de conjunto, digite o valor total acima."}</div></section>
 </div>
 <aside class="card sum"><h2 style="margin-bottom:10px">Resumo</h2>
@@ -1675,7 +1679,7 @@ ${a.obs?`<div class="aj-obs"><b>Obs.:</b> ${esc(a.obs)}</div>`:""}
 </div></div>`}
 
 function contractSingleHtml(r,c,its,t,isDup=false){
-const ps=pgsOf(r),f=Math.max(0,r.total-r.pago);
+const ps=pgsOf(r),pl=Array.isArray(r.pgsPlan)?r.pgsPlan:[],f=Math.max(0,r.total-r.pago);
 const addrLines=[t.endereco,t.contato].filter(Boolean);
 const clChars=(t.clausulas||[]).reduce((a,c)=>a+(c[0]+c[1]).length,0);
 const nLoad=its.length+Math.max(0,ps.length-2)+Math.max(0,Math.ceil((clChars-1250)/160));
@@ -1712,7 +1716,7 @@ return `<div class="${isDup?"c2-copy c2-dup":"paper c2-copy"}${densCls}"${isDup?
         <div class="c2-sec-h"><span>RETIRADA</span><i></i></div>
         <div class="c2-kv"><b>Data:</b> ${fd(r.retirada)} &nbsp; <b>Horário:</b> ${r.retHora?esc(fh(r.retHora)):"—"}<br><b>Evento:</b> ${fd(r.evento)}${r.atend?` &nbsp; <b>Atend.:</b> ${esc(r.atend)}`:""}</div>
         <div class="c2-sec-h" style="margin-top:4px"><span>PAGAMENTO</span><i></i></div>
-        <div class="c2-kv">${ps.map(p=>`${p.d?fd(p.d)+" · ":""}${esc(p.m)}${NP(p.n)} · <b>${brl(p.v)}</b>`).join("<br>")||"Nenhum pagamento registrado"}<div style="margin-top:2px"><b>Pago:</b> ${brl(r.pago)} &nbsp; <b>Restante:</b> ${brl(f)}</div></div>
+        <div class="c2-kv">${[...ps.map(p=>`${p.d?fd(p.d)+" · ":""}${esc(p.m)}${NP(p.n)} · <b>${brl(p.v)}</b> (Pago)`),...pl.map(p=>`${p.d?fd(p.d)+" · ":""}${esc(p.m)}${NP(p.n)} · <b>${brl(p.v)}</b> (A pagar)`)].join("<br>")||"Nenhum pagamento registrado"}<div style="margin-top:2px"><b>Pago:</b> ${brl(r.pago)} &nbsp; <b>Restante:</b> ${brl(f)}</div></div>
       </div>
       <div>
         <div class="c2-sec-h"><span>DEVOLUÇÃO</span><i></i></div>
@@ -2294,6 +2298,7 @@ if(view==="home"&&IS_ADMIN&&homeTab==="metrics"){
 }
 document.querySelectorAll(".wa").forEach(a=>a.onclick=e=>{e.stopPropagation();if(a.getAttribute("href")==="#semtel"){e.preventDefault();show("Cliente sem telefone cadastrado")}});
 document.querySelectorAll("[data-pay]").forEach(b=>b.onclick=e=>{e.stopPropagation();openPay(+b.dataset.pay)});
+document.querySelectorAll("[data-payplan]").forEach(b=>b.onclick=e=>{e.stopPropagation();const[rid,idx]=b.dataset.payplan.split(":");openPay(+rid,+idx)});
 on("[data-ajm]",e=>{menu=null;ajView=+e.dataset.ajm;draw()});
 on("#ajclose",()=>{ajView=null;draw()});
 on("#ajedit",()=>{const id=ajView;ajView=null;startEdit(id)});
@@ -2310,8 +2315,21 @@ on("#pcan",()=>{pay=null;draw()});
 on("#pok",()=>busyRun("#pok",async()=>{const r=RENT.find(x=>x.id===pay.id),f=r.total-r.pago,v=+pay.v;
 if(!(v>0)){pay.err="Informe um valor maior que zero.";return draw()}
 if(v>f+.001){pay.err="O valor passa do que falta pagar ("+brl(f)+").";return draw()}
+const nextPlan=Array.isArray(r.pgsPlan)?r.pgsPlan.map(x=>({...x})):[];
+if(pay.planIdx!=null&&nextPlan[pay.planIdx]){
+  const cur=nextPlan[pay.planIdx];
+  if(v<+cur.v-0.001)cur.v=+(+cur.v-v).toFixed(2);
+  else nextPlan.splice(pay.planIdx,1);
+}else if(nextPlan.length){
+  let rem=v;
+  for(let i=0;i<nextPlan.length&&rem>0.001;){
+    const cv=+nextPlan[i].v||0;
+    if(rem>=cv-0.001){rem-=cv;nextPlan.splice(i,1)}
+    else{nextPlan[i].v=+(cv-rem).toFixed(2);rem=0;i++}
+  }
+}
 const oldPago=r.pago,nextEH=addEditLog({...r},IS_ADMIN?"Administração":(r.atend||"Atendimento"),"Pagamento registrado",[`${pay.m}${NP(pay.n)} ${brl(v)} (${fd(pay.d||TODAY)})`,`Pago: ${brl(oldPago)} → ${brl(Math.min(r.total,oldPago+v))}`]);
-const upd=await API.addPayment(r.id,{m:pay.m,v,d:pay.d||TODAY,n:pay.m==="Crédito"?(+pay.n||1):1},nextEH);Object.assign(r,upd);
+const upd=await API.addPayment(r.id,{m:pay.m,v,d:pay.d||TODAY,n:pay.m==="Crédito"?(+pay.n||1):1},nextEH,nextPlan);Object.assign(r,upd);
 await addNotif({tipo:"pagamento",titulo:`Pagamento registrado · #${r.id}`,detalhe:`${(C(r.cid)||{}).nome||"Cliente"} · ${pay.m} ${brl(v)}`,autor:IS_ADMIN?"Administração":(r.atend||"Atendimento"),refId:r.id});
 const q=r.total-r.pago<=.001;pay=null;show(q?"Pagamento registrado: locação quitada":"Pagamento de "+brl(v)+" registrado")}));
 on("[data-sn]",()=>startS(null,true));
@@ -2797,9 +2815,11 @@ show(`${created.nome} adicionada à locação`)}));
 document.querySelectorAll("[data-pm]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pm].m=x.value;if(x.value!=="Crédito")delete D.pgs[+x.dataset.pm].n;else D.pgs[+x.dataset.pm].n=D.pgs[+x.dataset.pm].n||1;draw()});
 document.querySelectorAll("[data-pn]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pn].n=+x.value;draw()});
 document.querySelectorAll("[data-pv]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pv].v=x.value;draw()});
-document.querySelectorAll("[data-pd]").forEach(x=>x.onchange=()=>{D.pgs[+x.dataset.pd].d=x.value||TODAY});
+document.querySelectorAll("[data-pd]").forEach(x=>x.onchange=()=>{const i=+x.dataset.pd,nd=x.value||TODAY;D.pgs[i].d=nd;D.pgs[i].pago=nd<=TODAY;draw()});
+document.querySelectorAll("[data-ppago]").forEach(c=>c.onchange=()=>{D.pgs[+c.dataset.ppago].pago=c.checked;draw()});
 on("[data-pr]",e=>{D.pgs.splice(+e.dataset.pr,1);draw()});
-on("#padd",()=>{D.pgs.push({m:PM.find(m=>!D.pgs.some(p=>p.m===m))||"Pix",v:"",d:TODAY});draw()});
+on("#padd",()=>{D.pgs.push({m:PM.find(m=>!D.pgs.some(p=>p.m===m))||"Pix",v:"",d:TODAY,pago:true});draw()});
+on("#paddret",()=>{D.pgs.push({m:"Pix",v:"",d:D.retirada||TODAY,pago:false});draw()});
 document.querySelectorAll("[data-aj]").forEach(i=>i.oninput=()=>{const k=i.dataset.aj;if(["manga","calca","cos","perna"].includes(k)||k.endsWith("_cm"))i.value=i.value.replace(/[^\d.,]/g,"");D.aj[k]=i.value});
 on("[data-ajs]",e=>{D.aj[e.dataset.ajs]=e.dataset.v;draw()});
 const tmi=$("#tm");if(tmi)tmi.onchange=()=>{D.tm=tmi.value;draw()};
@@ -2820,13 +2840,17 @@ const dupCli=findDupCli(n,cpfd,teld,D.cli.id);
 if(dupCli){show(`Já existe outro cliente cadastrado no sistema com esses dados (${dupCli.nome}).`);return}
 const savedCli=await API.updateClient(D.cli.id,{...D.cli,nome:n,cpf:D.cli.cpf.trim(),tel:D.cli.tel.trim(),email,end,numero:(D.cli.numero||"").trim(),menor:!!D.cli.menor,responsavel:D.cli.menor?respCli:""});
 const cc=C(D.cli.id);if(cc)Object.assign(cc,savedCli);
-const t=total(),ef=pgv(),pg=Math.min(t,ef.reduce((a,b)=>a+b,0)),L=D.pgs.map((p,i)=>({m:p.m,v:+ef[i].toFixed(2),d:p.d||TODAY,n:p.m==="Crédito"?(+p.n||1):1})).filter(p=>p.v>0);
+const t=total(),ef=pgv();
+if(ef.reduce((a,b)=>a+b,0)>t+.001){show("A soma dos pagamentos (pagos + a pagar) passa do valor total ("+brl(t)+").");return}
+const allRows=D.pgs.map((p,i)=>({m:p.m,v:+ef[i].toFixed(2),d:p.d||TODAY,n:p.m==="Crédito"?(+p.n||1):1,pago:p.pago!==false})).filter(p=>p.v>0);
+const L=allRows.filter(p=>p.pago).map(({m,v,d,n})=>({m,v,d,n})),pgsPlan=allRows.filter(p=>!p.pago).map(({m,v,d,n})=>({m,v,d,n}));
+const pg=Math.min(t,L.reduce((a,b)=>a+b.v,0));
 const curR=D.edit?RENT.find(x=>x.id===D.edit):null,tempR={aj:D.aj,ajHist:curR&&curR.ajHist?[...curR.ajHist]:[],criada:D.criada||TODAY};
 recAjHist(tempR,D.atdNome||"Atendente");
 const adjDesc=ajPlain(D.aj).join(" · "),its=D.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean),adjStock=its.find(s=>s.cat==="Terno")||its[0];
 const liveSnaps=D.itens.map(i=>STOCK.find(s=>s.id===i)).filter(Boolean).map(snapFromStock);
 const keepSnaps=(D.keepSnaps||[]).filter(sn=>!liveSnaps.some(x=>x.id===String(sn.id)));
-const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,devHora:D.devHora||"",criada:tempR.criada,criadaHora:D.criadaHora||"",itens:D.itens,itensSnap:[...liveSnaps,...keepSnaps],base:soma(D.itens)+keepSnaps.reduce((s,x)=>s+Number(x.preco||0),0),total:t,pago:pg,aj:D.aj,ajHist:tempR.ajHist,suitLinks:D.suitLinks||[],atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
+const dados={cid:D.cli.id,evento:D.evento,retirada:D.retirada,retHora:D.retHora||"",devolucao:D.devolucao,devHora:D.devHora||"",criada:tempR.criada,criadaHora:D.criadaHora||"",itens:D.itens,itensSnap:[...liveSnaps,...keepSnaps],base:soma(D.itens)+keepSnaps.reduce((s,x)=>s+Number(x.preco||0),0),total:t,pago:pg,pgsPlan,aj:D.aj,ajHist:tempR.ajHist,suitLinks:D.suitLinks||[],atend:D.atdNome||"",atendId:D.atd||"",atendTs:D.atdTs||""};
 const tmpHistR={atend:D.atdNome||"",editHist:curR?[...(curR.editHist||[])]:[]};
 dados.editHist=addEditLog(tmpHistR,D.atdNome||(IS_ADMIN?"Administração":"Atendimento"),D.edit?"Edição da locação":"Criação da locação",diffRental(curR,dados,L));
 const res=await API.saveRental(D.edit,dados,L,adjDesc,adjStock?adjStock.id:null,prevBiz(D.retirada));

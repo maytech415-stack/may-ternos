@@ -234,7 +234,11 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--sf2)}
 .pay button{min-height:40px;border:1px solid var(--line);background:none;border-radius:var(--r-sm);padding:0 16px;cursor:pointer;color:var(--mut)}
 .pay button:hover{border-color:var(--gold)}
 .pay button.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--goldtxt);font-weight:600}
-.pl{display:grid;grid-template-columns:150px 1fr 155px 44px;gap:8px;margin-bottom:8px;align-items:center}.pl .btn{padding:0}
+.pl{display:grid;grid-template-columns:135px 1fr 150px 114px 44px;gap:8px;margin-bottom:8px;align-items:center}.pl .btn{padding:0}
+.pl-chk{display:flex;align-items:center;justify-content:center;gap:7px;min-height:42px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--sf2);cursor:pointer;font-size:13px;font-weight:600;user-select:none;transition:border-color .15s,background .15s,color .15s}
+.pl-chk input{width:17px;height:17px;min-height:0;flex:none;accent-color:var(--ok)}
+.pl-chk.ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line));background:color-mix(in srgb,var(--ok) 11%,var(--sf));color:var(--ok)}
+.pl-chk.pend{border-color:color-mix(in srgb,var(--warn) 45%,var(--line));background:color-mix(in srgb,var(--warn) 10%,var(--sf));color:var(--warn)}
 
 /* ===== Agenda ===== */
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
